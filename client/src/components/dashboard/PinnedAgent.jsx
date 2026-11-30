@@ -1,5 +1,6 @@
 import ProviderCapabilities from '../chat/ProviderCapabilities';
 import { defaultModelFor } from '../chat/models';
+import { getModelCatalog } from '../chat/modelCatalogStore';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Chat from '../../pages/Chat';
 import { apiGet, apiPost } from '../../api/client';
@@ -342,7 +343,7 @@ export default function PinnedAgent({
     const prev = provider;
     setProvider(next);
     try {
-      await apiPost(`/repos/${tab.repoId}/provider`, { provider: next, model: defaultModelFor(next) });
+      await apiPost(`/repos/${tab.repoId}/provider`, { provider: next, model: defaultModelFor(next, getModelCatalog()) });
       reloadRepos(); // the composer's model picker reads the shared list
     } catch {
       setProvider(prev); // revert the optimistic change

@@ -87,3 +87,51 @@ test('effectiveModelFor: a stored Claude id on a codex repo becomes the codex de
   assert.equal(effectiveModelFor('', CODEX), 'gpt-6-astra');
   assert.equal(effectiveModelFor('mystery-model', CODEX), 'mystery-model'); // unknown family: the CLI decides
 });
+
+// ---- the editable catalogue (fleet task bf916630, openspec editable-model-list) ----------
+import { SEED_MODELS, SEED_DEFAULT_ID, STATIC_CATALOG, groupsOf, normalizeCatalog, moveEntry, OTHER } from './models.js';
+
+test('the seed carries the Claude 5 family and Fable 5.2, newest first, and the default stays Fable 5.1', () => {
+  const ids = SEED_MODELS.map((m) => m.id);
+  for (const id of ['claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-4-8', 'gpt-6-astra']) assert.ok(ids.includes(id), id);
+  assert.equal(ids[0], 'claude-fable-5-2');
+  assert.equal(SEED_DEFAULT_ID, 'claude-fable-5-1');
+  assert.equal(defaultModelFor(CLAUDE), 'claude-fable-5-1');           // not the first entry: the catalogue's default
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test('a live catalogue drives the groups, the default and the recents', () => {
+  const live = { models: [{ id: 'claude-fable-5-2', label: 'Fable 5.2', provider: CLAUDE }, { id: 'claude-x-1', label: 'X', provider: CLAUDE }, { id: 'gpt-7', label: 'GPT-7', provider: CODEX }, { id: 'llama-9', label: 'Llama', provider: OTHER }], defaultId: 'claude-x-1' };
+  const groups = groupsOf(live);
+  assert.deepEqual(groups.map((g) => g.provider), [CLAUDE, CODEX, OTHER]);
+  assert.deepEqual(groups[0].models.map((m) => m.id), ['claude-fable-5-2', 'claude-x-1']);
+  assert.equal(defaultModelFor(CLAUDE, live), 'claude-x-1');          // an edited default is honoured
+  assert.equal(defaultModelFor(CODEX, live), 'gpt-7');
+  assert.equal(effectiveModelFor('gpt-7', CLAUDE, live), 'claude-x-1');
+  assert.equal(prettyModel('claude-x-1', live), 'X');
+  assert.deepEqual(rememberCustomModel([], 'claude-x-1', 6, live), []); // in the live catalogue: not a "custom"
+  assert.deepEqual(rememberCustomModel([], 'claude-x-1'), ['claude-x-1']); // unknown to the seed: remembered
+  assert.deepEqual(groupsOf(STATIC_CATALOG).map((g) => g.provider), [CLAUDE, CODEX]); // no empty "other" group
+  // A catalogue whose default is a codex id still gives Claude repos a Claude model.
+  assert.equal(defaultModelFor(CLAUDE, { models: live.models, defaultId: 'gpt-7' }), 'claude-fable-5-2');
+});
+
+test('normalizeCatalog mirrors the server: trim, derive provider, label = id, default inside the list, readable errors', () => {
+  const n = normalizeCatalog({ models: [{ id: ' claude-fable-5-2 ', label: ' Fable 5.2 ' }, { id: 'gpt-7', label: '', notes: ' soon ' }, { id: '', label: 'blank rows vanish' }, { id: 'mystery-9', provider: 'weird' }], defaultId: 'nope' });
+  assert.equal(n.error, null);
+  assert.deepEqual(n.models.map((m) => [m.id, m.label, m.provider, m.notes]), [['claude-fable-5-2', 'Fable 5.2', CLAUDE, null], ['gpt-7', 'gpt-7', CODEX, 'soon'], ['mystery-9', 'mystery-9', OTHER, null]]);
+  assert.equal(n.defaultId, 'claude-fable-5-2');
+  assert.match(normalizeCatalog({ models: [{ id: 'two words' }] }).error, /not a model id/);
+  assert.match(normalizeCatalog({ models: [{ id: 'a-1' }, { id: 'a-1' }] }).error, /twice/);
+  assert.match(normalizeCatalog({ models: [] }).error, /empty/);
+  assert.equal(normalizeCatalog({ models: [{ id: 'gpt-7' }], defaultId: '' }).defaultId, 'gpt-7');
+});
+
+test('moveEntry: ▲ / ▼ are bounds-safe and pure', () => {
+  const l = ['a', 'b', 'c'];
+  assert.deepEqual(moveEntry(l, 0, 1), ['b', 'a', 'c']);
+  assert.deepEqual(moveEntry(l, 2, 1), ['a', 'c', 'b']);
+  assert.deepEqual(moveEntry(l, 0, -1), l);
+  assert.deepEqual(moveEntry(l, 2, 3), l);
+  assert.deepEqual(l, ['a', 'b', 'c']);
+});

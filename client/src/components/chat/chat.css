@@ -2247,3 +2247,19 @@ details.step > summary::-webkit-details-marker {
 .picker__tag { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--color-border, #555); font-size: 11px; font-weight: 600; }
 .picker__tag--main { border-color: var(--color-accent, #c96442); color: var(--color-accent, #c96442); }
 .picker__make-main { margin: 2px 0 6px 8px; background: transparent; border: 1px dashed var(--color-border, #555); border-radius: 6px; color: var(--color-text-muted, #999); font: inherit; font-size: 11.5px; padding: 1px 8px; cursor: pointer; }
+
+/* "Manage models…" dialog (openspec editable-model-list): the catalogue as a small table. */
+.model-mgr { width: min(860px, 100%); }
+.model-mgr__table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 6px 0 10px; }
+.model-mgr__table th { text-align: left; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-text-muted, #9aa); padding: 4px 6px; border-bottom: 1px solid var(--color-border, #444); }
+.model-mgr__table td { padding: 3px 6px; border-bottom: 1px dashed var(--color-border, #444); vertical-align: middle; }
+.model-mgr__row--current td { background: rgba(94, 160, 239, 0.08); }
+.model-mgr__default { width: 54px; text-align: center; }
+.model-mgr__in { width: 100%; box-sizing: border-box; font: inherit; font-size: 12.5px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--color-border, #444); background: var(--color-bg, #14161d); color: var(--color-text, #eee); }
+.model-mgr__in--id { font-family: ui-monospace, Consolas, monospace; font-size: 12px; min-width: 180px; }
+.model-mgr__in--prov { width: auto; }
+.model-mgr__acts { white-space: nowrap; width: 110px; }
+.model-mgr__acts .prompt-mgr__item-btn { padding: 2px 6px; margin-left: 2px; }
+.model-mgr__add { display: grid; grid-template-columns: minmax(200px, 1.3fr) 1fr 1fr auto; gap: 6px; align-items: center; margin: 4px 0 8px; }
+.model-mgr__note { font-size: 12px; color: var(--color-text-muted, #9aa); margin: 4px 0 8px; }
+.model-mgr__count { margin-left: auto; font-size: 12px; color: var(--color-text-muted, #9aa); }

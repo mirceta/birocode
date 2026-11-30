@@ -102,7 +102,9 @@ await server.close();
 
 const result = {
   pickerInComposerRow: before.value === 'claude-fable-5-1' && before.hasFable,
-  sameTwoFamiliesAsTheDock: before.groups.join(',') === 'claude,codex',
+  // The two engine families lead; the free-text Custom group (openspec model-free-text) and the
+  // catalogue's Manage entry (openspec editable-model-list) follow them.
+  sameTwoFamiliesAsTheDock: before.groups.slice(0, 2).join(',') === 'claude,codex' && before.groups.includes('custom') && before.groups.includes('manage'),
   claudePickPostsAndSticks: posts[0]?.model === 'claude-sonnet-4-6' && picked === 'claude-sonnet-4-6',
   codexPickRefusedKeepsServerModel: posts[1]?.model === 'gpt-6-astra' && refused.value === 'claude-sonnet-4-6' && /not a Claude model/.test(refused.error),
   noPageErrors: errs.length === 0,

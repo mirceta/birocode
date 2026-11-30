@@ -1,97 +1,88 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Projector — agent pages kept like tabs</title>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Understanding — the editable model list</title>
 <style>
-  :root { --bg:#faf8f4; --fg:#2b2b29; --mut:#6b6b66; --acc:#c96442; --bd:#e4ddd2; --card:#fff; --ok:#3a8d5a; --bad:#c0392b; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#1b1e25; --fg:#e8e8e6; --mut:#a9b0bb; --acc:#e08a6a; --bd:#3a3f4a; --card:#232733; } }
-  * { box-sizing: border-box; }
-  body { margin:0; font:15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
-  header { padding:18px 24px 6px; } h1 { margin:0; font-size:22px; } .sub { color:var(--mut); }
-  nav { display:flex; gap:6px; padding:8px 24px; flex-wrap:wrap; border-bottom:1px solid var(--bd); }
-  nav button, .btn { font:inherit; background:transparent; border:1px solid var(--bd); color:var(--fg); border-radius:999px; padding:4px 14px; cursor:pointer; }
-  nav button[aria-pressed="true"], .btn.on { border-color:var(--acc); background:color-mix(in srgb, var(--acc) 14%, transparent); font-weight:600; }
-  main { padding:16px 24px 40px; max-width:1200px; }
-  section { display:none; } section.on { display:block; }
-  .card { background:var(--card); border:1px solid var(--bd); border-radius:10px; padding:14px 16px; margin:10px 0; }
-  .row { display:flex; gap:16px; flex-wrap:wrap; }
-  .col { flex:1 1 420px; }
-  .phone { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
-  .screen { position:relative; height:150px; border:2px solid var(--fg); border-radius:8px; overflow:hidden; background:var(--card); }
-  .dock { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:600; }
-  .dock small { font-weight:400; color:var(--mut); }
-  .flash { animation: fl .9s ease-out; }
-  @keyframes fl { from { background:color-mix(in srgb, var(--bad) 35%, transparent); } to { background:transparent; } }
-  .log { font:12.5px ui-monospace, monospace; height:130px; overflow:auto; background:var(--bg); border:1px solid var(--bd); border-radius:6px; padding:6px; white-space:pre-wrap; }
-  .kept { display:flex; gap:4px; flex-wrap:wrap; font-size:12px; color:var(--mut); margin-top:6px; min-height:22px; }
-  .kept span { border:1px dashed var(--bd); border-radius:999px; padding:0 8px; }
-  .kept span.vis { border-style:solid; border-color:var(--acc); color:var(--fg); }
-  .tag { font-size:12px; padding:0 8px; border-radius:999px; border:1px solid var(--bd); }
-  pre { background:var(--card); border:1px solid var(--bd); border-radius:8px; padding:10px; overflow:auto; font-size:12.5px; }
-  .shots { display:grid; grid-template-columns:repeat(auto-fill, minmax(360px,1fr)); gap:12px; }
-  .shots figure { margin:0; } .shots img { width:100%; border:1px solid var(--bd); border-radius:8px; } figcaption { font-size:13px; color:var(--mut); }
-  table { border-collapse:collapse; width:100%; } td, th { border-bottom:1px solid var(--bd); padding:6px 8px; text-align:left; vertical-align:top; }
+  :root { --bg:#14161d; --card:#1c1f27; --border:#3a3f4a; --text:#e8e8e6; --muted:#9aa3b2; --accent:#5ea0ef; --ok:#3fb950; --warn:#d29922; --bad:#e5484d; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui, sans-serif; padding:20px; }
+  h1 { font-size:19px; margin:0 0 4px; } h2 { font-size:15px; margin:22px 0 8px; }
+  .sub { color:var(--muted); margin-bottom:16px; max-width:1000px; }
+  code { color:var(--accent); } .note { color:var(--muted); font-size:12.5px; }
+  .flow { display:flex; gap:12px; flex-wrap:wrap; align-items:stretch; }
+  .box { border:1px solid var(--border); border-radius:10px; background:var(--card); padding:10px 12px; flex:1 1 200px; min-width:200px; }
+  .box b { display:block; margin-bottom:4px; } .box small { color:var(--muted); }
+  .arrow { align-self:center; color:var(--muted); font-size:20px; }
+  .sim { display:flex; gap:14px; flex-wrap:wrap; align-items:flex-start; }
+  .chat { border:1px solid var(--border); border-radius:10px; background:var(--card); padding:10px 12px; flex:1 1 260px; }
+  .chat b { display:block; margin-bottom:6px; }
+  select, input, button { font:inherit; font-size:12.5px; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:3px 7px; }
+  button { cursor:pointer; } button.p { border-color:var(--accent); }
+  table { border-collapse:collapse; width:100%; font-size:12.5px; margin:6px 0; }
+  th { text-align:left; font-size:10px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); padding:4px 6px; border-bottom:1px solid var(--border); }
+  td { padding:3px 6px; border-bottom:1px dashed var(--border); }
+  td input { width:100%; box-sizing:border-box; }
+  .log { font-size:12px; color:var(--muted); margin-top:6px; min-height:18px; }
+  .pill { display:inline-block; font-size:10px; padding:0 6px; border-radius:6px; border:1px solid var(--border); color:var(--muted); margin-left:6px; }
 </style>
 </head>
 <body>
-<header>
-  <h1>📺 Projector: agent pages kept like browser tabs</h1>
-  <div class="sub">Idea #33 · the phone remote switches agents; returning to one no longer reloads it</div>
-</header>
-<nav id="nav">
-  <button data-s="sim" aria-pressed="true">Before / after</button>
-  <button data-s="flow">Where a tap goes</button>
-  <button data-s="limits">What stays a reload</button>
-  <button data-s="shots">Screenshots (live lab)</button>
-</nav>
-<main>
-<section id="sim" class="on">
-  <div class="card">
-    <div class="sub">Tap agents on the "phone". Red flash = the agent reloads (transcript fetched, app frames reload). Left: before this change. Right: after.</div>
-    <div class="phone" id="phone"></div>
-    <div class="row">
-      <div class="col"><b>Before</b> <span class="tag">one dock mounted</span><div class="screen" id="s-before"></div><div class="log" id="l-before"></div></div>
-      <div class="col"><b>After</b> <span class="tag">kept docks, max 6</span><div class="screen" id="s-after"></div><div class="kept" id="k-after"></div><div class="log" id="l-after"></div></div>
-    </div>
+<h1>🧩 The model dropdown is now a list you edit — every chat follows at once</h1>
+<div class="sub">Fleet task bf916630 · openspec <code>editable-model-list</code>. Before: a hard-coded array in <code>models.js</code>, so Fable 5.2 meant a harness task and a fleet redeploy. Now: one persisted catalogue per harness (<code>models.json</code>, <code>GET/PUT /api/settings/models</code>), read by the same <code>ModelSelector</code> the repo-agent composer and the arch chat mount, through one module-level store — so the dropdown's last entry, <b>Manage models…</b>, edits the list for every open chat without a reload. The id is still passed to the provider verbatim; a wrong id shows the provider's error in the chat. Default unchanged: Fable 5.1.</div>
+
+<h2>The chain</h2>
+<div class="flow">
+  <div class="box"><b>models.json</b><small><code>ModelCatalogService</code>: seed = the shipped list + Fable 5.2, Opus / Sonnet / Haiku 5.5 (all verified against the CLI); <code>defaultId</code> = claude-fable-5-1. Shape validation only; the provider derived from the id; the default kept inside the list; temp+rename write; a corrupt file leaves the seed in memory.</small></div>
+  <div class="arrow">→</div>
+  <div class="box"><b>modelCatalogStore</b><small>module-level + <code>useSyncExternalStore</code>: lazily <code>GET</code>s once per page, <code>saveModelCatalog</code> <code>PUT</code>s and emits. A store, not a context, because the Management App's Arch pane lives outside <code>Layout</code>'s providers.</small></div>
+  <div class="arrow">→</div>
+  <div class="box"><b>ModelSelector</b><small>groups from the live catalogue (claude · codex merged with the account's real list · other), the <code>(default)</code> mark, the Custom free-text entry (unchanged), and <b>Manage models…</b> last.</small></div>
+  <div class="arrow">→</div>
+  <div class="box"><b>Manage dialog</b><small>label · id · provider · notes · default radio · ▲ ▼ ✕ · add row. <code>normalizeCatalog</code> mirrors the server so the draft shows what will be kept. Save → every mounted dropdown re-renders.</small></div>
+  <div class="arrow">→</div>
+  <div class="box"><b>--model &lt;id&gt;</b><small>exactly as today: <code>POST /api/repos/{id}/provider</code> or <code>POST /api/arch/model</code>, then the CLI. Unknown id → <code>unrecognized_model</code> in the chat, no crash.</small></div>
+</div>
+
+<h2>Two chats, one list — try it</h2>
+<div class="sim">
+  <div class="chat"><b>Repo agent chat</b><select id="s1"></select><div class="log" id="l1"></div></div>
+  <div class="chat"><b>Arch chat</b><select id="s2"></select><div class="log" id="l2"></div></div>
+  <div class="chat" style="flex:2 1 420px"><b>Manage models… <span class="pill">this harness's models.json</span></b>
+    <table><thead><tr><th>default</th><th>label</th><th>id</th><th>provider</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><input id="aid" placeholder="new id, e.g. claude-fable-5-3" style="flex:1 1 200px" /><input id="alabel" placeholder="label" style="flex:1 1 120px" /><button id="add">Add</button><button id="save" class="p">Save</button></div>
+    <div class="log" id="l3">Edit the draft; Save PUTs the whole list — both dropdowns above update at once.</div>
   </div>
-</section>
-<section id="flow">
-  <div class="card">
-<pre>phone (Remote · Agents) ─ tap X ─► POST /api/remote/commands { open-agent, screenOn }
-  RemoteRelay.PlanCommand
-   ├─ X here, screen here           ─► open-agent ─► the Agent tab switches to X
-   │                                     NOW: X's dock stays mounted afterwards (hidden), so coming back is a switch
-   ├─ X on peer P, screen on P      ─► open-agent forwarded to P         ◄── NEW (was: navigate + PIN + page load)
-   ├─ X on peer P, screen elsewhere ─► navigate to P (other origin, other login) — unchanged
-   └─ X here, screen on a peer      ─► navigate back here — unchanged</pre>
-    <table>
-      <tr><th>piece</th><th>what it does</th></tr>
-      <tr><td><code>agentKeepAlive.nextKept</code></td><td>most-recently-shown list, max 6; closed tabs dropped</td></tr>
-      <tr><td><code>AgentView</code></td><td>passes the kept list to <code>&lt;Dashboard solo keep&gt;</code></td></tr>
-      <tr><td><code>Dashboard</code> (solo)</td><td>renders every kept dock in stable order; only the shown one is visible</td></tr>
-      <tr><td><code>PinnedAgent remoteActive</code></td><td>a hidden dock ignores unnamed lane / layout / push-app and doesn't report its layout</td></tr>
-    </table>
-  </div>
-</section>
-<section id="limits">
-  <div class="card">
-    <p><b>Switching between machines still loads a page.</b> The harness login cookie is <code>SameSite=Strict</code>: a peer harness's page can't stay logged in inside a frame on another harness's page. Loosening that isn't worth it.</p>
-    <p>The place to make machine-to-machine switches tab-like is the <b>living-room presenter</b>: one WebView2 per machine, shown or hidden. That's a follow-up in the living-room repo.</p>
-    <p>Kept docks cost what the Agent Dashboard wall costs per dock (chat state + polls). The cap of 6 bounds it.</p>
-  </div>
-</section>
-<section id="shots">
-  <div class="shots">
-    <figure><img src="./img/01-agent-a-first-visit.png" alt=""><figcaption>1 · first open-agent from the remote: agent A loads</figcaption></figure>
-    <figure><img src="./img/02-agent-b.png" alt=""><figcaption>2 · open-agent B: same document, A kept hidden</figcaption></figure>
-    <figure><img src="./img/03-back-to-a-instant.png" alt=""><figcaption>3 · back to A: the same dock element, no transcript refetch</figcaption></figure>
-    <figure><img src="./img/04-four-agents-kept.png" alt=""><figcaption>4 · four agents visited, all kept, still the same page</figcaption></figure>
-  </div>
-  <p class="sub">Lab: isolated harness on :5303, commands sent through POST /api/remote/commands to a ?screen=projector page — 13/13.</p>
-</section>
-</main>
-<script src="./app.js"></script>
+</div>
+<p class="note">Fleet: the list is per harness — another machine repeats the edit or copies <code>models.json</code>; nothing syncs dashboard settings between machines (there is no such channel today). The arch's own server-side default (<code>ArchAgentService.DefaultModel</code>) is also Fable 5.1 and unchanged.</p>
+
+<script>
+  const seed = [['claude-fable-5-2','Fable 5.2'],['claude-fable-5-1','Fable 5.1'],['claude-fable-5','Fable 5'],['claude-opus-5-5','Opus 5.5'],['claude-sonnet-5-5','Sonnet 5.5'],['claude-haiku-5-5','Haiku 5.5'],['claude-opus-4-8','Opus 4.8'],['gpt-6-astra','GPT-6 Astra']];
+  const prov = (id) => id.startsWith('claude') ? 'claude' : /^(gpt-|codex|o[34])/.test(id) ? 'codex' : 'other';
+  let saved = { models: seed.map(([id, label]) => ({ id, label, provider: prov(id) })), defaultId: 'claude-fable-5-1' };
+  let draft = JSON.parse(JSON.stringify(saved));
+  const picks = { s1: 'claude-fable-5-1', s2: 'claude-fable-5-1' };
+  function renderSelects() {
+    for (const k of ['s1', 's2']) {
+      const s = document.getElementById(k); const cur = picks[k];
+      const groups = ['claude', 'codex', 'other'].map((p) => [p, saved.models.filter((m) => m.provider === p)]).filter(([, l]) => l.length);
+      s.innerHTML = groups.map(([p, l]) => `<optgroup label="${p}">${l.map((m) => `<option value="${m.id}">${m.label}${m.id === saved.defaultId ? ' (default)' : ''}</option>`).join('')}</optgroup>`).join('') + '<optgroup label="Custom"><option value="__custom__">Custom model id…</option></optgroup><optgroup label="Catalogue"><option value="__manage__">Manage models…</option></optgroup>';
+      s.value = saved.models.some((m) => m.id === cur) ? cur : saved.defaultId;
+      s.onchange = () => { if (s.value.startsWith('__')) { s.value = picks[k]; document.getElementById(k === 's1' ? 'l1' : 'l2').textContent = s.value === '__manage__' ? 'opens the dialog on the right' : 'reveals the free-text box'; return; } picks[k] = s.value; document.getElementById(k === 's1' ? 'l1' : 'l2').textContent = `${k === 's1' ? 'POST /api/repos/{id}/provider' : 'POST /api/arch/model'} { model: "${s.value}" } → next turn: claude --model ${s.value}`; };
+    }
+  }
+  function renderRows() {
+    document.getElementById('rows').innerHTML = draft.models.map((m, i) => `<tr><td><input type="radio" name="d" ${draft.defaultId === m.id ? 'checked' : ''} data-d="${i}"></td><td><input value="${m.label}" data-l="${i}"></td><td><code>${m.id}</code></td><td>${m.provider}</td><td><button data-up="${i}" ${i === 0 ? 'disabled' : ''}>▲</button> <button data-dn="${i}" ${i === draft.models.length - 1 ? 'disabled' : ''}>▼</button> <button data-x="${i}">✕</button></td></tr>`).join('');
+    const rows = document.getElementById('rows');
+    rows.querySelectorAll('[data-d]').forEach((r) => r.onchange = () => { draft.defaultId = draft.models[+r.dataset.d].id; });
+    rows.querySelectorAll('[data-l]').forEach((r) => r.oninput = () => { draft.models[+r.dataset.l].label = r.value; });
+    rows.querySelectorAll('[data-up]').forEach((b) => b.onclick = () => { const i = +b.dataset.up; [draft.models[i - 1], draft.models[i]] = [draft.models[i], draft.models[i - 1]]; renderRows(); });
+    rows.querySelectorAll('[data-dn]').forEach((b) => b.onclick = () => { const i = +b.dataset.dn; [draft.models[i + 1], draft.models[i]] = [draft.models[i], draft.models[i + 1]]; renderRows(); });
+    rows.querySelectorAll('[data-x]').forEach((b) => b.onclick = () => { draft.models.splice(+b.dataset.x, 1); renderRows(); });
+  }
+  document.getElementById('add').onclick = () => { const id = document.getElementById('aid').value.trim(); if (!id || /\s/.test(id)) { document.getElementById('l3').textContent = 'an id is one word'; return; } if (draft.models.some((m) => m.id === id)) { document.getElementById('l3').textContent = `${id} is already listed`; return; } draft.models.push({ id, label: document.getElementById('alabel').value.trim() || id, provider: prov(id) }); document.getElementById('aid').value = ''; document.getElementById('alabel').value = ''; renderRows(); };
+  document.getElementById('save').onclick = () => { if (!draft.models.length) { document.getElementById('l3').textContent = 'the list cannot be empty'; return; } if (!draft.models.some((m) => m.id === draft.defaultId)) draft.defaultId = (draft.models.find((m) => m.provider === 'claude') || draft.models[0]).id; saved = JSON.parse(JSON.stringify(draft)); renderSelects(); document.getElementById('l3').textContent = `PUT /api/settings/models { models: ${saved.models.length}, defaultId: "${saved.defaultId}" } → saved; both dropdowns re-rendered from the store.`; };
+  renderSelects(); renderRows();
+</script>
 </body>
 </html>
