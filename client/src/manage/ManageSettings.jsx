@@ -4,6 +4,7 @@ import { useT } from '../i18n/LanguageContext';
 import { readPlacement, savePlacement } from '../components/shared/harnessWindow';
 import { askHosts, pickHost, rectOf, hostUrl, hostRouteAvailable, HOST_TAB_NAME } from '../components/shared/harnessHost';
 import ProxySettings from './ProxySettings';
+import NetworkKeepAliveSettings from './NetworkKeepAliveSettings';
 import './manageSettings.css';
 
 // The Settings tab (openspec management-settings-tab, fleet task a434653b): the things the
@@ -46,6 +47,7 @@ export default function ManageSettings({ root, openHarness }) {
 
   return (
     <div className="mg__status ms" data-settings-pane>
+      <NetworkKeepAliveSettings />
       <ProxySettings />
       <section className="ms__sec" aria-label={t('manageSettings.placement')} data-settings-placement>
         <h3 className="mg__status-h">🖥 {t('manageSettings.placement')}</h3>

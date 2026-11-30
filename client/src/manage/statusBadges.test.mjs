@@ -8,12 +8,12 @@ const labels = (bs) => bs.map((b) => b.label);
 const byKey = (bs) => Object.fromEntries(bs.map((b) => [b.key, b]));
 
 const facts = (m, o) => Object.fromEntries(machineFacts(m, o).map((f) => [f.key, f]));
-const COLUMNS = ['status', 'build', 'sync', 'sends', 'upgrades', 'provisioning', 'gate', 'allow', 'agents', 'managed', 'running'];
+const COLUMNS = ['status', 'build', 'sync', 'sends', 'upgrades', 'provisioning', 'gate', 'wifi', 'allow', 'agents', 'managed', 'running'];
 
 test('a reachable peer: every column, the short honest word per cell, the sentence on the title', () => {
   const fs = machineFacts({ reachable: true, self: false, version: '1.0.0+791292b677cec5288910168d98ba1a1025220263', behind: true, acceptsSends: true, acceptsUpgrades: false, gateOpen: false, allowSends: false, agents: [{}, {}, {}], managedCount: 2 }, { running: 1 });
   assert.deepEqual(fs.map((f) => f.key), COLUMNS);
-  assert.deepEqual(fs.map((f) => f.value), ['ok', '791292b', 'behind', 'yes', 'no', 'no', 'closed', 'no', '3', '2', '1']);
+  assert.deepEqual(fs.map((f) => f.value), ['ok', '791292b', 'behind', 'yes', 'no', 'no', 'closed', 'n/a', 'no', '3', '2', '1']);
   const k = byKey(fs);
   assert.equal(k.build.mono, true);
   assert.equal(k.sync.tone, 'warn');
@@ -70,6 +70,20 @@ test('hidden-by-filter is a column for every machine while a filter is on, and a
   assert.equal(facts(m, { hidden: 0, narrowed: true }).hidden.value, '0');
   assert.equal(facts(m, { hidden: 0, narrowed: true }).hidden.tone, 'muted');
   assert.equal(facts(m, { hidden: 2, narrowed: false }).hidden, undefined);
+});
+
+test('wi-fi keep-alive: one word per machine from its describe, n/a before the feature, ? unreachable (openspec wifi-keepalive)', () => {
+  const base = { reachable: true, self: false, version: '1.0.0+abcdef0', gateOpen: true, agents: [] };
+  assert.equal(facts(base).wifi.value, 'n/a');
+  assert.equal(facts(base).wifi.tone, 'unknown');
+  const ok = facts({ ...base, wifi: { state: 'ok', enabled: true, ssid: 'mirkoshome', requiredSsid: 'mirkoshome', dropsLast24h: 2 } }).wifi;
+  assert.equal(ok.value, 'ok'); assert.equal(ok.tone, 'ok'); assert.match(ok.title, /mirkoshome/); assert.match(ok.title, /2 drops in 24 h/);
+  const re = facts({ ...base, wifi: { state: 'reconnecting', enabled: true, ssid: null, requiredSsid: 'mirkoshome', dropsLast24h: 1, detail: 'netsh wlan connect name=mirkoshome failed: no profile' } }).wifi;
+  assert.equal(re.value, 'reconnecting'); assert.equal(re.tone, 'warn'); assert.match(re.title, /required: "mirkoshome"/); assert.match(re.title, /no profile/);
+  assert.equal(facts({ ...base, wifi: { state: 'down', enabled: true, dropsLast24h: 0 } }).wifi.tone, 'bad');
+  assert.equal(facts({ ...base, wifi: { state: 'disabled', enabled: false } }).wifi.value, 'off');
+  assert.equal(facts({ ...base, wifi: { state: 'unsupported', enabled: true, detail: 'netsh wlan is not available on this machine' } }).wifi.value, 'no wifi');
+  assert.equal(facts({ reachable: false, status: 'unreachable', agents: [], wifi: { state: 'ok' } }).wifi.value, '?');
 });
 
 test('splitReason keeps the whole reason beside the state', () => {

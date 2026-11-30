@@ -1,97 +1,101 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Projector — agent pages kept like tabs</title>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Understanding — the Wi-Fi keep-alive loop</title>
 <style>
-  :root { --bg:#faf8f4; --fg:#2b2b29; --mut:#6b6b66; --acc:#c96442; --bd:#e4ddd2; --card:#fff; --ok:#3a8d5a; --bad:#c0392b; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#1b1e25; --fg:#e8e8e6; --mut:#a9b0bb; --acc:#e08a6a; --bd:#3a3f4a; --card:#232733; } }
-  * { box-sizing: border-box; }
-  body { margin:0; font:15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
-  header { padding:18px 24px 6px; } h1 { margin:0; font-size:22px; } .sub { color:var(--mut); }
-  nav { display:flex; gap:6px; padding:8px 24px; flex-wrap:wrap; border-bottom:1px solid var(--bd); }
-  nav button, .btn { font:inherit; background:transparent; border:1px solid var(--bd); color:var(--fg); border-radius:999px; padding:4px 14px; cursor:pointer; }
-  nav button[aria-pressed="true"], .btn.on { border-color:var(--acc); background:color-mix(in srgb, var(--acc) 14%, transparent); font-weight:600; }
-  main { padding:16px 24px 40px; max-width:1200px; }
-  section { display:none; } section.on { display:block; }
-  .card { background:var(--card); border:1px solid var(--bd); border-radius:10px; padding:14px 16px; margin:10px 0; }
-  .row { display:flex; gap:16px; flex-wrap:wrap; }
-  .col { flex:1 1 420px; }
-  .phone { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
-  .screen { position:relative; height:150px; border:2px solid var(--fg); border-radius:8px; overflow:hidden; background:var(--card); }
-  .dock { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:600; }
-  .dock small { font-weight:400; color:var(--mut); }
-  .flash { animation: fl .9s ease-out; }
-  @keyframes fl { from { background:color-mix(in srgb, var(--bad) 35%, transparent); } to { background:transparent; } }
-  .log { font:12.5px ui-monospace, monospace; height:130px; overflow:auto; background:var(--bg); border:1px solid var(--bd); border-radius:6px; padding:6px; white-space:pre-wrap; }
-  .kept { display:flex; gap:4px; flex-wrap:wrap; font-size:12px; color:var(--mut); margin-top:6px; min-height:22px; }
-  .kept span { border:1px dashed var(--bd); border-radius:999px; padding:0 8px; }
-  .kept span.vis { border-style:solid; border-color:var(--acc); color:var(--fg); }
-  .tag { font-size:12px; padding:0 8px; border-radius:999px; border:1px solid var(--bd); }
-  pre { background:var(--card); border:1px solid var(--bd); border-radius:8px; padding:10px; overflow:auto; font-size:12.5px; }
-  .shots { display:grid; grid-template-columns:repeat(auto-fill, minmax(360px,1fr)); gap:12px; }
-  .shots figure { margin:0; } .shots img { width:100%; border:1px solid var(--bd); border-radius:8px; } figcaption { font-size:13px; color:var(--mut); }
-  table { border-collapse:collapse; width:100%; } td, th { border-bottom:1px solid var(--bd); padding:6px 8px; text-align:left; vertical-align:top; }
+  :root { --bg:#14161d; --card:#1c1f27; --border:#3a3f4a; --text:#e8e8e6; --muted:#9aa3b2; --accent:#5ea0ef; --ok:#3fb950; --warn:#d29922; --bad:#e5484d; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui, sans-serif; padding:20px; }
+  h1 { font-size:19px; margin:0 0 4px; } h2 { font-size:15px; margin:22px 0 8px; }
+  .sub { color:var(--muted); margin-bottom:16px; max-width:1000px; }
+  code { color:var(--accent); } .note { color:var(--muted); font-size:12.5px; }
+  .flow { display:flex; gap:12px; flex-wrap:wrap; align-items:stretch; }
+  .box { border:1px solid var(--border); border-radius:10px; background:var(--card); padding:10px 12px; flex:1 1 200px; min-width:200px; }
+  .box b { display:block; margin-bottom:4px; } .box small { color:var(--muted); }
+  .arrow { align-self:center; color:var(--muted); font-size:20px; }
+  .sim { border:1px solid var(--border); border-radius:10px; background:var(--card); padding:12px; max-width:1000px; }
+  .btns button { background:transparent; border:1px solid var(--border); color:var(--text); border-radius:6px; padding:4px 10px; cursor:pointer; font:inherit; margin:0 4px 4px 0; }
+  .btns button.sel { border-color:var(--accent); color:var(--accent); }
+  .phase { font-weight:700; } .phase.ok { color:var(--ok); } .phase.reconnecting { color:var(--warn); } .phase.down { color:var(--bad); } .phase.disabled, .phase.unsupported { color:var(--muted); }
+  pre { background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:10px; font-size:12px; overflow:auto; max-height:260px; }
+  .facts { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px,1fr)); gap:6px 14px; font-size:12.5px; margin:8px 0; }
+  .facts div { display:flex; flex-direction:column; } .facts dt { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); } .facts dd { margin:0; }
+  label { font-size:12.5px; margin-right:10px; } input[type=number] { width:60px; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:2px 6px; font:inherit; }
 </style>
 </head>
 <body>
-<header>
-  <h1>📺 Projector: agent pages kept like browser tabs</h1>
-  <div class="sub">Idea #33 · the phone remote switches agents; returning to one no longer reloads it</div>
-</header>
-<nav id="nav">
-  <button data-s="sim" aria-pressed="true">Before / after</button>
-  <button data-s="flow">Where a tap goes</button>
-  <button data-s="limits">What stays a reload</button>
-  <button data-s="shots">Screenshots (live lab)</button>
-</nav>
-<main>
-<section id="sim" class="on">
-  <div class="card">
-    <div class="sub">Tap agents on the "phone". Red flash = the agent reloads (transcript fetched, app frames reload). Left: before this change. Right: after.</div>
-    <div class="phone" id="phone"></div>
-    <div class="row">
-      <div class="col"><b>Before</b> <span class="tag">one dock mounted</span><div class="screen" id="s-before"></div><div class="log" id="l-before"></div></div>
-      <div class="col"><b>After</b> <span class="tag">kept docks, max 6</span><div class="screen" id="s-after"></div><div class="kept" id="k-after"></div><div class="log" id="l-after"></div></div>
-    </div>
-  </div>
-</section>
-<section id="flow">
-  <div class="card">
-<pre>phone (Remote · Agents) ─ tap X ─► POST /api/remote/commands { open-agent, screenOn }
-  RemoteRelay.PlanCommand
-   ├─ X here, screen here           ─► open-agent ─► the Agent tab switches to X
-   │                                     NOW: X's dock stays mounted afterwards (hidden), so coming back is a switch
-   ├─ X on peer P, screen on P      ─► open-agent forwarded to P         ◄── NEW (was: navigate + PIN + page load)
-   ├─ X on peer P, screen elsewhere ─► navigate to P (other origin, other login) — unchanged
-   └─ X here, screen on a peer      ─► navigate back here — unchanged</pre>
-    <table>
-      <tr><th>piece</th><th>what it does</th></tr>
-      <tr><td><code>agentKeepAlive.nextKept</code></td><td>most-recently-shown list, max 6; closed tabs dropped</td></tr>
-      <tr><td><code>AgentView</code></td><td>passes the kept list to <code>&lt;Dashboard solo keep&gt;</code></td></tr>
-      <tr><td><code>Dashboard</code> (solo)</td><td>renders every kept dock in stable order; only the shown one is visible</td></tr>
-      <tr><td><code>PinnedAgent remoteActive</code></td><td>a hidden dock ignores unnamed lane / layout / push-app and doesn't report its layout</td></tr>
-    </table>
-  </div>
-</section>
-<section id="limits">
-  <div class="card">
-    <p><b>Switching between machines still loads a page.</b> The harness login cookie is <code>SameSite=Strict</code>: a peer harness's page can't stay logged in inside a frame on another harness's page. Loosening that isn't worth it.</p>
-    <p>The place to make machine-to-machine switches tab-like is the <b>living-room presenter</b>: one WebView2 per machine, shown or hidden. That's a follow-up in the living-room repo.</p>
-    <p>Kept docks cost what the Agent Dashboard wall costs per dock (chat state + polls). The cap of 6 bounds it.</p>
-  </div>
-</section>
-<section id="shots">
-  <div class="shots">
-    <figure><img src="./img/01-agent-a-first-visit.png" alt=""><figcaption>1 · first open-agent from the remote: agent A loads</figcaption></figure>
-    <figure><img src="./img/02-agent-b.png" alt=""><figcaption>2 · open-agent B: same document, A kept hidden</figcaption></figure>
-    <figure><img src="./img/03-back-to-a-instant.png" alt=""><figcaption>3 · back to A: the same dock element, no transcript refetch</figcaption></figure>
-    <figure><img src="./img/04-four-agents-kept.png" alt=""><figcaption>4 · four agents visited, all kept, still the same page</figcaption></figure>
-  </div>
-  <p class="sub">Lab: isolated harness on :5303, commands sent through POST /api/remote/commands to a ?screen=projector page — 13/13.</p>
-</section>
-</main>
-<script src="./app.js"></script>
+<h1>📶 The Wi-Fi keep-alive — one loop, one decision table, one word for the fleet</h1>
+<div class="sub">Fleet task a3b00032 · openspec <code>wifi-keepalive</code>. The hub drops off "mirkoshome"; the harness now keeps it there. Pure decisions in <code>KeepAliveMachine</code>, hands in <code>NetshWlanOps</code>, the clock and log in <code>WifiKeepAliveService</code> (a hosted service — off by default, enabled per machine in Management → Settings). The hub reads each machine's state off the peer describe it already pulls: the Status tab's <b>wi-fi</b> cell and the arch's <code>list_machines</code>.</div>
+
+<h2>The chain, every interval</h2>
+<div class="flow">
+  <div class="box"><b>netsh wlan show interfaces</b><small>via <code>ProcessProbe.Run</code> (10 s cap, no shell). <code>WlanStatus.Parse</code> trusts the <code>SSID</code> line (never localised): SSID → connected, none → not; "command not found" → <i>unsupported</i> (this VM), "0 interfaces" → <i>no interface</i>.</small></div>
+  <div class="arrow">→</div>
+  <div class="box"><b>optional probe</b><small>only when on the required SSID: ping a host / the default gateway, or GET a URL. A failed probe is a drop like any other.</small></div>
+  <div class="arrow">→</div>
+  <div class="box"><b>KeepAliveMachine.Step</b><small>healthy → <span class="phase ok">ok</span> (keeps <i>connected since</i>). Not → records ONE drop on the way out of ok, then: backoff pending? observe only. Else <b>reconnect</b>, or <b>reset adapter</b> every N failures when allowed.</small></div>
+  <div class="arrow">→</div>
+  <div class="box"><b>netsh wlan connect name=&lt;profile&gt;</b><small>needs no elevation for a saved profile. A success is judged by the <i>next</i> reading; still down = that try failed → backoff doubles 5 → 10 → 20 → 40 → 60 → <span class="phase down">down</span> (still retrying at 60 s).</small></div>
+  <div class="arrow">→</div>
+  <div class="box"><b>journal · log · feed · describe</b><small><code>network-keepalive-log.json</code>, <code>[WIFI]</code> in the harness log, <code>network.wifi</code> on the event feed, <code>wifi {…}</code> on the peer describe → Status tab cell, <code>list_machines</code>.</small></div>
+</div>
+
+<h2>Drive it</h2>
+<div class="sim">
+  <div class="btns"><span class="note">netsh says: </span><button data-n="on" class="sel">on mirkoshome</button><button data-n="other">on "neighbour"</button><button data-n="off">disconnected</button><button data-n="none">no WLAN service (this VM)</button>
+    <span class="note" style="margin-left:12px">connect: </span><button data-c="ok" class="sel">works</button><button data-c="noop">returns ok, network stays down</button><button data-c="fail">fails (no profile)</button></div>
+  <div class="btns"><label><input type="checkbox" id="en" checked /> enabled</label><label><input type="checkbox" id="reset" /> adapter reset after <input type="number" id="n" value="3" min="1" /> failures</label><label><input type="checkbox" id="elev" /> harness elevated</label>
+    <button id="tick">tick (+interval)</button><button id="force">Reconnect now</button><button id="clear">restart</button></div>
+  <div>phase: <span class="phase" id="phase"></span> <span class="note" id="why"></span></div>
+  <dl class="facts" id="facts"></dl>
+  <pre id="log"></pre>
+</div>
+<p class="note">Permissions, as the card says: reconnecting through a saved profile needs no elevation; the adapter reset (<code>netsh interface set interface</code>) needs an administrator harness and is otherwise logged as skipped and counted as a failed try, so the backoff keeps the loop calm. This box (razvoj2016) is a wired Hyper-V VM without the WLAN service, so here the loop reports <i>unsupported</i> and never runs a connect; the live test is the hub's, after deploy.</p>
+
+<script>
+  const MIN = 5, MAX = 60, SSID = 'mirkoshome';
+  let netsh = 'on', connect = 'ok', now = 0;
+  let s, pending, log;
+  const reset = () => { s = { phase: 'disabled', since: null, lastDrop: null, failures: 0, backoff: 0, next: null, drops: [], resets: 0, last: null }; pending = false; log = []; now = 0; render(); };
+  const say = (k, t) => log.unshift(`${String(now).padStart(5)} s  ${k.padEnd(10)} ${t}`);
+  function observe() { return netsh === 'none' ? { state: 'unsupported' } : netsh === 'off' ? { state: 'disconnected' } : { state: 'connected', ssid: netsh === 'on' ? SSID : 'neighbour' }; }
+  function step(force) {
+    const en = document.getElementById('en').checked, doReset = document.getElementById('reset').checked, N = Number(document.getElementById('n').value) || 3, elev = document.getElementById('elev').checked;
+    const w = observe();
+    if (!en) { s.phase = 'disabled'; s.next = null; return; }
+    if (w.state === 'unsupported') { if (s.phase !== 'unsupported') say('unsupported', 'netsh wlan is not available on this machine'); s.phase = 'unsupported'; return; }
+    const healthy = w.state === 'connected' && w.ssid === SSID;
+    if (healthy) { if (s.phase !== 'ok') { say('connected', s.phase === 'disabled' ? `on "${SSID}"` : `back on "${SSID}"`); s.since = now; } s.phase = 'ok'; s.failures = 0; s.backoff = 0; s.next = null; pending = false; return; }
+    if (s.phase === 'ok' || s.phase === 'disabled') { s.drops.push(now); s.lastDrop = now; say('drop', w.state === 'connected' ? `on "${w.ssid}", not "${SSID}"` : 'disconnected (no SSID)'); }
+    s.since = null; if (s.phase !== 'down') s.phase = 'reconnecting';
+    if (pending) { pending = false; fail('network did not come back after the connect'); return; }
+    if (!force && s.next !== null && now < s.next) return;
+    if (doReset && s.failures > 0 && s.failures % N === 0 && s.resets < s.failures / N) {
+      s.resets++;
+      if (!elev) { fail('adapter reset needs an elevated harness; skipped'); return; }
+      say('adapter', 'adapter Wi-Fi toggled off/on'); pending = true; s.next = now + MIN; return;
+    }
+    if (connect === 'fail') { fail(`netsh wlan connect name=${SSID} failed: There is no profile "${SSID}"`); return; }
+    say('reconnect', `netsh wlan connect name=${SSID}: Connection request was completed successfully.`);
+    pending = true; s.next = now + MIN;
+    if (connect === 'ok') setTimeout(() => { netsh = 'on'; document.querySelectorAll('[data-n]').forEach((b) => b.classList.toggle('sel', b.dataset.n === 'on')); }, 0);
+  }
+  function fail(text) { s.failures++; s.backoff = s.backoff === 0 ? MIN : Math.min(MAX, s.backoff * 2); s.next = now + s.backoff; if (s.backoff >= MAX && s.failures >= 2) s.phase = 'down'; say(s.phase, `${text} — next try in ${s.backoff} s`); }
+  function render() {
+    const el = document.getElementById('phase'); el.textContent = s.phase; el.className = 'phase ' + s.phase;
+    document.getElementById('why').textContent = s.phase === 'ok' ? `connected since ${s.since} s` : s.next !== null ? `next try at ${s.next} s (backoff ${s.backoff || MIN} s)` : '';
+    const drops24 = s.drops.filter((t) => now - t <= 86400).length;
+    document.getElementById('facts').innerHTML = [['required', SSID], ['current SSID', observe().ssid || '—'], ['last drop', s.lastDrop === null ? '—' : `${s.lastDrop} s`], ['failures', s.failures], ['backoff', s.backoff ? `${s.backoff} s` : '—'], ['drops (24 h)', drops24], ['adapter resets', s.resets], ['fleet word', s.phase]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+    document.getElementById('log').textContent = log.join('\n') || '(nothing yet — press tick)';
+  }
+  const interval = 30;
+  document.getElementById('tick').onclick = () => { now += (s.next !== null && s.next - now < interval && s.next > now) ? (s.next - now) : interval; step(false); render(); };
+  document.getElementById('force').onclick = () => { say('operator', 'reconnect now requested'); step(true); render(); };
+  document.getElementById('clear').onclick = reset;
+  document.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => { netsh = b.dataset.n; document.querySelectorAll('[data-n]').forEach((x) => x.classList.toggle('sel', x === b)); render(); });
+  document.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => { connect = b.dataset.c; document.querySelectorAll('[data-c]').forEach((x) => x.classList.toggle('sel', x === b)); });
+  reset();
+</script>
 </body>
 </html>

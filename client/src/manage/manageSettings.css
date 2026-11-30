@@ -36,3 +36,25 @@
 @media (max-width: 760px) { .ms__field { grid-template-columns: 1fr; } }
 .ms__steps { margin: 4px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.5; }
 .ms__steps li { margin-bottom: 4px; }
+
+/* Network keep-alive section (openspec wifi-keepalive): the status line, the facts grid, the log. */
+.ms__wifi-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; margin: 2px 0 8px; }
+.ms__wifi-glyph { font-size: 14px; }
+.ms__wifi-phase { font-weight: 700; }
+.ms__wifi-status--ok .ms__wifi-glyph, .ms__wifi-status--ok .ms__wifi-phase { color: #3fb950; }
+.ms__wifi-status--warn .ms__wifi-glyph, .ms__wifi-status--warn .ms__wifi-phase { color: #d29922; }
+.ms__wifi-status--bad .ms__wifi-glyph, .ms__wifi-status--bad .ms__wifi-phase { color: #e5484d; }
+.ms__wifi-status--muted .ms__wifi-glyph, .ms__wifi-status--muted .ms__wifi-phase { color: var(--color-text-muted, #9aa); }
+.ms__wifi-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 14px; margin: 0 0 10px; font-size: 12.5px; max-width: 980px; }
+.ms__wifi-facts div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ms__wifi-facts dt { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-text-muted, #9aa); }
+.ms__wifi-facts dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms__wifi-pair { display: inline-flex; gap: 6px; align-items: center; }
+.ms__wifi-pair input { width: 110px; }
+.ms__wifi-pair input:last-child:not([type=number]) { width: 180px; }
+.ms__wifi-log { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; max-height: 280px; overflow: auto; }
+.ms__wifi-log li { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; color: var(--color-text, #eee); }
+.ms__wifi-kind { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; min-width: 72px; color: var(--color-text-muted, #9aa); }
+.ms__wifi-kind--drop, .ms__wifi-kind--down { color: #e5484d; }
+.ms__wifi-kind--reconnect, .ms__wifi-kind--adapter { color: #d29922; }
+.ms__wifi-kind--connected { color: #3fb950; }

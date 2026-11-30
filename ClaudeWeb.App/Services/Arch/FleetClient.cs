@@ -111,7 +111,21 @@ public class FleetClient
         // Receiving-side opt-in for fleet provisioning (openspec provision-repo-agent); absent = off.
         [property: JsonPropertyName("acceptsProvisioning")] bool AcceptsProvisioning = false,
         // Proxy role + addresses (openspec fleet-proxy); null on a build that predates it.
-        [property: JsonPropertyName("proxy")] PeerProxy? Proxy = null);
+        [property: JsonPropertyName("proxy")] PeerProxy? Proxy = null,
+        // The Wi-Fi keep-alive's posture (openspec wifi-keepalive); null on a build that predates it.
+        [property: JsonPropertyName("wifi")] PeerWifi? Wifi = null);
+
+    /// <summary>A peer's Wi-Fi keep-alive as its describe reports it (openspec wifi-keepalive):
+    /// state ok | reconnecting | down | disabled | unsupported.</summary>
+    public sealed record PeerWifi(
+        [property: JsonPropertyName("state")] string? State,
+        [property: JsonPropertyName("enabled")] bool Enabled,
+        [property: JsonPropertyName("ssid")] string? Ssid,
+        [property: JsonPropertyName("requiredSsid")] string? RequiredSsid,
+        [property: JsonPropertyName("since")] long? Since,
+        [property: JsonPropertyName("lastDropAt")] long? LastDropAt,
+        [property: JsonPropertyName("dropsLast24h")] int DropsLast24h,
+        [property: JsonPropertyName("detail")] string? Detail);
 
     /// <summary>A peer's place in a proxy setup, as its describe reports it (openspec fleet-proxy).</summary>
     public sealed record PeerProxy(
