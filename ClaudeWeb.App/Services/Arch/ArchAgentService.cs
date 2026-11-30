@@ -1378,6 +1378,7 @@ public partial class ArchAgentService : IArchWakeSource
                 gateOpen = _gate.Enabled, allowSends = true, managedCount = managed.Count,
                 staleTasks = staleBySource.GetValueOrDefault(""),
                 overview = selfOverview,
+                wifi = WifiDescribe(),
                 agents = local.Select(a => (object)new
                 {
                     handle = a.Label(SelfLabel), key = a.Key, repoId = a.RepoId, name = a.Name, remoteUrl = a.RemoteUrl, branch = a.Branch, defaultBranch = a.DefaultBranch,
@@ -1417,6 +1418,8 @@ public partial class ArchAgentService : IArchWakeSource
                 staleTasks = staleBySource.GetValueOrDefault(src.Id),
                 // Null when the peer predates the field (openspec fleet-status-panels) → the UI shows "n/a".
                 overview = snap.Info?.Overview,
+                // Null when the peer predates the keep-alive (openspec wifi-keepalive) → "n/a".
+                wifi = snap.Info?.Wifi,
                 agents = repos.Select(r => (object)new
                 {
                     handle = Handles.AgentLabel(src.Label, PeerHandles(snap).GetValueOrDefault(r.RepoId, Handles.Slug(r.Name))), key = ArchStateStore.FleetKey(src.Id, r.RepoId), repoId = r.RepoId, name = r.Name, remoteUrl = r.RemoteUrl ?? "",
@@ -1569,6 +1572,9 @@ public partial class ArchAgentService : IArchWakeSource
         return new GitState("unknown", "main", 0, 0, false, 0, "", false, null);
     }
 
+    /// <summary>This machine's Wi-Fi keep-alive state (openspec wifi-keepalive); null until the loop exists.</summary>
+    private static FleetClient.PeerWifi? WifiDescribe() => Network.WifiKeepAliveService.Instance?.Describe();
+
     /// <summary>The proxy role and this computer's IPv4 addresses (openspec fleet-proxy).</summary>
     private static object ProxyDescribe()
     {
@@ -1644,6 +1650,9 @@ public partial class ArchAgentService : IArchWakeSource
             // This machine's place in a proxy setup + its addresses (openspec fleet-proxy), for the
             // hub's Fleet topology tab. Null fields on a peer that predates it → "unknown" there.
             proxy = ProxyDescribe(),
+            // This machine's Wi-Fi keep-alive (openspec wifi-keepalive): ok | reconnecting | down |
+            // disabled | unsupported, for the hub's Status tab and list_machines. Null on an older peer.
+            wifi = WifiDescribe(),
             repos = PeerAgents().Select(a => new
             {
                 repoId = a.RepoId, name = a.Name, remoteUrl = a.RemoteUrl, branch = a.Branch, defaultBranch = a.DefaultBranch,
@@ -1727,6 +1736,13 @@ public partial class ArchAgentService : IArchWakeSource
     /// whole fleet posture in one call — this harness and every subscribed one, what
     /// each accepts, which repos ITS arch manages, which of those are in your scope,
     /// and which are actually sendable right now (with the reason when not).</summary>
+    /// <summary>The fleet's one-word Wi-Fi posture for list_machines (openspec wifi-keepalive):
+    /// { state, ssid, requiredSsid, dropsLast24h, detail }, or state "unknown" for a peer that
+    /// predates the keep-alive.</summary>
+    private static object WifiWord(FleetClient.PeerWifi? w) =>
+        w is null ? new { state = "unknown", detail = "this build does not report Wi-Fi" }
+                  : new { state = w.State ?? "unknown", ssid = w.Ssid, requiredSsid = w.RequiredSsid, dropsLast24h = w.DropsLast24h, detail = w.Detail };
+
     public ToolOutcome ToolListMachines()
     {
         var mine = ManagedRepoIds();
@@ -1737,6 +1753,7 @@ public partial class ArchAgentService : IArchWakeSource
             {
                 machine = Machine, label = SelfLabel, sourceId = CollectorService.SelfId, reachable = true, status = FleetClient.StatusOk, detail = (string?)null,
                 version = BuildVersion, sendsAllowed = true, acceptsSends = AcceptFleetSends, acceptsUpgrades = AcceptFleetUpgrades, acceptsProvisioning = AcceptFleetProvisioning, gateOpen = _gate.Enabled, behind = false,
+                wifi = WifiWord(WifiDescribe()),
                 managedThere = mine.Select(id => new { repoId = id, name = repos.FirstOrDefault(r => r.Id == id)?.Name ?? id, handle = Handles.AgentLabel(SelfLabel, repos.FirstOrDefault(r => r.Id == id)?.Handle ?? id) }).ToList(),
                 inYourScope = mine, sendable = mine, blocked = new List<object>(),
             },
@@ -1761,6 +1778,8 @@ public partial class ArchAgentService : IArchWakeSource
                 version = snap.Info?.Version, sendsAllowed = src.AllowSends, acceptsSends = snap.Info?.AcceptsSends ?? false, acceptsUpgrades = snap.Info?.AcceptsUpgrades ?? false, acceptsProvisioning = snap.Info?.AcceptsProvisioning ?? false, gateOpen = snap.Info?.GateOpen ?? false,
                 // Version drift (openspec arch-peer-upgrades): a reachable peer on a different build than this hub.
                 behind = snap.Reachable && snap.Info?.Version is { } pv && pv != BuildVersion, hubVersion = BuildVersion,
+                // wifi: ok | reconnecting | down | disabled | unsupported | unknown (older peer), with its detail (openspec wifi-keepalive).
+                wifi = WifiWord(snap.Info?.Wifi),
                 managedThere = managedThere.Select(r => new { repoId = r.RepoId, name = r.Name, handle = Handles.AgentLabel(src.Label, PeerHandles(snap).GetValueOrDefault(r.RepoId, Handles.Slug(r.Name))) }).ToList(),
                 inYourScope = scoped, sendable, blocked = blockedList,
             });

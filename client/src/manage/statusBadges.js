@@ -38,6 +38,9 @@ export function machineFacts(m, { running = 0, hidden = 0, narrowed = false } = 
     { key: 'gate', label: 'gate', ...(r
       ? { value: m.gateOpen ? 'open' : 'closed', tone: m.gateOpen ? 'ok' : 'warn', title: 'The operator gate on that machine (closed = its agents stay idle)' }
       : ask('Operator gate')) },
+    // Wi-Fi keep-alive (openspec wifi-keepalive): the loop's one word per machine — ok ·
+    // reconnecting · down · off · no wifi — "n/a" on a build that predates it, "?" unreachable.
+    { key: 'wifi', label: 'wi-fi', ...(!r ? ask('Wi-Fi keep-alive') : wifiFact(m.wifi)) },
     { key: 'allow', label: 'may send', ...(self ? dash('Sends from here to here — not a thing') : r ? yesNo(!!m.allowSends, 'Whether this hub is allowed to send tasks to that machine') : ask('Sends allowed')) },
     { key: 'agents', label: 'agents', value: String(n), tone: 'muted', title: 'Repo agents on this machine' },
     managed === null
@@ -47,6 +50,26 @@ export function machineFacts(m, { running = 0, hidden = 0, narrowed = false } = 
   ];
   if (narrowed) out.push({ key: 'hidden', label: 'hidden', value: String(hidden), tone: hidden > 0 ? 'warn' : 'muted', title: 'Agents on this machine the current filter hides' });
   return out;
+}
+
+/** The Wi-Fi keep-alive cell (openspec wifi-keepalive) from a machine's `wifi` describe:
+ * { state: ok | reconnecting | down | disabled | unsupported, ssid, requiredSsid, dropsLast24h,
+ * detail }. The value is the loop's word, the tone its colour, the title the whole story
+ * (network, drops in 24 h, the last result). No describe → an honest "n/a". */
+export function wifiFact(w) {
+  if (!w || typeof w !== 'object' || !w.state) return { value: NA, tone: 'unknown', title: 'This build does not report its Wi-Fi keep-alive' };
+  const drops = typeof w.dropsLast24h === 'number' ? ` · ${w.dropsLast24h} drop${w.dropsLast24h === 1 ? '' : 's'} in 24 h` : '';
+  const net = w.ssid ? ` on "${w.ssid}"` : '';
+  const need = w.requiredSsid ? ` (required: "${w.requiredSsid}")` : '';
+  const last = w.detail ? ` — ${w.detail}` : '';
+  switch (w.state) {
+    case 'ok': return { value: 'ok', tone: 'ok', title: `Wi-Fi keep-alive: on the required network${net}${drops}` };
+    case 'reconnecting': return { value: 'reconnecting', tone: 'warn', title: `Wi-Fi keep-alive: off the required network${need}${net}, reconnecting${drops}${last}` };
+    case 'down': return { value: 'down', tone: 'bad', title: `Wi-Fi keep-alive: every reconnect failed${need}${drops}${last}` };
+    case 'unsupported': return { value: 'no wifi', tone: 'muted', title: `No Wi-Fi on this machine (wired, or no WLAN service)${last}` };
+    case 'disabled': return { value: 'off', tone: 'muted', title: 'Wi-Fi keep-alive is switched off on this machine (Management → Settings)' };
+    default: return { value: String(w.state), tone: 'unknown', title: `Wi-Fi keep-alive reports "${w.state}"${last}` };
+  }
 }
 
 /** "unknown — machine not reachable" → { head: 'unknown', reason: 'machine not reachable' }:
