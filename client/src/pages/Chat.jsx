@@ -13,6 +13,7 @@ import ClaudeViewToggle from '../components/shared/ClaudeViewToggle';
 import ModelSelector from '../components/chat/ModelSelector';
 import ProviderCapabilities from '../components/chat/ProviderCapabilities';
 import { providerOf, defaultModelFor } from '../components/chat/models';
+import { getModelCatalog } from '../components/chat/modelCatalogStore';
 import { TRANSCRIPT_WINDOW, windowOf } from '../components/chat/transcriptWindow';
 import { apiGet, apiPost } from '../api/client';
 import { useChat } from '../context/ChatContext';
@@ -302,7 +303,7 @@ export default function Chat({
       {!embedded && showDualChat && chatView === 'ask' && (
         <p className="chat__ask-note">{provider === 'codex' ? 'Codex Ask blocks filesystem writes. Connected MCP services may still perform external actions.' : t('chat.askHint')}</p>
       )}
-      {!embedded && <ProviderCapabilities provider={provider} onChooseClaude={() => changeModel(defaultModelFor('claude'))} />}
+      {!embedded && <ProviderCapabilities provider={provider} onChooseClaude={() => changeModel(defaultModelFor('claude', getModelCatalog()))} />}
       <div className="chat__bar">
         {!embedded && <ClaudeViewToggle />}
         <button type="button" className="chat__conversations" onClick={openPicker}>

@@ -5,6 +5,7 @@ import { appendThinking, applyToolEvent, settleSteps } from '../components/chat/
 import { createSseParser } from '../components/chat/sseParser';
 import { getModel, setModel as persistModel } from '../components/chat/ModelSelector';
 import { providerOf, effectiveModelFor } from '../components/chat/models';
+import { useModelCatalog } from '../components/chat/modelCatalogStore';
 import { agentKeyFor, bootstrapBrowserAgents, isBrowserOn, saveBrowserAgents, sendCarriesBrowser, withBrowserOn } from '../components/chat/browserMode';
 import { useDock } from './DockContext';
 import { useFooterClauses } from './FooterClausesContext';
@@ -105,6 +106,9 @@ export function ChatProvider({ children }) {
   // codex-account-and-models): a Claude id on a codex repo becomes the codex
   // default and vice versa, so the picker and the repo's Engine never disagree.
   const [storedModel, setModelState] = useState(getModel);
+  // The harness's live model catalogue (openspec editable-model-list): the family defaults
+  // the effective model falls back to come from it, so an edited default is honoured.
+  const modelCatalog = useModelCatalog();
   // While a cross-family model pick is being persisted (and the repo listing reloads),
   // remember the engine we asked for so the picker updates synchronously instead of
   // snapping back to the old engine's default for a beat.
@@ -181,7 +185,7 @@ export function ChatProvider({ children }) {
   // dock's Engine select makes) and reloads the listing, so the next send runs on
   // that engine with that model. Management chats have no repo provider: the POST
   // fails harmlessly and the server drops a mismatched model anyway.
-  const modelForRepo = (repoId) => effectiveModelFor(provOverride[repoId]?.model ?? repos.find((r) => r.id === repoId)?.model ?? storedModel, repoProviderOf(repoId));
+  const modelForRepo = (repoId) => effectiveModelFor(provOverride[repoId]?.model ?? repos.find((r) => r.id === repoId)?.model ?? storedModel, repoProviderOf(repoId), modelCatalog);
   const model = modelForRepo(activeRepoId);
   const changeModel = useCallback(async (id, targetRepoId = activeRepoId) => {
     persistModel(id);

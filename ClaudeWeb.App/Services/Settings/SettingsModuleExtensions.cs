@@ -11,6 +11,8 @@ public static class SettingsModuleExtensions
         services.AddSingleton(sp => new ViewPresetsService(sp.GetRequiredService<Logging.Logger>()));
         // The Status tab's pinned agents, hub copy (fleet task 61a0d521).
         services.AddSingleton(sp => new StatusPinsService(sp.GetRequiredService<Logging.Logger>()));
+        // The editable model list behind every agent chat's model dropdown (openspec editable-model-list).
+        services.AddSingleton(sp => new ModelCatalogService(sp.GetRequiredService<Logging.Logger>()));
         return services;
     }
 }
