@@ -483,3 +483,6 @@
 .ideas__group--consumed { margin-top: 8px; }
 .idea--consumed { opacity: 0.72; }
 .idea__consumed-into { font-size: 12px; color: var(--color-text-muted, #9aa); }
+
+/* Elaborate (openspec elaborate-ideas): the promote action and the "elaborated" marker on a card. */
+.idea__elab--on { border-color: var(--color-accent, #c96442); color: var(--color-accent, #c96442); }

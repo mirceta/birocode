@@ -13,6 +13,7 @@ import AgentRequests from './AgentRequests';
 import ArchExamples from './ArchExamples';
 import PromptsTab from './PromptsTab';
 import MemoryTab from './MemoryTab';
+import ElaborateTab from './ElaborateTab';
 import FleetTopology from './FleetTopology';
 import OpenAgentNotice from '../components/shared/OpenAgentNotice';
 import SubagentsPanel from '../components/arch/SubagentsPanel';
@@ -38,10 +39,10 @@ import './manage.css';
 // the side-by-side panes can be moved left/right from their bars; the order persists
 // per device and the tab strip follows it.
 //
-// URL-addressable tabs: ?tab=arch|tasks|ideas|graph|kanban|events|status|topology|files|requests|examples|prompts|memory|settings wins, else
+// URL-addressable tabs: ?tab=arch|tasks|ideas|elaborate|graph|kanban|events|status|topology|files|requests|examples|prompts|memory|settings wins, else
 // the device's last choice, else arch. The harness API root is derived from our own path, the same
 // trick the events page uses, so the app works wherever the proxy mounts it.
-const TABS = ['arch', 'subagents', 'tasks', 'ideas', 'graph', 'kanban', 'recurring', 'events', 'status', 'topology', 'files', 'requests', 'examples', 'prompts', 'memory', 'settings'];
+const TABS = ['arch', 'subagents', 'tasks', 'ideas', 'elaborate', 'graph', 'kanban', 'recurring', 'events', 'status', 'topology', 'files', 'requests', 'examples', 'prompts', 'memory', 'settings'];
 // Exactly TWO arch tabs (openspec arch-subagents-tab, fleet task 592abffb): "Arch agent"
 // and "Subagents". Every non-default conversation — goal conversations above all — lives
 // INSIDE the Subagents tab's vertical selector, never as its own toolbar tab. The old
@@ -59,7 +60,7 @@ const WEIGHTS_KEY = 'manageapp.paneWeights';
 // are rendered until the window is wide enough again.
 const MIN_PANES_WIDTH = 720;
 const MIN_PANE_PX = 220;
-const DEFAULT_WEIGHTS = { arch: 2, subagents: 2, tasks: 1, ideas: 1, graph: 1, kanban: 1, recurring: 1, events: 1, status: 1, topology: 1, files: 1, requests: 1, examples: 1, prompts: 1, memory: 1, settings: 1 };
+const DEFAULT_WEIGHTS = { arch: 2, subagents: 2, tasks: 1, ideas: 1, elaborate: 1, graph: 1, kanban: 1, recurring: 1, events: 1, status: 1, topology: 1, files: 1, requests: 1, examples: 1, prompts: 1, memory: 1, settings: 1 };
 
 function harnessRoot() {
   const m = window.location.pathname.match(/^(.*?)\/api\/localview\//);
@@ -294,6 +295,7 @@ export default function ManageApp() {
     : k === 'arch' ? t('nav.arch')
       : k === 'tasks' ? t('nav.tasks')
         : k === 'ideas' ? t('nav.ideas')
+        : k === 'elaborate' ? t('manage.elaborate')
           : k === 'graph' ? t('manage.graph')
             : k === 'kanban' ? t('manage.kanban')
             : k === 'recurring' ? `${t('manage.recurring')}${recurringAttention ? ` ${recurringAttention}` : ''}`
@@ -393,6 +395,7 @@ export default function ManageApp() {
       : k === 'subagents' ? <SubagentsPanel select={subagentSel} onOpenDock={openHarness} onConversationChanged={onConversationChanged} header={<FleetSubagents />} />
       : k === 'tasks' ? <Tasks popup />
       : k === 'ideas' ? <IdeasPanel view="ideas" />
+      : k === 'elaborate' ? <ElaborateTab />
       : k === 'graph' ? <IdeasPanel view="graph" />
       : k === 'kanban' ? <IdeasPanel view="kanban" />
       : k === 'recurring' ? <RecurringTab />

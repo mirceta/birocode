@@ -25,12 +25,15 @@ public class TasksToolbox
     private readonly AutopilotAuditLog _audit;
     private readonly Logger _logger;
 
-    public TasksToolbox(NotesService notes, TaskGraphService graph, AutopilotAuditLog audit, Logger logger)
+    private readonly Ideas.ElaborateIdeaStore? _elaborate;   // the elaborated link on list_ideas (openspec elaborate-ideas)
+
+    public TasksToolbox(NotesService notes, TaskGraphService graph, AutopilotAuditLog audit, Logger logger, Ideas.ElaborateIdeaStore? elaborate = null)
     {
         _notes = notes;
         _graph = graph;
         _audit = audit;
         _logger = logger;
+        _elaborate = elaborate;
     }
 
     public sealed record ToolOutcome(bool Ok, string Status, string Detail, object? Data = null);
@@ -188,11 +191,17 @@ public class TasksToolbox
 
     // ---- helpers -------------------------------------------------------------------------
 
-    private static object IdeaView(NotesService.Note n) => new
+    private object IdeaView(NotesService.Note n)
     {
-        id = n.Id, text = n.Text, project = n.Project, priority = n.Priority, active = n.Active,
-        createdAt = n.CreatedAt, updatedAt = n.UpdatedAt,
-    };
+        // The elaborated link (openspec elaborate-ideas): a join, the Note itself is untouched.
+        var e = _elaborate?.ByIdea(n.Id);
+        return new
+        {
+            id = n.Id, text = n.Text, project = n.Project, priority = n.Priority, active = n.Active,
+            createdAt = n.CreatedAt, updatedAt = n.UpdatedAt,
+            elaboratedId = e?.Id, elaboratedTitle = e?.Title,
+        };
+    }
 
     private static object NodeView(TaskGraphService.Node n) => new
     {

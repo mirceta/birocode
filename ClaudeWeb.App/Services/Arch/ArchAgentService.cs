@@ -137,6 +137,7 @@ public partial class ArchAgentService : IArchWakeSource
     private readonly RepoProvisionService? _provision;   // repo-agent provisioning (openspec provision-repo-agent)
     private readonly TaskGraph.TaskGraphService _graph;
     private readonly Notes.NotesService _notes;
+    private readonly Ideas.ElaborateIdeaStore? _elaborate;   // elaborate ideas (openspec elaborate-ideas)
     private readonly LoopRecipeStore _recipes;
     private readonly FleetOverviewProvider _overview;
     private readonly Agents.RepoSubagentService? _subagents;   // repo-agent subagents (openspec repo-agent-subagents)
@@ -169,8 +170,10 @@ public partial class ArchAgentService : IArchWakeSource
         FleetOverviewProvider overview, Analytics.AnalyticsService analytics, FleetAccountsStore? accounts = null,
         HubFs.HubFileStore? hubFiles = null, OccupancyStore? occupancy = null, Agents.AgentRequestStore? agentRequests = null,
         Recurring.RecurringCommands? recurringCommands = null, Recurring.RecurringRunLog? recurringLog = null, Func<Recurring.RecurringEngine>? recurringEngine = null,
-        RepoProvisionService? provision = null, Prompts.PromptsService? prompts = null, Agents.RepoSubagentService? subagents = null, MainConversationStore? main = null, Memory.MemoryStore? memory = null)
+        RepoProvisionService? provision = null, Prompts.PromptsService? prompts = null, Agents.RepoSubagentService? subagents = null, MainConversationStore? main = null, Memory.MemoryStore? memory = null,
+        Ideas.ElaborateIdeaStore? elaborate = null)
     {
+        _elaborate = elaborate;   // elaborate ideas: the document + whiteboard per idea the arch reads (openspec elaborate-ideas)
         _subagents = subagents;
         _main = main;
         _memory = memory;   // the hub's memory store (openspec arch-memory-store)
@@ -521,7 +524,13 @@ public partial class ArchAgentService : IArchWakeSource
         `list_agents` — an unpushed branch on one machine is not finished work, it is a
         risk; (4) when the Operator asks for work to be planned, `create_task` /
         `idea_to_task` (from `list_ideas`) and `assign_task` are how you put it on the
-        board — a task the Operator has not assigned is not yours to dispatch. You NEVER
+        board — a task the Operator has not assigned is not yours to dispatch. An idea
+        the Operator has worked out at length is an **elaborate idea** (Management →
+        Elaborate ideas: a document + a whiteboard): `list_ideas` marks it with
+        `elaboratedId`, `list_elaborate_ideas` is the index, and `read_elaborate_idea`
+        (by its id or the idea's `#handle`) gives you the document as markdown plus a
+        summary of the whiteboard — read it before planning work from such an idea; you
+        never write elaborate ideas. You NEVER
         push, merge or deploy: pushing is the Operator's move (or an agent's, when the
         Operator's brief explicitly allowed it). Dispatch a task once; re-dispatch only
         when the transcript shows the agent never picked it up. Never invent tasks
@@ -2789,8 +2798,15 @@ public partial class ArchAgentService : IArchWakeSource
 
     public ToolOutcome ToolListIdeas(bool activeOnly, bool includeConsumed = false)
     {
+        // The elaborated link (openspec elaborate-ideas): a join on the elaborate store, the Note itself is untouched.
+        var elaborated = _elaborate?.ByIdeaMap() ?? new Dictionary<string, Ideas.ElaborateIdeaStore.ElaborateIdea>();
         var ideas = _notes.List(includeConsumed).Where(n => !activeOnly || n.Active).OrderByDescending(n => n.Active).ThenByDescending(n => n.Priority).ThenByDescending(n => n.UpdatedAt)
-            .Select(n => new { handle = Handles.IdeaHandle(n.Number), id = n.Id, text = n.Text, project = n.Project, priority = n.Priority, active = n.Active, consumed = n.ConsumedByTaskId is not null, taskId = n.ConsumedByTaskId, updatedAt = n.UpdatedAt }).ToList();
+            .Select(n => new
+            {
+                handle = Handles.IdeaHandle(n.Number), id = n.Id, text = n.Text, project = n.Project, priority = n.Priority, active = n.Active, consumed = n.ConsumedByTaskId is not null, taskId = n.ConsumedByTaskId, updatedAt = n.UpdatedAt,
+                elaboratedId = elaborated.TryGetValue(n.Id, out var e) ? e.Id : null,
+                elaboratedTitle = elaborated.TryGetValue(n.Id, out var e2) ? e2.Title : null,
+            }).ToList();
         AuditTool("list_ideas", null, $"{ideas.Count} idea(s)");
         return new ToolOutcome(true, "ok", $"{ideas.Count} idea(s){(activeOnly ? " (active only)" : "")}{(includeConsumed ? " (incl. consumed)" : "")}", new { ideas });
     }

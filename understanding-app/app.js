@@ -1,45 +1,48 @@
-// Before / after simulator for idea #33 (mirrors client/src/pages/agentKeepAlive.js).
-const AGENTS = ['pers-dec', 'game-arcade', 'scraper', 'research', 'homepage', 'arcade-2', 'notes', 'kanban'];
-const MAX_KEPT = 6;
-const $ = (id) => document.getElementById(id);
-const before = { shown: null };
-const after = { shown: null, kept: [] };
-
-document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('click', () => {
-  document.querySelectorAll('#nav button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-  document.querySelectorAll('main section').forEach((s) => s.classList.toggle('on', s.id === b.dataset.s));
-}));
-
-function nextKept(kept, id) { return [id, ...kept.filter((x) => x !== id)].slice(0, MAX_KEPT); }
-const log = (el, line) => { el.textContent += line + '\n'; el.scrollTop = el.scrollHeight; };
-
-function paint(screenEl, name, reloaded) {
-  screenEl.innerHTML = '';
-  const d = document.createElement('div');
-  d.className = 'dock' + (reloaded ? ' flash' : '');
-  d.innerHTML = `${name}<small>${reloaded ? 'loading transcript, app frames…' : 'as you left it'}</small>`;
-  screenEl.appendChild(d);
-}
-
-function tap(name) {
-  // before: one dock mounted — every switch remounts
-  before.shown = name;
-  paint($('s-before'), name, true);
-  log($('l-before'), `open-agent ${name} → unmount, mount, fetch transcript, reload frames`);
-  // after: mounted once, then switched
-  const first = !after.kept.includes(name);
-  const dropped = first && after.kept.length >= MAX_KEPT ? after.kept[after.kept.length - 1] : null;
-  after.kept = nextKept(after.kept, name);
-  after.shown = name;
-  paint($('s-after'), name, first);
-  log($('l-after'), first ? `open-agent ${name} → first visit: mount + load${dropped ? ` (unmount least recent: ${dropped})` : ''}` : `open-agent ${name} → switch (already mounted, nothing loads)`);
-  $('k-after').innerHTML = 'kept: ' + after.kept.map((k) => `<span class="${k === name ? 'vis' : ''}">${k}</span>`).join('');
-  document.querySelectorAll('#phone .btn').forEach((b) => b.classList.toggle('on', b.textContent === name));
-}
-
-for (const a of AGENTS) {
-  const b = document.createElement('button');
-  b.className = 'btn'; b.textContent = a; b.onclick = () => tap(a);
-  $('phone').appendChild(b);
-}
-tap('pers-dec');
+// Understanding app — Elaborate ideas (openspec elaborate-ideas). Build-less, relative URLs only.
+(function () {
+  // Tabs
+  var nav = document.getElementById('nav');
+  nav.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-view]');
+    if (!b) return;
+    nav.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+    document.querySelectorAll('main > section').forEach(function (s) { s.classList.toggle('on', s.id === b.dataset.view); });
+  });
+  // Steps: click to expand the why
+  document.getElementById('steps').addEventListener('click', function (e) {
+    var li = e.target.closest('li');
+    if (!li) return;
+    li.parentNode.querySelectorAll('li').forEach(function (x) { x.classList.toggle('on', x === li); });
+  });
+  // Whiteboard demo: the same ideas as whiteboardModel — shapes as data, hit-test for the eraser.
+  var svg = document.getElementById('demo');
+  var eraserBtn = document.getElementById('eraser');
+  var count = document.getElementById('count');
+  var eraser = false;
+  var colors = ['#c96442', '#2f7dd1', '#2e9e5b', '#c9a227', '#9b4dca'];
+  function shapes() { return Array.prototype.slice.call(svg.children); }
+  function refresh() { var n = shapes().length; count.textContent = n + ' shape' + (n === 1 ? '' : 's'); }
+  eraserBtn.addEventListener('click', function () { eraser = !eraser; eraserBtn.textContent = 'Eraser: ' + (eraser ? 'on' : 'off'); svg.style.cursor = eraser ? 'cell' : 'crosshair'; });
+  svg.addEventListener('click', function (e) {
+    var r = svg.getBoundingClientRect();
+    var x = (e.clientX - r.left) * (520 / r.width);
+    var y = (e.clientY - r.top) * (260 / r.height);
+    if (eraser) {
+      // topmost hit wins — the same rule as shapeAt()
+      var list = shapes();
+      for (var i = list.length - 1; i >= 0; i--) {
+        var b = list[i].getBBox();
+        if (x >= b.x - 6 && x <= b.x + b.width + 6 && y >= b.y - 6 && y <= b.y + b.height + 6) { list[i].remove(); break; }
+      }
+    } else {
+      var rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      rect.setAttribute('x', Math.round(x - 30)); rect.setAttribute('y', Math.round(y - 18));
+      rect.setAttribute('width', 60); rect.setAttribute('height', 36); rect.setAttribute('rx', 2);
+      rect.setAttribute('fill', 'none'); rect.setAttribute('stroke', colors[shapes().length % colors.length]); rect.setAttribute('stroke-width', 3);
+      svg.appendChild(rect);
+    }
+    refresh();
+  });
+  svg.style.cursor = 'crosshair';
+  refresh();
+})();
