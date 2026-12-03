@@ -111,24 +111,6 @@ export function cleanList(v) {
     && typeof p.name === 'string' && Array.isArray(p.panes) && p.panes.length > 0).slice(0, MAX_PRESETS);
 }
 
-/** Stable comparison of two lists (order matters: it is the tab strip order). Compares what a preset
- * means — not key order or the hub's float rounding — so a list round-tripped through the hub stays "same". */
-export function sameList(a, b) {
-  const essence = (l) => JSON.stringify(cleanList(l).map((p) => [p.id, p.name, !!p.auto,
-    p.panes.map((x) => [typeof x === 'string' ? x : x?.tab, x?.sel || null]), (p.fractions || []).map((f) => Math.round(f * 1000))]));
-  return essence(a) === essence(b);
-}
-
-/**
- * Sync: the union of the browser's and the hub's presets, matched by id. The BROWSER copy wins
- * on conflict; hub-only presets are appended (up to MAX_PRESETS) so nothing saved elsewhere is lost.
- */
-export function mergeBrowserWins(local, hub) {
-  const out = cleanList(local);
-  for (const p of cleanList(hub)) if (!out.some((q) => q.id === p.id) && out.length < MAX_PRESETS) out.push(p);
-  return out;
-}
-
 /** Alt+1..9 picks a preset, Alt+Shift+S saves the view (Ctrl+1..9 is reserved by the browser). */
 export function shortcutOf(e) {
   if (!e?.altKey || e.ctrlKey || e.metaKey) return null;

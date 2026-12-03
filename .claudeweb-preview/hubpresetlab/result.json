@@ -1,0 +1,66 @@
+{
+  "checks": [
+    {
+      "name": "0 the lab hub starts with no presets",
+      "ok": true
+    },
+    {
+      "name": "1 A's first load migrated its 2 local presets to the empty hub (names kept)",
+      "ok": true,
+      "detail": "Goal conversation cockpit | Writing desk"
+    },
+    {
+      "name": "1b A's local copy is left as it was (never deleted)",
+      "ok": true
+    },
+    {
+      "name": "2a B sees the hub's list, not its own; its 1 preset the hub lacks is offered",
+      "ok": true
+    },
+    {
+      "name": "2b \"Add them\": B's new preset appended; the shared id keeps the hub's version — nothing lost",
+      "ok": true,
+      "detail": "Goal conversation cockpit | Writing desk | Board review"
+    },
+    {
+      "name": "3 a preset saved in A shows up in B",
+      "ok": true,
+      "detail": "Goal conversation cockpit | Writing desk | Board review | Arch | Subagents"
+    },
+    {
+      "name": "4 renamed in B → A shows the new name on its next read (window focus), no reload",
+      "ok": true,
+      "detail": "Goal conversation cockpit | Writing desk | Board review | Morning triage"
+    },
+    {
+      "name": "5 a fresh browser opens on the hub's default preset (⭐), its panes applied",
+      "ok": true,
+      "detail": "active=true panes=kanban,status"
+    },
+    {
+      "name": "6 A renames one while B deletes another at the same moment: both land",
+      "ok": true,
+      "detail": "Goal conversation cockpit ✓ | Board review | Morning triage"
+    },
+    {
+      "name": "7 A, B and C show the same presets, same order",
+      "ok": true,
+      "detail": "Goal conversation cockpit ✓ | Board review | Morning triage  //  Goal conversation cockpit ✓ | Board review | Morning triage  //  Goal conversation cockpit ✓ | Board review | Morning triage"
+    },
+    {
+      "name": "7b the default (⭐) shows in every browser",
+      "ok": true
+    },
+    {
+      "name": "8 the keyboard and the modified marker still work: Alt+1 applies the first preset in B",
+      "ok": true
+    },
+    {
+      "name": "no page errors",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "passed": 13,
+  "total": 13
+}

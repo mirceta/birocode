@@ -1479,9 +1479,15 @@
   "presets.delete": "Sil",
   "presets.deleteConfirm": "\"{name}\" silinsin mi?",
   "presets.actions": "Hazır görünüm işlemleri",
-  "presets.sync": "Eşitle",
-  "presets.syncHint": "Merkezde farklı bir liste var ({n}). Eşitleme ikisini birleştirir: farklarda bu tarayıcı kazanır, hiçbiri silinmez.",
-  "presets.synced": "Hazır görünümler merkezle eşitlendi ({n})",
   "presets.missing": "\"{name}\": {tabs} artık yok — kalanlar açıldı",
-  "presets.nothingLeft": "\"{name}\": sekmelerinin hiçbiri artık yok ({tabs})"
+  "presets.nothingLeft": "\"{name}\": sekmelerinin hiçbiri artık yok ({tabs})",
+  "presets.loading": "merkezden yükleniyor…",
+  "presets.migrated": "Bu tarayıcıdan {n} hazır görünüm merkeze taşındı — artık tüm bilgisayarlar görüyor",
+  "presets.offer": "Bu tarayıcıda merkezde olmayan {n} eski hazır görünüm var.",
+  "presets.offerAdd": "Merkeze ekle",
+  "presets.offerDismiss": "Yalnızca burada tut",
+  "presets.offerAdded": "Merkeze {added} hazır görünüm eklendi ({skipped} zaten vardı veya sınırı aştı)",
+  "presets.setDefault": "Varsayılan yap",
+  "presets.unsetDefault": "Artık varsayılan değil",
+  "presets.isDefault": "varsayılan — hiç hazır görünüm seçmemiş bir tarayıcı bununla açılır"
 }

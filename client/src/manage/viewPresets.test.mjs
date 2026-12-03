@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { currentView, autoName, capture, updateFrom, rename, applyPlan, isModified, move, cleanList, mergeBrowserWins, shortcutOf, sameList } from './viewPresets.js';
+import { currentView, autoName, capture, updateFrom, rename, applyPlan, isModified, move, cleanList, shortcutOf } from './viewPresets.js';
 
 const TABS = ['arch', 'subagents', 'kanban', 'status', 'memory'];
 const labels = { arch: 'Arch agent', subagents: 'Subagents 3', kanban: 'Kanban', status: 'Status', memory: 'Memory' };
@@ -65,18 +65,13 @@ test('modified = a pane added, removed, reordered, or a divider moved by more th
   assert.equal(isModified(null, { panes: [], fractions: [] }, TABS), false);
 });
 
-test('reorder, clean and the browser-wins sync', () => {
+test('reorder and clean', () => {
   const a = { id: 'a', name: 'A', panes: [{ tab: 'arch' }], fractions: [1] };
   const b = { id: 'b', name: 'B', panes: [{ tab: 'status' }], fractions: [1] };
   const c = { id: 'c', name: 'C', panes: [{ tab: 'memory' }], fractions: [1] };
   assert.deepEqual(move([a, b, c], 'c', -1).map((p) => p.id), ['a', 'c', 'b']);
   assert.deepEqual(move([a, b], 'a', -1).map((p) => p.id), ['a', 'b']);
   assert.deepEqual(cleanList([a, a, { id: 'bad' }, null, b]).map((p) => p.id), ['a', 'b']);
-  const hubA = { ...a, name: 'A on the hub' };
-  const merged = mergeBrowserWins([a, b], [hubA, c]);
-  assert.deepEqual(merged.map((p) => p.name), ['A', 'B', 'C']);
-  assert.equal(sameList([a, b], [a, b]), true);
-  assert.equal(sameList([a, b], [b, a]), false);
 });
 
 test('shortcuts: Alt+1..9 switch, Alt+Shift+S save, Ctrl combos left to the browser', () => {
