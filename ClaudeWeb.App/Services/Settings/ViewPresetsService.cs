@@ -38,7 +38,9 @@ public partial class ViewPresetsService
 
     public sealed record Snapshot(
         [property: JsonPropertyName("presets")] List<Preset> Presets,
-        [property: JsonPropertyName("savedAt")] long SavedAt);
+        [property: JsonPropertyName("savedAt")] long SavedAt,
+        // The harness's default preset (fleet task 0ae3e593): what a browser that never applied a preset opens on.
+        [property: JsonPropertyName("defaultId")] string? DefaultId = null);
 
     [GeneratedRegex("^[A-Za-z0-9_-]{1,40}$")] private static partial Regex IdRx();
     [GeneratedRegex("^[a-z][a-z0-9:_-]{0,60}$")] private static partial Regex TabRx();
@@ -64,17 +66,20 @@ public partial class ViewPresetsService
         lock (_gate)
         {
             EnsureLoaded();
-            return _snap ?? new Snapshot(new List<Preset>(), 0);
+            return _snap ?? new Snapshot(new List<Preset>(), 0, null);
         }
     }
 
     /// <summary>Replace the hub's list with the (normalised) given one.</summary>
     public Snapshot Save(IEnumerable<Preset?>? presets, long now)
     {
-        var snap = new Snapshot(Normalize(presets), now);
+        var list = Normalize(presets);
+        Snapshot snap;
         lock (_gate)
         {
             EnsureLoaded();
+            var def = _snap?.DefaultId is { } d && list.Any(p => p.Id == d) ? d : null;
+            snap = new Snapshot(list, now, def);
             _snap = snap;
             Persist();
         }
@@ -126,7 +131,8 @@ public partial class ViewPresetsService
             if (!File.Exists(_path)) return;
             var raw = JsonSerializer.Deserialize<Snapshot>(File.ReadAllText(_path));
             if (raw is null) return;
-            _snap = new Snapshot(Normalize(raw.Presets), raw.SavedAt);
+            var list = Normalize(raw.Presets);
+            _snap = new Snapshot(list, raw.SavedAt, raw.DefaultId is { } d && list.Any(p => p.Id == d) ? d : null);
         }
         catch (Exception ex)
         {

@@ -1514,9 +1514,15 @@
   "presets.delete": "Delete",
   "presets.deleteConfirm": "Delete the preset \"{name}\"?",
   "presets.actions": "Preset actions",
-  "presets.sync": "Sync",
-  "presets.syncHint": "The hub holds a different list ({n}). Sync merges both: this browser's version wins where they differ, nothing is dropped.",
-  "presets.synced": "Presets synced with the hub ({n})",
   "presets.missing": "\"{name}\": {tabs} no longer exists — opened the rest",
-  "presets.nothingLeft": "\"{name}\": none of its tabs exist any more ({tabs})"
+  "presets.nothingLeft": "\"{name}\": none of its tabs exist any more ({tabs})",
+  "presets.loading": "loading from the hub…",
+  "presets.migrated": "Moved {n} preset(s) from this browser to the hub — every computer sees them now",
+  "presets.offer": "This browser has {n} older preset(s) that are not on the hub.",
+  "presets.offerAdd": "Add them to the hub",
+  "presets.offerDismiss": "Keep them here only",
+  "presets.offerAdded": "Added {added} preset(s) to the hub ({skipped} already there or over the limit)",
+  "presets.setDefault": "Make the default",
+  "presets.unsetDefault": "No longer the default",
+  "presets.isDefault": "default — a browser that never picked a preset opens on it"
 }

@@ -24,3 +24,4 @@
 .vp__sync { border-color: #d9a13b; color: #d9a13b; }
 .vp__modified { display: inline-flex; align-items: center; gap: 4px; }
 .vp__modified-label { font-size: 12px; color: var(--color-accent, #c96442); }
+.vp__offer { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #d9a13b; }
