@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { apiGet, apiPost, apiPatch, apiDelete } from '../../api/client';
+import { apiGet, apiPost, apiPatch, apiDelete, getRepoId } from '../../api/client';
+import { requestOpen, insideManageApp, manageUrlFor } from '../../manage/elaborateModel';
 import ErrorBanner from '../shared/ErrorBanner';
 import ArchPlanSection from './ArchPlanSection';
 import IdeasSyncBar from './IdeasSyncBar';
@@ -83,6 +84,11 @@ export default function IdeasPanel({ view = 'all' }) {
   // "Break into tasks" (openspec tasks-agent, D7): hand the draft to the Tasks
   // agent, watch its run, reload the graph when it ends. Advanced-only.
   const breakOn = useFeature('ideasBreakUp');
+  // "Elaborate" (openspec elaborate-ideas): promote an idea into a document + whiteboard on
+  // the Management "Elaborate ideas" tab. The idea STAYS here, marked with a link. Advanced-only.
+  const elaborateOn = useFeature('ideasElaborate');
+  const [elaborated, setElaborated] = useState({}); // idea id -> { id, title } of its elaborate idea
+  const [elaborating, setElaborating] = useState('');
 
   const [tab, setTab] = useState(() => {
     const stored = localStorage.getItem(TAB_KEY);
@@ -127,14 +133,17 @@ export default function IdeasPanel({ view = 'all' }) {
     try {
       // One fetch with includeConsumed, split client-side: the main list drops consumed
       // ideas (openspec ideas-consume-on-promotion), the Consumed view shows them.
-      const [data, graph] = await Promise.all([
+      const [data, graph, elab] = await Promise.all([
         apiGet('/notes?includeConsumed=true'),
         apiGet('/taskgraph').catch(() => null),
+        apiGet('/elaborate').catch(() => null),
       ]);
       const all = Array.isArray(data) ? data : [];
       setNotes(all.filter((n) => !n.consumedByTaskId));
       setConsumedNotes(all.filter((n) => n.consumedByTaskId));
       if (graph?.nodes) setTaskTitles(Object.fromEntries(graph.nodes.map((n) => [n.id, n.title])));
+      // The "elaborated" marker is a join on the elaborate store (openspec elaborate-ideas, D1).
+      if (Array.isArray(elab?.items)) setElaborated(Object.fromEntries(elab.items.filter((e) => e.originIdeaId).map((e) => [e.originIdeaId, { id: e.id, title: e.title }])));
     } catch {
       setError(t('ideas.loadError'));
     } finally {
@@ -312,9 +321,32 @@ export default function IdeasPanel({ view = 'all' }) {
   const activeItems = visible.filter((n) => n.active);
   const backlogItems = visible.filter((n) => !n.active);
 
+  // Elaborate (openspec elaborate-ideas): create the elaborate idea seeded from this idea, then
+  // open it. The idea itself is untouched — it stays in this list with the marker below.
+  async function elaborate(n) {
+    if (elaborating) return;
+    setElaborating(n.id);
+    try {
+      const r = await apiPost('/elaborate', { ideaId: n.id });
+      setElaborated((m) => ({ ...m, [n.id]: { id: r.item.id, title: r.item.title } }));
+      openElaborate(r.item.id);
+    } catch (e) {
+      setError(e?.message || t('ideas.loadError'));
+    } finally {
+      setElaborating('');
+    }
+  }
+  // Inside the Management App the tab opens in place; from the harness dashboard the
+  // Management App is opened on that item (a new tab — the panel sits beside an iframe there).
+  function openElaborate(id) {
+    if (insideManageApp()) requestOpen(id);
+    else window.open(manageUrlFor(id, getRepoId() || '', ''), '_blank', 'noopener');
+  }
+
   function renderCard(n) {
+    const elab = elaborated[n.id];
     return (
-      <div key={n.id} className="idea" data-priority={n.priority || 0} data-active={n.active ? '1' : undefined}>
+      <div key={n.id} className="idea" data-priority={n.priority || 0} data-active={n.active ? '1' : undefined} data-elaborated={elab ? elab.id : undefined}>
         {editingId === n.id ? (
           <div className="idea__edit">
             <textarea
@@ -373,6 +405,28 @@ export default function IdeasPanel({ view = 'all' }) {
                   🧩 Send to graph
                 </button>
               )}
+              {elaborateOn && (elab ? (
+                <button
+                  type="button"
+                  className="idea__btn idea__elab idea__elab--on"
+                  title={`Elaborated as "${elab.title}" — open it (Management → Elaborate ideas)`}
+                  onClick={() => openElaborate(elab.id)}
+                  data-idea-elaborated={elab.id}
+                >
+                  📝 elaborated → open
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="idea__btn idea__elab"
+                  title="Work this idea out at length: a document + a whiteboard (the idea stays here)"
+                  onClick={() => elaborate(n)}
+                  disabled={elaborating === n.id}
+                  data-idea-elaborate={n.id}
+                >
+                  📝 Elaborate
+                </button>
+              ))}
               <button type="button" className="idea__btn" onClick={() => startEdit(n)}>
                 {t('ideas.edit')}
               </button>
