@@ -3,86 +3,159 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Understanding — the editable model list</title>
+<title>Understanding — Elaborate ideas</title>
 <style>
-  :root { --bg:#14161d; --card:#1c1f27; --border:#3a3f4a; --text:#e8e8e6; --muted:#9aa3b2; --accent:#5ea0ef; --ok:#3fb950; --warn:#d29922; --bad:#e5484d; }
-  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui, sans-serif; padding:20px; }
-  h1 { font-size:19px; margin:0 0 4px; } h2 { font-size:15px; margin:22px 0 8px; }
-  .sub { color:var(--muted); margin-bottom:16px; max-width:1000px; }
-  code { color:var(--accent); } .note { color:var(--muted); font-size:12.5px; }
-  .flow { display:flex; gap:12px; flex-wrap:wrap; align-items:stretch; }
-  .box { border:1px solid var(--border); border-radius:10px; background:var(--card); padding:10px 12px; flex:1 1 200px; min-width:200px; }
-  .box b { display:block; margin-bottom:4px; } .box small { color:var(--muted); }
-  .arrow { align-self:center; color:var(--muted); font-size:20px; }
-  .sim { display:flex; gap:14px; flex-wrap:wrap; align-items:flex-start; }
-  .chat { border:1px solid var(--border); border-radius:10px; background:var(--card); padding:10px 12px; flex:1 1 260px; }
-  .chat b { display:block; margin-bottom:6px; }
-  select, input, button { font:inherit; font-size:12.5px; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:3px 7px; }
-  button { cursor:pointer; } button.p { border-color:var(--accent); }
-  table { border-collapse:collapse; width:100%; font-size:12.5px; margin:6px 0; }
-  th { text-align:left; font-size:10px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); padding:4px 6px; border-bottom:1px solid var(--border); }
-  td { padding:3px 6px; border-bottom:1px dashed var(--border); }
-  td input { width:100%; box-sizing:border-box; }
-  .log { font-size:12px; color:var(--muted); margin-top:6px; min-height:18px; }
-  .pill { display:inline-block; font-size:10px; padding:0 6px; border-radius:6px; border:1px solid var(--border); color:var(--muted); margin-left:6px; }
+  :root { --bg:#14161b; --panel:#1c1f27; --line:#3a3f4a; --text:#e8e8e6; --muted:#b9bfc9; --accent:#7fb3f5; --warm:#c96442; --ok:#2e9e5b; --gold:#c9a227; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f6f4ef; --panel:#fff; --line:#ece6dd; --text:#2b2b29; --muted:#5b5b57; --accent:#2f7dd1; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 18px 22px 8px; }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  .sub { color: var(--muted); margin: 0; }
+  nav { display:flex; gap:6px; padding: 8px 22px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+  nav button { background: transparent; border:1px solid var(--line); color: var(--muted); padding: 6px 12px; border-radius: 8px; cursor: pointer; font: inherit; }
+  nav button.on { color: var(--text); border-color: var(--accent); font-weight: 600; }
+  main { padding: 18px 22px 40px; max-width: 1100px; }
+  section { display:none; } section.on { display:block; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .card { background: var(--panel); border:1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .card h3 { margin: 0 0 6px; font-size: 15px; }
+  .card p, .card li { color: var(--muted); font-size: 14px; }
+  code { background: rgba(127,127,127,.15); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  svg text { font: 13px system-ui, sans-serif; fill: var(--text); }
+  svg .box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; rx: 10; }
+  svg .box.hot { stroke: var(--accent); }
+  svg .arrow { stroke: var(--muted); stroke-width: 1.5; fill: none; marker-end: url(#m); }
+  svg .lbl { fill: var(--muted); font-size: 12px; }
+  .steps { counter-reset: s; list-style: none; padding: 0; margin: 0; }
+  .steps li { counter-increment: s; position: relative; padding: 10px 12px 10px 44px; border:1px solid var(--line); border-radius: 10px; margin-bottom: 8px; background: var(--panel); cursor: pointer; }
+  .steps li::before { content: counter(s); position:absolute; left: 12px; top: 10px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color:#000; font-weight: 700; display:grid; place-items:center; font-size: 12px; }
+  .steps li.on { border-color: var(--accent); }
+  .steps li .why { display:none; margin-top: 6px; color: var(--muted); font-size: 14px; }
+  .steps li.on .why { display:block; }
+  .board { display:flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
+  .board svg { background: #fff; border-radius: 10px; border: 1px solid var(--line); }
+  pre { background: var(--panel); border:1px solid var(--line); border-radius: 10px; padding: 12px; overflow:auto; font-size: 13px; }
+  .pill { display:inline-block; border:1px solid currentColor; border-radius: 999px; padding: 0 8px; font-size: 12px; color: var(--accent); }
+  .warn { color: var(--gold); }
 </style>
 </head>
 <body>
-<h1>🧩 The model dropdown is now a list you edit — every chat follows at once</h1>
-<div class="sub">Fleet task bf916630 · openspec <code>editable-model-list</code>. Before: a hard-coded array in <code>models.js</code>, so Fable 5.2 meant a harness task and a fleet redeploy. Now: one persisted catalogue per harness (<code>models.json</code>, <code>GET/PUT /api/settings/models</code>), read by the same <code>ModelSelector</code> the repo-agent composer and the arch chat mount, through one module-level store — so the dropdown's last entry, <b>Manage models…</b>, edits the list for every open chat without a reload. The id is still passed to the provider verbatim; a wrong id shows the provider's error in the chat. Default unchanged: Fable 5.1.</div>
+<header>
+  <h1>Elaborate ideas — how the pieces fit</h1>
+  <p class="sub">openspec <code>elaborate-ideas</code> · fleet task 928ddeef · an idea grows into a document + a whiteboard, stored on the harness, readable by the arch.</p>
+</header>
+<nav id="nav">
+  <button data-view="flow" class="on">1 · The flow</button>
+  <button data-view="data">2 · Where it lives</button>
+  <button data-view="arch">3 · What the arch sees</button>
+  <button data-view="board">4 · Whiteboard model</button>
+  <button data-view="why">5 · Decisions</button>
+</nav>
+<main>
+  <section id="flow" class="on">
+    <svg viewBox="0 0 1000 300" width="100%" height="300" aria-label="Flow from the Ideas tab to the Elaborate ideas popup">
+      <defs><marker id="m" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#9aa"/></marker></defs>
+      <rect class="box" x="20" y="60" width="200" height="110"/>
+      <text x="40" y="90" font-weight="700">Ideas tab</text>
+      <text x="40" y="112" class="lbl">#12 Expose the form…</text>
+      <text x="40" y="134" class="lbl">[📝 Elaborate] → stays here,</text>
+      <text x="40" y="152" class="lbl">then shows "elaborated → open"</text>
+      <path class="arrow" d="M220 115 L300 115"/>
+      <text x="228" y="105" class="lbl">POST /api/elaborate {ideaId}</text>
+      <rect class="box hot" x="300" y="40" width="240" height="150"/>
+      <text x="320" y="70" font-weight="700">Elaborate ideas tab</text>
+      <text x="320" y="92" class="lbl">list: title · #12 · edited · excerpt</text>
+      <text x="320" y="114" class="lbl">click → popup</text>
+      <text x="320" y="140" class="lbl">📄 Document (TipTap)</text>
+      <text x="320" y="160" class="lbl">✎ Whiteboard (SVG)</text>
+      <path class="arrow" d="M540 115 L620 115"/>
+      <text x="548" y="105" class="lbl">PUT (autosave, 800 ms)</text>
+      <rect class="box" x="620" y="60" width="200" height="110"/>
+      <text x="640" y="90" font-weight="700">Harness store</text>
+      <text x="640" y="112" class="lbl">%APPDATA%\ClaudeWeb\</text>
+      <text x="640" y="130" class="lbl">elaborate-ideas.json</text>
+      <text x="640" y="152" class="lbl">doc JSON + scene JSON</text>
+      <path class="arrow" d="M720 170 L720 230"/>
+      <rect class="box" x="600" y="230" width="240" height="56"/>
+      <text x="620" y="254" font-weight="700">Arch agent</text>
+      <text x="620" y="274" class="lbl">read_elaborate_idea → markdown + board summary</text>
+      <path class="arrow" d="M120 170 L120 250 L600 258" />
+      <text x="140" y="245" class="lbl">list_ideas: elaboratedId / elaboratedTitle (a join)</text>
+    </svg>
+    <ol class="steps" id="steps">
+      <li class="on">Operator clicks <b>Elaborate</b> on an idea card.<div class="why">The harness creates an elaborate idea seeded with the idea's text (one paragraph per line) and a back-reference (id + #number). The Note record is never changed — not consumed, not edited.</div></li>
+      <li>The <b>Elaborate ideas</b> tab shows and the popup opens.<div class="why">Inside the Management App the card fires the app's <code>manage:open-tab</code> event and parks the id in sessionStorage so the tab can pick it up after mounting. From the harness dashboard the same link opens the Management App URL with <code>?tab=elaborate&amp;elaborate=&lt;id&gt;</code>.</div></li>
+      <li>Typing and drawing autosave.<div class="why">Changes are debounced 800 ms into one PUT with only the changed part (title / doc / scene). The header shows Saved · Saving… · Unsaved changes; closing flushes a pending save.</div></li>
+      <li>The idea card now reads <b>📝 elaborated → open</b>.<div class="why">A join at read time: the Ideas panel fetches <code>GET /api/elaborate</code> next to the notes and maps originIdeaId → item. Deleting the elaborate idea drops the marker; the idea remains.</div></li>
+      <li>The arch reads it.<div class="why"><code>list_ideas</code> gains elaboratedId/elaboratedTitle; <code>list_elaborate_ideas</code> is the index; <code>read_elaborate_idea</code> renders the ProseMirror JSON to markdown on the server and summarises the whiteboard (counts by type, text labels).</div></li>
+    </ol>
+  </section>
 
-<h2>The chain</h2>
-<div class="flow">
-  <div class="box"><b>models.json</b><small><code>ModelCatalogService</code>: seed = the shipped list + Fable 5.2, Opus / Sonnet / Haiku 5.5 (all verified against the CLI); <code>defaultId</code> = claude-fable-5-1. Shape validation only; the provider derived from the id; the default kept inside the list; temp+rename write; a corrupt file leaves the seed in memory.</small></div>
-  <div class="arrow">→</div>
-  <div class="box"><b>modelCatalogStore</b><small>module-level + <code>useSyncExternalStore</code>: lazily <code>GET</code>s once per page, <code>saveModelCatalog</code> <code>PUT</code>s and emits. A store, not a context, because the Management App's Arch pane lives outside <code>Layout</code>'s providers.</small></div>
-  <div class="arrow">→</div>
-  <div class="box"><b>ModelSelector</b><small>groups from the live catalogue (claude · codex merged with the account's real list · other), the <code>(default)</code> mark, the Custom free-text entry (unchanged), and <b>Manage models…</b> last.</small></div>
-  <div class="arrow">→</div>
-  <div class="box"><b>Manage dialog</b><small>label · id · provider · notes · default radio · ▲ ▼ ✕ · add row. <code>normalizeCatalog</code> mirrors the server so the draft shows what will be kept. Save → every mounted dropdown re-renders.</small></div>
-  <div class="arrow">→</div>
-  <div class="box"><b>--model &lt;id&gt;</b><small>exactly as today: <code>POST /api/repos/{id}/provider</code> or <code>POST /api/arch/model</code>, then the CLI. Unknown id → <code>unrecognized_model</code> in the chat, no crash.</small></div>
-</div>
+  <section id="data">
+    <div class="grid">
+      <div class="card"><h3>ElaborateIdeaStore</h3><p><code>Services/Ideas/ElaborateIdeaStore.cs</code> — <code>elaborate-ideas.json</code> under the data dir, atomic temp+rename, never re-seeded over an unreadable file (the RecurringTaskStore shape). Per-harness: deliberately off the ideas sync / hub channel.</p></div>
+      <div class="card"><h3>Record</h3><pre>ElaborateIdea(Id, Title, OriginIdeaId?, OriginIdeaNumber,
+  Doc: ProseMirror JSON, Scene: { v:1, shapes:[…] },
+  CreatedAt, UpdatedAt)</pre></div>
+      <div class="card"><h3>API</h3><pre>GET    /api/elaborate
+POST   /api/elaborate  { title?, ideaId? }   409 if the idea already has one
+GET    /api/elaborate/{id}
+PUT    /api/elaborate/{id}  { title?, doc?, scene? }
+DELETE /api/elaborate/{id}
+GET    /api/elaborate/{id}/markdown</pre></div>
+      <div class="card"><h3>Why not a field on Note?</h3><p>Notes replicate between harnesses (Snapshot / MergeFrom, tombstones). A document with pasted images is hundreds of KB and per-harness working state — it would change the hub wire shape and flood the sync. So: its own store, and a join for the marker.</p></div>
+    </div>
+  </section>
 
-<h2>Two chats, one list — try it</h2>
-<div class="sim">
-  <div class="chat"><b>Repo agent chat</b><select id="s1"></select><div class="log" id="l1"></div></div>
-  <div class="chat"><b>Arch chat</b><select id="s2"></select><div class="log" id="l2"></div></div>
-  <div class="chat" style="flex:2 1 420px"><b>Manage models… <span class="pill">this harness's models.json</span></b>
-    <table><thead><tr><th>default</th><th>label</th><th>id</th><th>provider</th><th></th></tr></thead><tbody id="rows"></tbody></table>
-    <div style="display:flex;gap:6px;flex-wrap:wrap"><input id="aid" placeholder="new id, e.g. claude-fable-5-3" style="flex:1 1 200px" /><input id="alabel" placeholder="label" style="flex:1 1 120px" /><button id="add">Add</button><button id="save" class="p">Save</button></div>
-    <div class="log" id="l3">Edit the draft; Save PUTs the whole list — both dropdowns above update at once.</div>
-  </div>
-</div>
-<p class="note">Fleet: the list is per harness — another machine repeats the edit or copies <code>models.json</code>; nothing syncs dashboard settings between machines (there is no such channel today). The arch's own server-side default (<code>ArchAgentService.DefaultModel</code>) is also Fable 5.1 and unchanged.</p>
+  <section id="arch">
+    <div class="grid">
+      <div class="card"><h3>list_ideas (arch + Tasks agent)</h3><p>Each idea now carries <code>elaboratedId</code> and <code>elaboratedTitle</code> (null when none). The Tasks agent's catalogue is still exactly its eight tools.</p></div>
+      <div class="card"><h3>list_elaborate_ideas</h3><p>Index: id, title, originHandle, updatedAt, excerpt, shape count.</p></div>
+      <div class="card"><h3>read_elaborate_idea</h3><p><code>id</code> or <code>idea</code> ("#12"). Returns markdown + <code>whiteboard: { shapes, byType, labels }</code>; status <code>none</code> when the idea has only its one-line text.</p></div>
+      <div class="card"><h3>Server-side rendering</h3><p><code>ElaborateMarkdown.Render</code> walks the ProseMirror JSON: headings, bold/italic/strike/code, links, nested lists, code blocks, blockquotes, rules; images elided to <code>[image]</code>. What the arch reads is always the stored doc, never a client-supplied rendering.</p></div>
+    </div>
+    <pre># Expose the Birokrat form as a phone web page (from idea #12)
 
-<script>
-  const seed = [['claude-fable-5-2','Fable 5.2'],['claude-fable-5-1','Fable 5.1'],['claude-fable-5','Fable 5'],['claude-opus-5-5','Opus 5.5'],['claude-sonnet-5-5','Sonnet 5.5'],['claude-haiku-5-5','Haiku 5.5'],['claude-opus-4-8','Opus 4.8'],['gpt-6-astra','GPT-6 Astra']];
-  const prov = (id) => id.startsWith('claude') ? 'claude' : /^(gpt-|codex|o[34])/.test(id) ? 'codex' : 'other';
-  let saved = { models: seed.map(([id, label]) => ({ id, label, provider: prov(id) })), defaultId: 'claude-fable-5-1' };
-  let draft = JSON.parse(JSON.stringify(saved));
-  const picks = { s1: 'claude-fable-5-1', s2: 'claude-fable-5-1' };
-  function renderSelects() {
-    for (const k of ['s1', 's2']) {
-      const s = document.getElementById(k); const cur = picks[k];
-      const groups = ['claude', 'codex', 'other'].map((p) => [p, saved.models.filter((m) => m.provider === p)]).filter(([, l]) => l.length);
-      s.innerHTML = groups.map(([p, l]) => `<optgroup label="${p}">${l.map((m) => `<option value="${m.id}">${m.label}${m.id === saved.defaultId ? ' (default)' : ''}</option>`).join('')}</optgroup>`).join('') + '<optgroup label="Custom"><option value="__custom__">Custom model id…</option></optgroup><optgroup label="Catalogue"><option value="__manage__">Manage models…</option></optgroup>';
-      s.value = saved.models.some((m) => m.id === cur) ? cur : saved.defaultId;
-      s.onchange = () => { if (s.value.startsWith('__')) { s.value = picks[k]; document.getElementById(k === 's1' ? 'l1' : 'l2').textContent = s.value === '__manage__' ? 'opens the dialog on the right' : 'reveals the free-text box'; return; } picks[k] = s.value; document.getElementById(k === 's1' ? 'l1' : 'l2').textContent = `${k === 's1' ? 'POST /api/repos/{id}/provider' : 'POST /api/arch/model'} { model: "${s.value}" } → next turn: claude --model ${s.value}`; };
-    }
-  }
-  function renderRows() {
-    document.getElementById('rows').innerHTML = draft.models.map((m, i) => `<tr><td><input type="radio" name="d" ${draft.defaultId === m.id ? 'checked' : ''} data-d="${i}"></td><td><input value="${m.label}" data-l="${i}"></td><td><code>${m.id}</code></td><td>${m.provider}</td><td><button data-up="${i}" ${i === 0 ? 'disabled' : ''}>▲</button> <button data-dn="${i}" ${i === draft.models.length - 1 ? 'disabled' : ''}>▼</button> <button data-x="${i}">✕</button></td></tr>`).join('');
-    const rows = document.getElementById('rows');
-    rows.querySelectorAll('[data-d]').forEach((r) => r.onchange = () => { draft.defaultId = draft.models[+r.dataset.d].id; });
-    rows.querySelectorAll('[data-l]').forEach((r) => r.oninput = () => { draft.models[+r.dataset.l].label = r.value; });
-    rows.querySelectorAll('[data-up]').forEach((b) => b.onclick = () => { const i = +b.dataset.up; [draft.models[i - 1], draft.models[i]] = [draft.models[i], draft.models[i - 1]]; renderRows(); });
-    rows.querySelectorAll('[data-dn]').forEach((b) => b.onclick = () => { const i = +b.dataset.dn; [draft.models[i + 1], draft.models[i]] = [draft.models[i], draft.models[i + 1]]; renderRows(); });
-    rows.querySelectorAll('[data-x]').forEach((b) => b.onclick = () => { draft.models.splice(+b.dataset.x, 1); renderRows(); });
-  }
-  document.getElementById('add').onclick = () => { const id = document.getElementById('aid').value.trim(); if (!id || /\s/.test(id)) { document.getElementById('l3').textContent = 'an id is one word'; return; } if (draft.models.some((m) => m.id === id)) { document.getElementById('l3').textContent = `${id} is already listed`; return; } draft.models.push({ id, label: document.getElementById('alabel').value.trim() || id, provider: prov(id) }); document.getElementById('aid').value = ''; document.getElementById('alabel').value = ''; renderRows(); };
-  document.getElementById('save').onclick = () => { if (!draft.models.length) { document.getElementById('l3').textContent = 'the list cannot be empty'; return; } if (!draft.models.some((m) => m.id === draft.defaultId)) draft.defaultId = (draft.models.find((m) => m.provider === 'claude') || draft.models[0]).id; saved = JSON.parse(JSON.stringify(draft)); renderSelects(); document.getElementById('l3').textContent = `PUT /api/settings/models { models: ${saved.models.length}, defaultId: "${saved.defaultId}" } → saved; both dropdowns re-rendered from the store.`; };
-  renderSelects(); renderRows();
-</script>
+## Why
+The sales team fills the same form on paper…
+
+## Steps
+- Expose the form on the Local tab
+- Validate the VAT id with **the existing service**
+
+Whiteboard: 5 shape(s) (2 text, 1 rect, 1 ellipse, 1 arrow); labels: "Phone form" · "Birokrat".</pre>
+  </section>
+
+  <section id="board">
+    <div class="board">
+      <svg id="demo" viewBox="0 0 520 260" width="520" height="260" aria-label="Whiteboard demo: click to add a rectangle">
+        <rect x="60" y="60" width="160" height="90" rx="2" fill="none" stroke="#2f7dd1" stroke-width="4"/>
+        <ellipse cx="400" cy="105" rx="90" ry="45" fill="none" stroke="#2e9e5b" stroke-width="4"/>
+        <line x1="220" y1="105" x2="310" y2="105" stroke="#1f2328" stroke-width="4" stroke-linecap="round"/>
+        <polyline points="298,97 310,105 298,113" fill="none" stroke="#1f2328" stroke-width="4" stroke-linecap="round"/>
+        <text x="80" y="110" font-size="16" fill="#1f2328">Phone form</text>
+        <text x="360" y="110" font-size="16" fill="#1f2328">Birokrat</text>
+      </svg>
+      <div class="card" style="flex:1; min-width: 260px">
+        <h3>Vector, not bitmap</h3>
+        <p>The scene is a list of shapes — <code>pen</code> (points), <code>line</code>/<code>arrow</code> (x1 y1 x2 y2), <code>rect</code>/<code>ellipse</code> (x y w h), <code>text</code> (x y text size) — each with colour and width. Re-editable after reopen; the PNG export draws the same shapes on a canvas (<code>drawScene</code>). Undo is a scene history inside the open popup.</p>
+        <p>Click the demo canvas to add a rectangle; click a shape with <b>Eraser</b> on to remove it (the same hit-test <code>whiteboardModel.hitTest</code> the app uses).</p>
+        <button id="eraser">Eraser: off</button> <span id="count" class="pill">6 shapes</span>
+        <p class="warn">Why not Excalidraw / tldraw: the Management App is a committed bundle (events-app/manage) — Excalidraw adds ~2 MB to every PR that rebuilds it; tldraw's licence is not permissive. A few hundred lines of SVG cover the brief.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="why">
+    <div class="grid">
+      <div class="card"><h3>D2 · The idea stays</h3><p>Elaborating is not promoting to a task. The idea keeps its priority / active / consumed semantics and <code>idea_to_task</code>; the card just gains the marker + link.</p></div>
+      <div class="card"><h3>D3 · TipTap (MIT)</h3><p><code>@tiptap/react</code> + <code>starter-kit</code> (headings, marks, lists, links, underline, code blocks, history) + <code>extension-image</code> + <code>extension-placeholder</code>. Stored as the editor's JSON, the one lossless round-trip format.</p></div>
+      <div class="card"><h3>D5 · Autosave</h3><p>800 ms debounce, partial PUT, visible state, flush on close/unmount. A failed save keeps the unsent parts and retries with the next change.</p></div>
+      <div class="card"><h3>D8 · Advanced mode</h3><p><code>UiModeContext.ideasElaborate = 'advanced'</code>; tab key <code>elaborate</code> right after <code>ideas</code>; <code>?tab=elaborate</code>.</p></div>
+    </div>
+  </section>
+</main>
+<script src="./app.js"></script>
 </body>
 </html>
