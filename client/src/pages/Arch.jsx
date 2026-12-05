@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { apiDelete, apiGet, apiPatch, apiPost } from '../api/client';
 import { useFeature } from '../context/UiModeContext';
 import { useDock } from '../context/DockContext';
-import MessageBubble from '../components/chat/MessageBubble';
+import MessageBubble, { MessageGap, ElapsedTotal } from '../components/chat/MessageBubble';
+import { messageTimeMs } from '../components/chat/messageTime';
 import ActivitySteps from '../components/chat/ActivitySteps';
 import { TRANSCRIPT_WINDOW, tailFor, widened, windowOf } from '../components/chat/transcriptWindow';
 import { stepsFromToolCalls } from '../components/chat/turnSteps';
@@ -1081,12 +1082,13 @@ export default function Arch({ popup = false, onOpenDock = null, view = 'full', 
               <p className="arch__dim">Its home repo: <code>{state?.home?.path}</code>{state?.home?.exists ? '' : ' (created on first arm)'}</p>
             </div>
           )}
-          {visible.map((m, i) => (
+          {visible.map((m, i, arr) => (
             <div key={hidden + i} className="turn" data-arch-tool-calls={m.toolCalls?.length || 0}>
               {/* A finished turn keeps its tool calls (openspec arch-chat-tool-calls-history): the
                   transcript carries them on the assistant message, rendered like the live steps. */}
+              <MessageGap prev={messageTimeMs(arr[i - 1])} cur={messageTimeMs(m)} />
               {m.role === 'assistant' && m.toolCalls?.length > 0 && <ActivitySteps steps={stepsFromToolCalls(m.toolCalls)} />}
-              <MessageBubble role={m.role} text={m.text} actor={m.actor} goalRefs />
+              <MessageBubble role={m.role} text={m.text} actor={m.actor} goalRefs time={messageTimeMs(m)} />
             </div>
           ))}
           {turn && (
@@ -1099,6 +1101,7 @@ export default function Arch({ popup = false, onOpenDock = null, view = 'full', 
             </div>
           )}
           {running && !turn && <div className="arch__thinking">arch agent is working…</div>}
+          <ElapsedTotal messages={visible} className="arch__elapsed" />
         </div>
         {busy && goal && (
           <div className="arch__banner" data-goal-busy-banner>

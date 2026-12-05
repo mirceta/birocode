@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import MessageBubble from './MessageBubble';
+import { messageTimeMs } from './messageTime';
 import { useT } from '../../i18n/LanguageContext';
 
 // Operator messages panel (openspec: add-operator-message-history). The sibling
@@ -47,7 +48,7 @@ export default function OperatorMessagesPanel({ open, onClose, messages = [] }) 
           <p className="operators__empty">{t('chat.operatorMessagesEmpty')}</p>
         ) : (
           operatorMessages.map((m, i) => (
-            <MessageBubble key={i} role="user" text={m.text} />
+            <MessageBubble key={i} role="user" text={m.text} time={messageTimeMs(m)} />
           ))
         )}
       </div>

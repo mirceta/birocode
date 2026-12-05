@@ -797,8 +797,10 @@ export function ChatProvider({ children }) {
     entry.promise = (async () => {
       try {
         const data = await apiGet(`/sessions/${id}/messages`, { repoId });
+        // Keep the stored per-message time (fleet task 1169c526) so the chat can stamp each
+        // bubble; `timestamp` rides the transcript endpoint already (null for a synthetic line).
         const loaded = Array.isArray(data)
-          ? data.map((m) => (m.actor ? { role: m.role, text: m.text, actor: m.actor } : { role: m.role, text: m.text }))
+          ? data.map((m) => ({ role: m.role, text: m.text, ...(m.actor ? { actor: m.actor } : {}), ...(m.timestamp ? { timestamp: m.timestamp } : {}) }))
           : [];
         updateConvo(key, {
           messages: loaded.length > 0
