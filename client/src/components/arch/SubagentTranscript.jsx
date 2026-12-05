@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiPost } from '../../api/client';
-import MessageBubble from '../chat/MessageBubble';
+import MessageBubble, { MessageGap, ElapsedTotal } from '../chat/MessageBubble';
+import { messageTimeMs } from '../chat/messageTime';
 import ActivitySteps from '../chat/ActivitySteps';
 import ThinkingIndicator from '../chat/ThinkingIndicator';
 import { stepsFromToolCalls } from '../chat/turnSteps';
@@ -81,10 +82,11 @@ export default function SubagentTranscript({ row, onChanged = null }) {
       <div className="sa__scroll" ref={scrollRef}>
         {total > messages.length && <div className="sa__dim sa__pad">{total - messages.length} earlier message(s) not shown</div>}
         {messages.length === 0 && !turn && <div className="sa__dim sa__pad" data-subagent-no-messages>No turns yet — the goal conversation speaks when the agent is idle (the engine waits for the checkout).</div>}
-        {messages.map((m, i) => (
+        {messages.map((m, i, arr) => (
           <div key={i} className="turn" data-subagent-message={m.role}>
+            <MessageGap prev={messageTimeMs(arr[i - 1])} cur={messageTimeMs(m)} />
             {m.role === 'assistant' && m.toolCalls?.length > 0 && <ActivitySteps steps={stepsFromToolCalls(m.toolCalls)} />}
-            <MessageBubble role={m.role} text={m.text} actor={m.actor} />
+            <MessageBubble role={m.role} text={m.text} actor={m.actor} time={messageTimeMs(m)} />
           </div>
         ))}
         {turn && (
@@ -95,6 +97,7 @@ export default function SubagentTranscript({ row, onChanged = null }) {
             {turn.active && !turn.assistant.text && turn.assistant.steps.length === 0 && <ThinkingIndicator />}
           </div>
         )}
+        <ElapsedTotal messages={messages} className="sa__elapsed" />
       </div>
       <div className="sa__composer">
         <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder}

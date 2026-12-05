@@ -2,6 +2,37 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import GoalRef from '../arch/GoalRef';
 import { splitGoalRefs, linkGoalRefsMarkdown, goalOfHref } from '../arch/goalRefs';
+import { clock, fullStamp, dayStamp, gapLabel, dayChanged, duration, totalElapsed } from './messageTime';
+
+// Between two consecutive messages (fleet task 1169c526): a day-divider when the calendar day
+// changes, and a subtle gap badge ("+14 min") when the quiet stretch is longer than the
+// threshold — the Operator's actual problem (how long did a loop run). Quiet on fast
+// back-and-forth: renders nothing when neither applies. Drop one before each bubble in a list.
+export function MessageGap({ prev = null, cur = null }) {
+  const divider = prev != null && cur != null && dayChanged(prev, cur);
+  const gap = gapLabel(prev, cur);
+  if (!divider && !gap) return null;
+  return (
+    <>
+      {divider && <div className="msg-day" role="separator"><span>{dayStamp(cur)}</span></div>}
+      {gap && <div className="msg-gap" role="separator"><span title={`${duration(cur - prev)} of quiet between messages`}>{gap}</span></div>}
+    </>
+  );
+}
+
+// The one first→last total for a transcript (fleet task 1169c526): "⏱ 1 h 23 min" with the
+// span on hover — so the length of a goal loop / conversation reads off the screen at a glance.
+// Renders nothing until two messages carry a time.
+export function ElapsedTotal({ messages, className = '' }) {
+  const e = totalElapsed(messages);
+  if (!e) return null;
+  return (
+    <span className={`msg-elapsed${className ? ` ${className}` : ''}`} data-elapsed-ms={e.ms}
+      title={`${fullStamp(e.from)} → ${fullStamp(e.to)}`}>
+      <span aria-hidden="true">⏱</span> {e.label} total
+    </span>
+  );
+}
 
 // Turn bare URLs in plain text into clickable links that open in a new tab
 // (so the user never loses her chat) -- the way they behave in user messages,
@@ -45,7 +76,10 @@ function withGoalRefs(text) {
 // part before the "@").
 // "request" (openspec repo-agent-requests) is an approved repo-agent request the
 // harness relayed into the arch conversation on the Operator's Approve.
-export default function MessageBubble({ role, text, actor, goalRefs = false }) {
+// The corner timestamp (fleet task 1169c526): the message's REAL stored time (unix ms), shown
+// as local HH:mm in a corner of the bubble, with the full date-time + seconds on hover. `time`
+// null (a message kind the transcript stored no time for) renders nothing — never a wrong value.
+export default function MessageBubble({ role, text, actor, goalRefs = false, time = null }) {
   const isUser = role === 'user';
   const tag = isUser && actor && actor !== 'human' ? actor : null;
   const kind = tag ? tag.split('@')[0] : null;
@@ -73,6 +107,7 @@ export default function MessageBubble({ role, text, actor, goalRefs = false }) {
             </ReactMarkdown>
           </div>
         )}
+        {time != null && <time className="msg__time" dateTime={new Date(time).toISOString()} data-full={fullStamp(time)} aria-label={fullStamp(time)} title={fullStamp(time)}>{clock(time)}</time>}
       </div>
     </div>
   );
