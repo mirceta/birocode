@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiPost } from '../api/client';
 import { useFeature } from '../context/UiModeContext';
 import { useT } from '../i18n/LanguageContext';
-import MessageBubble from '../components/chat/MessageBubble';
+import MessageBubble, { MessageGap, ElapsedTotal } from '../components/chat/MessageBubble';
+import { messageTimeMs } from '../components/chat/messageTime';
 import ActivitySteps from '../components/chat/ActivitySteps';
 import ThinkingIndicator from '../components/chat/ThinkingIndicator';
 import useArchStream from '../hooks/useArchStream';
@@ -195,9 +196,10 @@ export default function Tasks({ popup = false }) {
                     <p className="arch__dim">Its home folder: <code>{state?.home?.path}</code>{state?.home?.exists ? '' : ' (created on first send)'}</p>
                   </div>
                 )}
-                {visible.map((m, i) => (
+                {visible.map((m, i, arr) => (
                   <div key={i} className="turn">
-                    <MessageBubble role={m.role} text={m.text} actor={m.actor} />
+                    <MessageGap prev={messageTimeMs(arr[i - 1])} cur={messageTimeMs(m)} />
+                    <MessageBubble role={m.role} text={m.text} actor={m.actor} time={messageTimeMs(m)} />
                   </div>
                 ))}
                 {turn && (
@@ -210,6 +212,7 @@ export default function Tasks({ popup = false }) {
                   </div>
                 )}
                 {running && !turn && <div className="arch__thinking">the Tasks agent is working…</div>}
+                <ElapsedTotal messages={visible} className="arch__elapsed" />
               </div>
               <div className="arch__composer">
                 <textarea

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import MessageBubble from '../components/chat/MessageBubble';
+import MessageBubble, { MessageGap, ElapsedTotal } from '../components/chat/MessageBubble';
+import { messageTimeMs } from '../components/chat/messageTime';
 import ChatInput from '../components/chat/ChatInput';
 import ThinkingIndicator from '../components/chat/ThinkingIndicator';
 import ActivitySteps from '../components/chat/ActivitySteps';
@@ -412,17 +413,20 @@ export default function Chat({
               {t('chat.showEarlier')} ({hidden})
             </button>
           )}
-          {messages.slice(start).map((m, i) => {
+          {messages.slice(start).map((m, i, arr) => {
             const key = start + i; // absolute index — stable as the window slides
+            const t = messageTimeMs(m);
             return (
               <div key={key} className="turn">
+                <MessageGap prev={messageTimeMs(arr[i - 1])} cur={t} />
                 {m.role === 'assistant' && m.steps?.length > 0 && <ActivitySteps steps={m.steps} />}
-                {(m.text || m.role === 'user') && <MessageBubble role={m.role} text={m.text} actor={m.actor} />}
+                {(m.text || m.role === 'user') && <MessageBubble role={m.role} text={m.text} actor={m.actor} time={t} />}
               </div>
             );
           })}
           {awaitingFirst && <ThinkingIndicator />}
           {error && <ErrorBanner message={error} />}
+          <ElapsedTotal messages={messages} className="chat__elapsed" />
         </div>
 
         {/* Tool-call history overlays the chat message area (not a separate

@@ -380,6 +380,60 @@
 /* An approved repo-agent request relayed by the harness (openspec repo-agent-requests). */
 .msg--actor-request .msg__bubble { background: #2f6b4f; }
 
+/* Corner timestamp (fleet task 1169c526): the message's REAL stored time, small and quiet, as
+   the last line of the bubble so it never shifts the text or breaks a code block. Local HH:mm;
+   the full date-time + seconds is the hover title. */
+.msg__time {
+  display: block;
+  margin-top: 4px;
+  text-align: right;
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  opacity: 0.55;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: default;
+}
+.msg--user .msg__time { color: #fff; }
+.msg--assistant .msg__time { color: var(--color-text-muted, #8a8a8a); }
+/* Hover tooltip: the full date-time + seconds (fleet task 1169c526). A CSS bubble (so it is
+   visible everywhere, including the phone), plus aria-label/title for a11y and other viewers. */
+.msg__time { position: relative; }
+.msg__time:hover::after {
+  content: attr(data-full);
+  position: absolute; right: 0; bottom: calc(100% + 4px); z-index: 20;
+  white-space: nowrap; font-size: 11px; letter-spacing: normal; text-transform: none;
+  padding: 3px 8px; border-radius: 6px;
+  background: #1b212b; color: #e6edf3; border: 1px solid rgba(255,255,255,0.12);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3); opacity: 1; pointer-events: none;
+}
+
+/* Between-messages aids (fleet task 1169c526): a day divider when the calendar day changes, and
+   a subtle gap badge ("+14 min") on a long quiet stretch — the Operator's "how long did the loop
+   run" problem. Quiet on fast exchanges (rendered only past the threshold). */
+.msg-day, .msg-gap { display: flex; justify-content: center; margin: 8px 0 4px; }
+.msg-day span {
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--color-text-muted, #8a8a8a);
+  background: var(--color-surface, #f3f3f3);
+  border: 1px solid var(--color-border, #e0e0e0);
+  border-radius: 999px; padding: 2px 10px;
+}
+.msg-gap span {
+  font-size: 11px; font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted, #8a8a8a);
+  border: 1px dashed var(--color-border, #cfcfcf);
+  border-radius: 999px; padding: 1px 9px;
+}
+
+/* The one first→last total for a conversation / goal loop (fleet task 1169c526). */
+.msg-elapsed {
+  display: block; text-align: center; margin: 10px auto 2px;
+  font-size: 11px; font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted, #8a8a8a);
+}
+
 /* Links the user pasted, shown on the colored user bubble -- keep them
    readable (white + underlined) and wrap long URLs instead of overflowing. */
 .msg__text a {
