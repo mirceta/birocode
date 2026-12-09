@@ -158,6 +158,7 @@ export default function Arch({ popup = false, onOpenDock = null, view = 'full', 
   const [boardTasks, setBoardTasks] = useState(null);
   const [goalNote, setGoalNote] = useState('');
   const [queueNote, setQueueNote] = useState('');
+  const [goalBannerOpen, setGoalBannerOpen] = useState(false);
   // Lanes, like a repo dock's Builder | Ask | … row — the arch agent has three:
   // the conversation, its Tools (the harness MCP surface) and the History of
   // its tool calls. Chat is the default; the lane is view state, not persisted.
@@ -1103,11 +1104,27 @@ export default function Arch({ popup = false, onOpenDock = null, view = 'full', 
           {running && !turn && <div className="arch__thinking">arch agent is working…</div>}
           <ElapsedTotal messages={visible} className="arch__elapsed" />
         </div>
+        {/* The busy banner (fleet task 850304ab): ONE line in the flow above the composer — the goal text truncated,
+            the full text behind "more" in a capped, scrolling panel — so a several-paragraph goal can never grow it
+            into the input. Typing while the goal runs queues the message; the count shows here. */}
         {busy && goal && (
-          <div className="arch__banner" data-goal-busy-banner>
-            <b>busy: goal {goal.id}</b> — {goal.goal} · drives {ownsText(goal)} · {goal.iterations}/{goal.maxIterations || '∞'} turn(s) · {pollText(goal)}{state?.engine?.reason ? ` · ${state.engine.reason}` : ''}.
-            {' '}Messages typed here are queued as Operator messages and carried by its next poll — or start another goal conversation from the Loops lane.
-            {' '}<button type="button" className="arch__link" onClick={() => pickLane('loops')} data-new-goal>new goal conversation</button>
+          <div className="arch__banner arch__goalbar" data-goal-busy-banner>
+            <div className="arch__goalbar-line">
+              <b className="arch__goalbar-id">busy: goal {goal.id}</b>
+              <span className="arch__goalbar-text" title={goal.goal}>— {goal.goal}</span>
+              <span className="arch__goalbar-meta">{goal.iterations}/{goal.maxIterations || '∞'} turn(s) · {pollText(goal)}</span>
+              {goal.queued > 0 && <span className="arch__pill arch__pill--busy" data-goal-queued title="Operator messages waiting for the goal's next poll">queued ({goal.queued})</span>}
+              <button type="button" className="arch__link" onClick={() => setGoalBannerOpen((v) => !v)} aria-expanded={goalBannerOpen} data-goal-banner-more>{goalBannerOpen ? 'less' : 'more'}</button>
+            </div>
+            {goalBannerOpen && (
+              <div className="arch__goalbar-full" data-goal-banner-full>
+                <div className="arch__goalbar-goal">{goal.goal}</div>
+                <div className="arch__dim">
+                  drives {ownsText(goal)}{state?.engine?.reason ? ` · ${state.engine.reason}` : ''}. Messages typed below are queued as Operator messages and carried by its next poll — or start another goal conversation from the Loops lane.
+                  {' '}<button type="button" className="arch__link" onClick={() => pickLane('loops')} data-new-goal>new goal conversation</button>
+                </div>
+              </div>
+            )}
           </div>
         )}
         <div className="arch__composer">
