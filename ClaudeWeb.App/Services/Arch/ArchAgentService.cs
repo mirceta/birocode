@@ -45,7 +45,7 @@ public partial class ArchAgentService : IArchWakeSource
     public const string AuditKind = "arch";
     public const string AuditOutcomeSend = "arch";
     public const string AuditOutcomeTool = "arch-tool";
-    public const string RoleVersionMarker = "<!-- arch-role v23 -->"; // v23: resume_arch_goal — resume a goal in place instead of a continuation, only on the Operator's ask (openspec resume-goal-in-place); v22: no conversation cap — only RUNNING goals are capped (Settings); finished goals auto-archive after N days (kept + mined); list_conversations (compact) + archive_goals (exports first) (fix/remove-goal-conversation-cap); v21: a goal template arriving in chat = propose, discuss, then start_arch_goal with its declared steps on the Operator's go (openspec arch-goal-templates); v20: memory is the hub's visible memory store — principles always loaded, remember needs kind + reason, never secrets, no delete (openspec arch-memory-store); v19: a tracking card names its app by id or name from list_agents' apps (openspec recurring-open-local-app)
+    public const string RoleVersionMarker = "<!-- arch-role v24 -->"; // v24: read_goal_transcript — a goal conversation's own prompts, tool calls with statuses and replies, for running / held / ended / archived goals; read_transcript takes a goal or arch conversation id too (fleet task 0cfc51de); v23: resume_arch_goal — resume a goal in place instead of a continuation, only on the Operator's ask (openspec resume-goal-in-place);  v22: no conversation cap — only RUNNING goals are capped (Settings); finished goals auto-archive after N days (kept + mined); list_conversations (compact) + archive_goals (exports first) (fix/remove-goal-conversation-cap); v21: a goal template arriving in chat = propose, discuss, then start_arch_goal with its declared steps on the Operator's go (openspec arch-goal-templates); v20: memory is the hub's visible memory store — principles always loaded, remember needs kind + reason, never secrets, no delete (openspec arch-memory-store); v19: a tracking card names its app by id or name from list_agents' apps (openspec recurring-open-local-app)
 
     /// <summary>Availability values (D4). <see cref="Unreachable"/> is the fleet
     /// addition (openspec add-fleet-arch-agent, D4): a remote agent whose harness
@@ -632,6 +632,19 @@ public partial class ArchAgentService : IArchWakeSource
         them away on the Operator's ask — it exports each to the hub (`arch/goals/<id>/`) first,
         and NEVER touches a running or held goal, the Operator chat or the policeman. So never
         delete a conversation to make room; there is no room to make.
+
+        READ A GOAL'S TRANSCRIPT with `read_goal_transcript(goalId | conversationId, tail,
+        before)` — the goal conversation's OWN messages in order: every prompt it received
+        (the Operator's, the loop's), every tool call it made with its arguments and the
+        status it got back (`send_task` → sent | busy | claimed …), and every reply. It works
+        for running, held, ended and archived goals; `read_transcript` with an arch
+        conversation id or a goal id answers the same. Use it when you AUDIT a goal (what did
+        it send, to whom, what came back, where did it stall), BEFORE CONTINUING one
+        (`continuesGoalId`: read what the previous goal already did and said, not just its
+        plan), and to DIAGNOSE a send that never landed (the status on its tool result says
+        why). `list_arch_goals` gives the plan and the outcome; the transcript gives the acts.
+        A goal whose transcript file is gone answers `not-found` with the reason — treat
+        that as "unknown", never as "it did nothing". Page with `before` for the earlier part.
 
         EVERY GOAL IS AN ORCHESTRATION: an ordered list of STEPS, each gated on an agent's
         reply, a transfer job or the Operator's answer — "send brief A → wait for A's closing
@@ -1837,6 +1850,10 @@ public partial class ArchAgentService : IArchWakeSource
     /// as claimed-override like the send_task override.</param>
     public ToolOutcome ToolReadTranscript(string? machine, string? repoId, int tail, bool overrideClaimed = false)
     {
+        // An arch conversation id (@arch:xxxxxxxx) or a goal id reads that GOAL CONVERSATION's own
+        // transcript (fleet task 0cfc51de) — the same data as read_goal_transcript.
+        if ((string.IsNullOrWhiteSpace(machine) || string.Equals(machine, "self", StringComparison.OrdinalIgnoreCase)) && IsGoalTranscriptRef(repoId))
+            return ReadGoalTranscript(repoId, tail, null, "read_transcript");
         var agent = ResolveAgentRef(machine, repoId);
         if (agent.Error is not null) return new ToolOutcome(false, "error", agent.Error);
         var target = agent.Target;

@@ -146,6 +146,18 @@ public class ArchController : ControllerBase
 
     // ---- the step plan (openspec goal-step-plan): the Operator's side of mark_step / edit_goal_plan ----
 
+    /// <summary>A goal conversation's own transcript as the arch's read_goal_transcript tool returns
+    /// it (fleet task 0cfc51de): <c>reference</c> = a goal id (or unique prefix) or an arch
+    /// conversation id; paged with <c>tail</c> and <c>before</c>. Same outcome words as the tool.</summary>
+    [HttpGet("goals/{reference}/transcript")]
+    public IActionResult GoalTranscript(string reference, [FromQuery] int? tail = null, [FromQuery] int? before = null)
+    {
+        _logger.CountRequest();
+        var o = _arch.ReadGoalTranscript(reference, tail, before, "api");
+        var body = new { ok = o.Ok, status = o.Status, detail = o.Detail, data = o.Data };
+        return o.Ok ? Ok(body) : o.Status == "not-found" ? NotFound(body) : BadRequest(body);
+    }
+
     public sealed record MarkStepRequest(string? State, string? Note = null, JsonNode? Evidence = null, int? Counter = null);
 
     /// <summary>The Operator marks a step from the Subagents tab's plan panel (no owner rule: they own everything).</summary>
