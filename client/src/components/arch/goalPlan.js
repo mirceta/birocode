@@ -112,3 +112,22 @@ export function resumeBody({ message = '', maxIterations = '', cancelRunningTurn
   if (cancelRunningTurn) body.cancelRunningTurn = true;
   return body;
 }
+
+// ---- send attempts (fleet task 221de90e, openspec honest-delivery) -----------------------------
+
+/** Only "sent" landed (with proof); everything else did not. */
+export const sendLanded = (a) => a?.status === 'sent';
+
+/** The proof or the reason, in one short line. */
+export function sendLine(a) {
+  if (!a) return '';
+  const sid = a.sessionId ? String(a.sessionId).slice(0, 8) : null;
+  if (sendLanded(a)) return `in conversation ${sid}${a.messageIndex !== null && a.messageIndex !== undefined ? ` · message #${a.messageIndex}` : ''}`;
+  return [a.reason || a.status, sid ? `(session ${sid})` : null].filter(Boolean).join(' ');
+}
+
+/** "3 of 7 landed" — the at-a-glance summary of a goal's sends. */
+export function sendSummary(sends) {
+  const list = Array.isArray(sends) ? sends : [];
+  return { total: list.length, landed: list.filter(sendLanded).length };
+}

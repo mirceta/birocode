@@ -82,6 +82,8 @@ public partial class ArchAgentService
             {
                 header, sessionId, total, turns, toolCalls, from, to, earlierBefore, tail = page.Count,
                 items = page.Select(ArchGoalTranscripts.View).ToList(),
+                // Which sends landed (fleet task 221de90e): status, session, proof or reason — at a glance.
+                sendAttempts = SendAttemptViews(convId, 50),
             });
     }
 

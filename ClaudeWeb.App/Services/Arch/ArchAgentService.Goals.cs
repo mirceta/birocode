@@ -144,6 +144,8 @@ public partial class ArchAgentService
             turn = TurnOf(g.ConversationId) is { } t ? new { running = true, startedAt = t.StartedAt, runningForSeconds = Math.Max(0, (Now() - t.StartedAt) / 1000) } : null,
             resumes = g.Resumes,
             resumedAt = g.ResumedAt,
+            // Every send attempt of this goal conversation (fleet task 221de90e): which landed, which did not and why.
+            sends = SendAttemptViews(g.ConversationId),
         };
     }
 

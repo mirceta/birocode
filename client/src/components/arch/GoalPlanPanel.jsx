@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiPost } from '../../api/client';
-import { planOf, planProgress, planHeadline, stateWords, kindWord, evidenceLines, nextStates, awaitingStep, canContinue, canResume, turnAge, turnLooksStuck, resumeBody } from './goalPlan';
+import { planOf, planProgress, planHeadline, stateWords, kindWord, evidenceLines, nextStates, awaitingStep, canContinue, canResume, turnAge, turnLooksStuck, resumeBody, sendLanded, sendLine, sendSummary } from './goalPlan';
 import { archOwner } from './subagentOwner';
 
 // The goal's STEP PLAN, live (openspec goal-step-plan, fleet task 94c722e7): a vertical
@@ -161,6 +161,23 @@ export default function GoalPlanPanel({ goal, onChanged = null, onStarted = null
               })}
             </ol>
           )
+      )}
+      {/* Every send attempt of this goal (fleet task 221de90e): which landed (with the conversation and the message's
+          position) and which did not (with the reason) — at a glance. */}
+      {!preview && Array.isArray(goal.sends) && goal.sends.length > 0 && (
+        <div className="gp__sends" data-goal-sends={goal.sends.length}>
+          <div className="gp__sends-h">Sends <span className="gp__dim">{sendSummary(goal.sends).landed} of {goal.sends.length} landed</span></div>
+          <ol className="gp__sends-list">
+            {[...goal.sends].reverse().map((a, i) => (
+              <li key={`${a.at}-${i}`} className={`gp__send gp__send--${sendLanded(a) ? 'ok' : 'bad'}`} data-goal-send={a.status}>
+                <span className="gp__send-time">{new Date(a.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                <span className="gp__send-target">{a.tool === 'dispatch_task' ? 'dispatch → ' : '→ '}{a.target}</span>
+                <span className={`gp__send-status gp__send-status--${sendLanded(a) ? 'ok' : 'bad'}`}>{sendLanded(a) ? '✓ sent' : `✗ ${a.status}`}</span>
+                <span className="gp__send-line" title={a.reason || ''}>{sendLine(a)}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
       )}
     </section>
   );

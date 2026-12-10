@@ -138,6 +138,27 @@ public sealed class MainConversationStore
         return Get(repoId) == tab.SessionId;
     }
 
+    /// <summary>
+    /// Repair a STALE pointer (fleet task 221de90e, openspec honest-delivery): when the main pointer names a conversation
+    /// that can no longer be resumed (its transcript is gone — the CLI cleans old transcripts — or it belongs to another
+    /// checkout), it moves to <paramref name="live"/>, the conversation the dock shows. A usable pointer is never moved
+    /// (only "make main" does that). True when it repaired.
+    /// </summary>
+    public bool RepairIfUnusable(string repoId, string? live, Func<string, bool> usable)
+    {
+        if (string.IsNullOrWhiteSpace(repoId) || string.IsNullOrWhiteSpace(live) || Foreign(live) || !usable(live)) return false;
+        string? old;
+        lock (_gate)
+        {
+            old = _data.TryGetValue(repoId, out var e) ? e.SessionId : null;
+            if (old is null || old == live || usable(old)) return false;
+            _data[repoId] = new Entry(live.Trim(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), $"repaired: {Short(old)} can no longer be resumed");
+            Save();
+        }
+        _logger.Info($"[MAIN] {repoId}: main conversation {Short(old)} can no longer be resumed (transcript missing) -> {Short(live)}, the dock's conversation");
+        return true;
+    }
+
     private void Load()
     {
         try
@@ -183,9 +204,17 @@ public sealed class MainConversationTracker : IHostedService
     {
         _runs.RunCompleted += OnRunCompleted;
         _dock.SessionChanged += OnTabSession;
-        // Every registered repo agent without a pointer is seeded from its main dock tab at startup.
+        // Every registered repo agent without a pointer is seeded from its main dock tab at startup; a pointer whose
+        // conversation can no longer be resumed is repaired to the dock's (fleet task 221de90e).
         var tabs = _dock.GetAll();
-        foreach (var r in _repos.GetAll()) _main.SeedFromTabs(r.Id, tabs);
+        foreach (var r in _repos.GetAll())
+        {
+            _main.SeedFromTabs(r.Id, tabs);
+            var live = tabs.Where(t => t.RepoId == r.Id && !string.IsNullOrWhiteSpace(t.SessionId) && !_main.Foreign(t.SessionId))
+                .OrderByDescending(t => t.Dashboard).ThenByDescending(t => t.CreatedAt).Select(t => t.SessionId).FirstOrDefault();
+            try { _main.RepairIfUnusable(r.Id, live, sid => SessionOwnership.BelongsTo(r.Provider, sid, r.Path)); }
+            catch { /* a broken probe must never stop the harness starting */ }
+        }
         return Task.CompletedTask;
     }
 
