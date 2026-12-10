@@ -1,0 +1,93 @@
+{
+  "checks": [
+    {
+      "name": "logs in",
+      "ok": true
+    },
+    {
+      "name": "A1 a throwaway goal started",
+      "ok": true,
+      "detail": "{\"ok\":true,\"status\":\"started\",\"detail\":\"goal 3ad585c8 runs in conversation \\\"goal: THROWAWAY LAB GOAL (fleet task 7c727af1 test). Do NOT\\\" (@arch:7cdaf924); it drives DESKTOP-POAPPP3/resume-lab-repo; "
+    },
+    {
+      "name": "A2 its first real turn completed",
+      "ok": true,
+      "detail": "iterations 1"
+    },
+    {
+      "name": "A3 stopped: state stopped, resumable",
+      "ok": true,
+      "detail": "stopped resumable=true"
+    },
+    {
+      "name": "B1 the SAME goal id runs again in the SAME conversation",
+      "ok": true,
+      "detail": "3ad585c8 in @arch:7cdaf924"
+    },
+    {
+      "name": "B2 no second conversation was created",
+      "ok": true,
+      "detail": "3 → 3"
+    },
+    {
+      "name": "B3 plan kept, turns continue (not reset), resumed once",
+      "ok": true,
+      "detail": "plan 2 steps · turns 1 → 1 · resumes 1"
+    },
+    {
+      "name": "B4 the next turn carried the Operator message: the goal replied RESUMED-OK on the same conversation",
+      "ok": true
+    },
+    {
+      "name": "C1 a turn that never ends: the goal shows its turn running and for how long",
+      "ok": true,
+      "detail": "running 21 s"
+    },
+    {
+      "name": "C2 Resume on a busy goal without \"cancel\" is refused as busy, naming the running time",
+      "ok": true,
+      "detail": "goal 3ad585c8 has a turn running for 21 s; if it is stuck, resume with cancelRunningTurn to cancel that turn and resume"
+    },
+    {
+      "name": "C3 cancel + resume: the hung turn is cancelled, the same goal runs again",
+      "ok": true,
+      "detail": "resumes 2, state running"
+    },
+    {
+      "name": "C4 the hung CLI process of the goal is gone after the cancel",
+      "ok": true,
+      "detail": "hung: 2026-12-10T12:11:47.9242436+01:00 hanging (pid 24980) session f10f47a7-de16-4b03-8b5a-7b879ce18115 · fake still running: \"\""
+    },
+    {
+      "name": "C5 the resumed goal's next (real) turn completed and answered UNSTUCK-OK",
+      "ok": true
+    },
+    {
+      "name": "C6 still one goal, one conversation: same id, same conversation, resumed twice",
+      "ok": true,
+      "detail": "3ad585c8 @arch:7cdaf924 resumes 2"
+    },
+    {
+      "name": "no page errors",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "log": [
+    "2026-12-10T11:10:56.351Z goal 3ad585c8 in @arch:7cdaf924",
+    "2026-12-10T11:11:31.260Z hang flag set; the goal conversation's session is f10f47a7-de16-4b03-8b5a-7b879ce18115"
+  ],
+  "finalGoal": {
+    "id": "3ad585c8",
+    "state": "running",
+    "iterations": 4,
+    "maxIterations": 6,
+    "resumes": 2,
+    "plan": [
+      "1. Answer each turn with one LAB TURN line [active]",
+      "2. Wait for the Operator to say FINISH [pending]"
+    ]
+  },
+  "passed": 15,
+  "total": 15
+}
