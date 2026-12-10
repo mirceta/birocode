@@ -3,7 +3,7 @@
 // the headline and the continue rule.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planOf, planProgress, progressWord, blockedSteps, hasBlockedStep, awaitingStep, activeStep, stateWords, kindWord, evidenceLines, nextStates, planHeadline, canContinue } from './goalPlan.js';
+import { planOf, planProgress, progressWord, blockedSteps, hasBlockedStep, awaitingStep, activeStep, stateWords, kindWord, evidenceLines, nextStates, planHeadline, canContinue, canResume, turnAge, turnLooksStuck, resumeBody } from './goalPlan.js';
 
 const step = (index, state, extra = {}) => ({ index, title: `step ${index}`, done: null, kind: 'send', state, note: null, evidence: null, counter: 0, updatedAt: 0, awaitsHuman: false, ...extra });
 const goal = (plan, extra = {}) => ({ id: 'g1', state: 'running', plan, ...extra });
@@ -63,4 +63,21 @@ test('an ended goal can be continued; a running or done one cannot', () => {
   assert.equal(canContinue(goal([], { state: 'running' })), false);
   assert.equal(canContinue(goal([], { state: 'done' })), false);
   assert.equal(canContinue(null), false);
+});
+
+test('resume in place: offered for ended, held or stuck goals; turn age; the request body (fleet task 7c727af1)', () => {
+  assert.equal(canResume({ state: 'stopped', resumable: true }), true);
+  assert.equal(canResume({ state: 'done', resumable: true }), true);
+  assert.equal(canResume({ state: 'running', resumable: false }), false);                       // healthy, looping, between turns
+  assert.equal(canResume({ state: 'running', resumable: false, turn: { running: true, runningForSeconds: 30 } }), true);   // cancel + resume
+  assert.equal(canResume(null), false);
+  assert.equal(turnAge({ turn: { running: true, runningForSeconds: 35 } }), '35 s');
+  assert.equal(turnAge({ turn: { running: true, runningForSeconds: 4 * 60 + 5 } }), '4 min');
+  assert.equal(turnAge({ turn: { running: true, runningForSeconds: 72 * 60 } }), '1 h 12 min');
+  assert.equal(turnAge({}), null);
+  assert.equal(turnLooksStuck({ turn: { running: true, runningForSeconds: 11 * 60 } }), true);
+  assert.equal(turnLooksStuck({ turn: { running: true, runningForSeconds: 60 } }), false);
+  assert.deepEqual(resumeBody({}), {});
+  assert.deepEqual(resumeBody({ message: '  go on from step 2 ', maxIterations: '30', cancelRunningTurn: true }), { message: 'go on from step 2', maxIterations: 30, cancelRunningTurn: true });
+  assert.deepEqual(resumeBody({ message: '  ', maxIterations: 'x' }), {});
 });

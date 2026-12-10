@@ -727,6 +727,44 @@ public class LoopConfigStore
         return ToState(key, e);
     }
 
+    /// <summary>Extra turns a resumed goal gets when it had used up its cap and the caller named none.</summary>
+    public const int ResumeExtraTurns = 10;
+
+    /// <summary>
+    /// Re-arms an arch goal conversation's GOAL loop in place, whatever ended it — stopped, error, capped, escalate,
+    /// done (fleet task 7c727af1, openspec resume-goal-in-place). Same entry: goal, prompts, mode, pinned session and
+    /// the iteration count are KEPT (the count continues). A fresh arming generation (the engine's pre-arm freshness
+    /// gate ignores the old reply), phase back to work, stop reason cleared. The cap: <paramref name="maxIterations"/>
+    /// when given (at least one turn past what is done), else unchanged — or, when it was used up, done + <see
+    /// cref="ResumeExtraTurns"/>. Null when the key has no goal loop entry (the caller arms a fresh one).
+    /// </summary>
+    public LoopState? ReopenGoal(string key, int? maxIterations, string? by)
+    {
+        Entry e;
+        lock (_gate)
+        {
+            if (!_data.Loops.TryGetValue(key, out e!) || e.Kind != KindGoal) return null;
+            var done = e.IterationsDone;
+            var cap = e.MaxIterations;
+            if (maxIterations is { } want) cap = Math.Clamp(want, done + 1, done + 100);
+            else if (done >= cap) cap = done + ResumeExtraTurns;
+            e.MaxIterations = cap;
+            e.Active = true;
+            e.Status = "looping";
+            e.StopReason = null;
+            e.StopDetail = null;
+            e.PendingPrompt = null;
+            e.Phase = PhaseWork;
+            e.ArmedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            e.LastSentAt = 0;
+            if (CleanArmedBy(by) is { } who) e.ArmedBy = who;
+            Save();
+            _logger.Info($"[LOOP] {key}: goal loop re-armed in place by {by ?? "the operator"} ({e.Mode}, {done} turn(s) done, cap {cap})");
+        }
+        Publish("loop.armed", key, e);
+        return ToState(key, e);
+    }
+
     /// <summary>Re-activates a stopped QUEUE instance in place (openspec:
     /// advance-queue-loop, D3): same record — the sent-history and per-arm settings
     /// (verify, cap, binding) survive — but a FRESH activation: new

@@ -45,7 +45,7 @@ public partial class ArchAgentService : IArchWakeSource
     public const string AuditKind = "arch";
     public const string AuditOutcomeSend = "arch";
     public const string AuditOutcomeTool = "arch-tool";
-    public const string RoleVersionMarker = "<!-- arch-role v22 -->"; // v22: no conversation cap — only RUNNING goals are capped (Settings); finished goals auto-archive after N days (kept + mined); list_conversations (compact) + archive_goals (exports first) (fix/remove-goal-conversation-cap); v21: a goal template arriving in chat = propose, discuss, then start_arch_goal with its declared steps on the Operator's go (openspec arch-goal-templates); v20: memory is the hub's visible memory store — principles always loaded, remember needs kind + reason, never secrets, no delete (openspec arch-memory-store); v19: a tracking card names its app by id or name from list_agents' apps (openspec recurring-open-local-app)
+    public const string RoleVersionMarker = "<!-- arch-role v23 -->"; // v23: resume_arch_goal — resume a goal in place instead of a continuation, only on the Operator's ask (openspec resume-goal-in-place); v22: no conversation cap — only RUNNING goals are capped (Settings); finished goals auto-archive after N days (kept + mined); list_conversations (compact) + archive_goals (exports first) (fix/remove-goal-conversation-cap); v21: a goal template arriving in chat = propose, discuss, then start_arch_goal with its declared steps on the Operator's go (openspec arch-goal-templates); v20: memory is the hub's visible memory store — principles always loaded, remember needs kind + reason, never secrets, no delete (openspec arch-memory-store); v19: a tracking card names its app by id or name from list_agents' apps (openspec recurring-open-local-app)
 
     /// <summary>Availability values (D4). <see cref="Unreachable"/> is the fleet
     /// addition (openspec add-fleet-arch-agent, D4): a remote agent whose harness
@@ -611,6 +611,15 @@ public partial class ArchAgentService : IArchWakeSource
         PLAN with live states; `stop_arch_goal(id)` stops one on the Operator's ask. An
         agent or task is driven by one running goal at a time; a goal conversation is shown
         busy until its goal ends.
+
+        RESUME IN PLACE, don't continue: when the Operator asks to pick a goal up again —
+        stopped, errored, capped, done, held, or stuck on a turn that never ends — call
+        `resume_arch_goal(id, message?)`. The SAME goal id runs again in the SAME conversation,
+        its plan exactly as it was, the turn count continuing; `message` goes to it with its
+        next turn; a capped goal gets 10 more turns unless you pass `maxIterations`. Only when
+        the Operator says a turn is stuck, add `cancelRunningTurn: "true"` (list_arch_goals
+        shows how long the current turn has run). `start_arch_goal` with `continuesGoalId`
+        (a NEW conversation) is the fallback, not the default. Only on the Operator's ask.
 
         THERE IS NO CAP on the number of conversations or finished goals — the only limit is on
         RUNNING goals (default 50, set in Management → Settings; 0 = unlimited). Finished goals
