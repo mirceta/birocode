@@ -3,7 +3,7 @@
 // the headline and the continue rule.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planOf, planProgress, progressWord, blockedSteps, hasBlockedStep, awaitingStep, activeStep, stateWords, kindWord, evidenceLines, nextStates, planHeadline, canContinue, canResume, turnAge, turnLooksStuck, resumeBody } from './goalPlan.js';
+import { planOf, planProgress, progressWord, blockedSteps, hasBlockedStep, awaitingStep, activeStep, stateWords, kindWord, evidenceLines, nextStates, planHeadline, canContinue, canResume, turnAge, turnLooksStuck, resumeBody, sendLanded, sendLine, sendSummary } from './goalPlan.js';
 
 const step = (index, state, extra = {}) => ({ index, title: `step ${index}`, done: null, kind: 'send', state, note: null, evidence: null, counter: 0, updatedAt: 0, awaitsHuman: false, ...extra });
 const goal = (plan, extra = {}) => ({ id: 'g1', state: 'running', plan, ...extra });
@@ -80,4 +80,17 @@ test('resume in place: offered for ended, held or stuck goals; turn age; the req
   assert.deepEqual(resumeBody({}), {});
   assert.deepEqual(resumeBody({ message: '  go on from step 2 ', maxIterations: '30', cancelRunningTurn: true }), { message: 'go on from step 2', maxIterations: 30, cancelRunningTurn: true });
   assert.deepEqual(resumeBody({ message: '  ', maxIterations: 'x' }), {});
+});
+
+test('send attempts: only sent landed; the proof or the reason in one line (fleet task 221de90e)', () => {
+  const sent = { status: 'sent', sessionId: '81439bee-953f', messageIndex: 812 };
+  const dead = { status: 'undelivered', sessionId: '5acfe5fd-4390', reason: 'The source conversation is missing or belongs to another repository.' };
+  assert.equal(sendLanded(sent), true);
+  assert.equal(sendLanded(dead), false);
+  assert.equal(sendLanded({ status: 'busy' }), false);
+  assert.equal(sendLine(sent), 'in conversation 81439bee · message #812');
+  assert.equal(sendLine(dead), 'The source conversation is missing or belongs to another repository. (session 5acfe5fd)');
+  assert.equal(sendLine({ status: 'busy' }), 'busy');
+  assert.deepEqual(sendSummary([sent, dead, { status: 'busy' }]), { total: 3, landed: 1 });
+  assert.deepEqual(sendSummary(null), { total: 0, landed: 0 });
 });

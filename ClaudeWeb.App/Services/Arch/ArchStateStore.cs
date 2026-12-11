@@ -67,6 +67,8 @@ public class ArchStateStore
         // Resumed in place (fleet task 7c727af1, openspec resume-goal-in-place): how often, when last.
         public int GoalResumes { get; set; }
         public long? GoalResumedAt { get; set; }
+        // Every send attempt this conversation made (fleet task 221de90e): target, status, session, proof or reason.
+        public List<SendAttempt> SendAttempts { get; set; } = new();
     }
 
     private sealed class Data
@@ -128,6 +130,11 @@ public class ArchStateStore
         /// <summary>The step plan (openspec goal-step-plan); empty when none was declared or derived.</summary>
         public IReadOnlyList<ArchGoalPlans.Step> Steps => Plan ?? Array.Empty<ArchGoalPlans.Step>();
     }
+
+    /// <summary>One send attempt of a conversation (fleet task 221de90e, openspec honest-delivery): which agent, the tool,
+    /// the honest status (sent | undelivered | unconfirmed | no-session | busy | …), the session it went to, the proof
+    /// (the message's position in that session) or the reason it did not land.</summary>
+    public sealed record SendAttempt(long At, string Tool, string Target, string Status, string? SessionId, int? MessageIndex, string? Reason);
 
     /// <summary>A conversation as the API and the UI see it.</summary>
     public sealed record Conversation(string Id, string Name, string? SessionId, int Watermark, long CreatedAt, bool IsDefault);
@@ -483,6 +490,28 @@ public class ArchStateStore
             if (changed) Save();
             return true;
         }
+    }
+
+    public const int MaxSendAttempts = 50;
+
+    /// <summary>Records a send attempt on a conversation (oldest dropped past <see cref="MaxSendAttempts"/>).</summary>
+    public void RecordSendAttempt(string? convId, SendAttempt attempt)
+    {
+        lock (_gate)
+        {
+            Default();
+            if (Find(convId ?? DefaultConversationId) is not { } c) return;
+            c.SendAttempts ??= new();
+            c.SendAttempts.Add(attempt);
+            if (c.SendAttempts.Count > MaxSendAttempts) c.SendAttempts.RemoveRange(0, c.SendAttempts.Count - MaxSendAttempts);
+            Save();
+        }
+    }
+
+    /// <summary>A conversation's send attempts, oldest first.</summary>
+    public IReadOnlyList<SendAttempt> SendAttemptsOf(string? convId)
+    {
+        lock (_gate) { Default(); return Find(convId ?? DefaultConversationId)?.SendAttempts?.ToList() ?? new List<SendAttempt>(); }
     }
 
     /// <summary>Reopens an ENDED goal in place (fleet task 7c727af1, openspec resume-goal-in-place): the SAME goal id in
