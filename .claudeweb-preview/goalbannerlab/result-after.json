@@ -1,0 +1,94 @@
+{
+  "phase": "after",
+  "checks": [
+    {
+      "name": "desktop light · eb821d31-long-running (running): the composer textarea is visible and not covered",
+      "ok": true,
+      "detail": "{\"present\":true,\"h\":90,\"w\":1184,\"top\":754,\"inView\":true,\"onTop\":true,\"bannerH\":30}"
+    },
+    {
+      "name": "banner is one line (≤ 44 px) for the 1578-char goal",
+      "ok": true,
+      "detail": "banner 30px"
+    },
+    {
+      "name": "\"more\" shows the full goal text, scrollable, and the composer stays usable",
+      "ok": true,
+      "detail": "1782 chars, composer ok=true"
+    },
+    {
+      "name": "typing while RUNNING queues the message; the banner shows \"queued (n)\"",
+      "ok": true,
+      "detail": "queued (1)"
+    },
+    {
+      "name": "desktop light · short-running (running): the composer textarea is visible and not covered",
+      "ok": true,
+      "detail": "{\"present\":true,\"h\":90,\"w\":1184,\"top\":754,\"inView\":true,\"onTop\":true,\"bannerH\":30}"
+    },
+    {
+      "name": "short goal text: the one-line banner shows it whole",
+      "ok": true
+    },
+    {
+      "name": "desktop light · held-needs-human (stopped): the composer textarea is visible and not covered",
+      "ok": true,
+      "detail": "{\"present\":true,\"h\":90,\"w\":1184,\"top\":754,\"inView\":true,\"onTop\":true,\"bannerH\":0}"
+    },
+    {
+      "name": "desktop light · held: the composer SENDS (no queue button, no busy banner)",
+      "ok": true
+    },
+    {
+      "name": "desktop light · done (done): the composer textarea is visible and not covered",
+      "ok": true,
+      "detail": "{\"present\":true,\"h\":90,\"w\":1184,\"top\":754,\"inView\":true,\"onTop\":true,\"bannerH\":0}"
+    },
+    {
+      "name": "desktop · management Arch tab: the composer is visible and not covered",
+      "ok": true
+    },
+    {
+      "name": "desktop · studio Arch tab: the composer is visible and not covered",
+      "ok": true
+    },
+    {
+      "name": "desktop dark · eb821d31-long-running (running): the composer textarea is visible and not covered",
+      "ok": true,
+      "detail": "{\"present\":true,\"h\":90,\"w\":1184,\"top\":754,\"inView\":true,\"onTop\":true,\"bannerH\":33}"
+    },
+    {
+      "name": "desktop dark · held-needs-human (stopped): the composer textarea is visible and not covered",
+      "ok": true,
+      "detail": "{\"present\":true,\"h\":90,\"w\":1184,\"top\":754,\"inView\":true,\"onTop\":true,\"bannerH\":0}"
+    },
+    {
+      "name": "desktop dark · held: the composer SENDS (no queue button, no busy banner)",
+      "ok": true
+    },
+    {
+      "name": "phone light · eb821d31-long-running (running): the composer textarea is visible and not covered",
+      "ok": true,
+      "detail": "{\"present\":true,\"h\":90,\"w\":374,\"top\":670,\"inView\":true,\"onTop\":true,\"bannerH\":33}"
+    },
+    {
+      "name": "phone light · held-needs-human (stopped): the composer textarea is visible and not covered",
+      "ok": true,
+      "detail": "{\"present\":true,\"h\":90,\"w\":374,\"top\":671,\"inView\":true,\"onTop\":true,\"bannerH\":0}"
+    },
+    {
+      "name": "phone light · held: the composer SENDS (no queue button, no busy banner)",
+      "ok": true
+    },
+    {
+      "name": "phone · management Arch tab: the composer is visible and not covered",
+      "ok": true
+    },
+    {
+      "name": "phone · studio Arch tab: the composer is visible and not covered",
+      "ok": true
+    }
+  ],
+  "passed": 19,
+  "total": 19
+}
