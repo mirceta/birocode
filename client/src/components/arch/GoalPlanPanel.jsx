@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiPost } from '../../api/client';
-import { planOf, planProgress, planHeadline, stateWords, kindWord, evidenceLines, nextStates, awaitingStep, canContinue } from './goalPlan';
+import { planOf, planProgress, planHeadline, stateWords, kindWord, evidenceLines, nextStates, awaitingStep, canContinue, canResume, turnAge, turnLooksStuck, resumeBody, sendLanded, sendLine, sendSummary } from './goalPlan';
 import { archOwner } from './subagentOwner';
 
 // The goal's STEP PLAN, live (openspec goal-step-plan, fleet task 94c722e7): a vertical
@@ -40,11 +40,25 @@ export default function GoalPlanPanel({ goal, onChanged = null, onStarted = null
   const [marking, setMarking] = useState(null); // step index whose mark menu is open
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(true);
+  // Resume in place (fleet task 7c727af1): the box with the optional message, a cap for a capped goal, and the
+  // "cancel the running turn first" choice when a turn is still going.
+  const [resuming, setResuming] = useState(false);
+  const [resumeMsg, setResumeMsg] = useState('');
+  const [resumeCap, setResumeCap] = useState('');
+  const [cancelTurn, setCancelTurn] = useState(false);
   const steps = planOf(goal);
   const { done, total } = planProgress(goal);
   const awaiting = awaitingStep(goal);
   const live = !preview && goal?.state === 'running';
-  useEffect(() => { setAnswer(''); setMarking(null); setNote(''); }, [goal?.id]);
+  useEffect(() => { setAnswer(''); setMarking(null); setNote(''); setResuming(false); setResumeMsg(''); setResumeCap(''); setCancelTurn(false); }, [goal?.id]);
+  const resumeOffered = !preview && owner.kind !== 'repo' && canResume(goal);
+  const age = !preview ? turnAge(goal) : null;
+  const stuck = turnLooksStuck(goal);
+  const openResume = () => { setResuming(true); setCancelTurn(stuck); };
+  const resume = () => {
+    if (goal?.turn?.running && !cancelTurn) { setNote(`a turn is running for ${age} — tick "cancel the running turn first" to resume now`); return; }
+    post(owner.goalPath(goal.id, 'resume'), resumeBody({ message: resumeMsg, maxIterations: resumeCap, cancelRunningTurn: cancelTurn }), () => { setResuming(false); setResumeMsg(''); setResumeCap(''); setCancelTurn(false); });
+  };
 
   const post = async (path, body, after) => {
     setBusy(true); setNote('…');
@@ -77,9 +91,28 @@ export default function GoalPlanPanel({ goal, onChanged = null, onStarted = null
         {total > 0 && <span className="gp__fraction" title="done (and skipped) steps over the plan" data-plan-fraction>{done}/{total}</span>}
         {!preview && <span className="gp__headline" data-plan-headline>{planHeadline(goal)}</span>}
         <span className="gp__spacer" />
+        {age && <span className={`gp__turn${stuck ? ' gp__turn--stuck' : ''}`} title={stuck ? 'This turn has been running unusually long — it may be stuck (e.g. a lapsed CLI login). Resume can cancel it.' : 'The goal conversation is taking a turn'} data-plan-turn={goal.turn.runningForSeconds}>⏱ turn running {age}{stuck ? ' · stuck?' : ''}</span>}
+        {resumeOffered && !resuming && <button type="button" className="gp__btn gp__btn--primary" onClick={openResume} disabled={busy} title="Resume THIS goal in the same conversation: plan kept, turns continue — optionally with a message" data-plan-resume>▶ Resume</button>}
         {!preview && canContinue(goal) && <button type="button" className="gp__btn gp__btn--primary" onClick={cont} disabled={busy} title="Start a new goal with the same text, agents and tasks; the plan carries over with its done steps" data-plan-continue>↻ Continue from the plan</button>}
         {note && <span className="gp__note" data-plan-note>{note}</span>}
       </div>
+      {resuming && (
+        <div className="gp__resume" data-plan-resume-box>
+          <div className="gp__resume-h">Resume goal {goal.id} in this conversation{goal.state !== 'running' ? ` (it is ${goal.state})` : ''} — its plan stays as it is ({done}/{total} done), turns continue at {goal.iterations || 0}{goal.maxIterations ? ` of ${goal.maxIterations}` : ''}.</div>
+          <textarea className="gp__answer-input" rows={2} value={resumeMsg} onChange={(e) => setResumeMsg(e.target.value)} placeholder="Optional message for the goal — delivered with its next turn (e.g. the login is renewed, go on from step 2)" data-plan-resume-message />
+          <div className="gp__resume-row">
+            {(goal.state === 'capped' || (goal.maxIterations && goal.iterations >= goal.maxIterations)) && (
+              <label className="gp__resume-cap">turn cap <input type="number" min={(goal.iterations || 0) + 1} value={resumeCap} placeholder={String((goal.iterations || 0) + 10)} onChange={(e) => setResumeCap(e.target.value)} data-plan-resume-cap /> <span className="gp__dim">(empty = 10 more)</span></label>
+            )}
+            {goal.turn?.running && (
+              <label className="gp__resume-cancel"><input type="checkbox" checked={cancelTurn} onChange={(e) => setCancelTurn(e.target.checked)} data-plan-resume-cancel /> cancel the running turn first ({age}{stuck ? ', looks stuck' : ''})</label>
+            )}
+            <span className="gp__spacer" />
+            <button type="button" className="gp__btn gp__btn--primary" onClick={resume} disabled={busy} data-plan-resume-go>{goal.turn?.running && cancelTurn ? '⏹ Cancel the turn and resume' : '▶ Resume'}</button>
+            <button type="button" className="gp__btn" onClick={() => setResuming(false)} disabled={busy}>Cancel</button>
+          </div>
+        </div>
+      )}
       {open && (
         total === 0
           ? <div className="gp__empty" data-plan-empty>{live ? (owner.kind === 'repo' ? 'No step plan yet. The subagent declares one on its first turn (edit_goal_plan), or start it with steps.' : 'No step plan yet. The arch declares one on its first turn (edit_goal_plan), or start the goal with steps.') : 'This goal ran without a step plan.'}</div>
@@ -128,6 +161,23 @@ export default function GoalPlanPanel({ goal, onChanged = null, onStarted = null
               })}
             </ol>
           )
+      )}
+      {/* Every send attempt of this goal (fleet task 221de90e): which landed (with the conversation and the message's
+          position) and which did not (with the reason) — at a glance. */}
+      {!preview && Array.isArray(goal.sends) && goal.sends.length > 0 && (
+        <div className="gp__sends" data-goal-sends={goal.sends.length}>
+          <div className="gp__sends-h">Sends <span className="gp__dim">{sendSummary(goal.sends).landed} of {goal.sends.length} landed</span></div>
+          <ol className="gp__sends-list">
+            {[...goal.sends].reverse().map((a, i) => (
+              <li key={`${a.at}-${i}`} className={`gp__send gp__send--${sendLanded(a) ? 'ok' : 'bad'}`} data-goal-send={a.status}>
+                <span className="gp__send-time">{new Date(a.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                <span className="gp__send-target">{a.tool === 'dispatch_task' ? 'dispatch → ' : '→ '}{a.target}</span>
+                <span className={`gp__send-status gp__send-status--${sendLanded(a) ? 'ok' : 'bad'}`}>{sendLanded(a) ? '✓ sent' : `✗ ${a.status}`}</span>
+                <span className="gp__send-line" title={a.reason || ''}>{sendLine(a)}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
       )}
     </section>
   );

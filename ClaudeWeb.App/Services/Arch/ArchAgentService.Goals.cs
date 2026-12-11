@@ -137,6 +137,15 @@ public partial class ArchAgentService
             // default list, but the record and transcript are kept; the miner still reads it.
             archived = g.Archived,
             archivedAt = g.ArchivedAt,
+            // Resume in place (fleet task 7c727af1, openspec resume-goal-in-place): an ended goal is resumable; the
+            // conversation's current turn and how long it has been running (a turn that never ends is recognisable,
+            // and Resume offers "cancel the running turn and resume"); how often this goal was resumed.
+            resumable = !g.Running || loop is not { Active: true },
+            turn = TurnOf(g.ConversationId) is { } t ? new { running = true, startedAt = t.StartedAt, runningForSeconds = Math.Max(0, (Now() - t.StartedAt) / 1000) } : null,
+            resumes = g.Resumes,
+            resumedAt = g.ResumedAt,
+            // Every send attempt of this goal conversation (fleet task 221de90e): which landed, which did not and why.
+            sends = SendAttemptViews(g.ConversationId),
         };
     }
 

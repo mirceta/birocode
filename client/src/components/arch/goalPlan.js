@@ -82,3 +82,52 @@ export function planHeadline(goal) {
 
 /** Whether an ended goal can be continued (its plan carried over). */
 export const canContinue = (goal) => !!goal && ['capped', 'error', 'stopped'].includes(goal.state);
+
+// ---- resume in place (fleet task 7c727af1, openspec resume-goal-in-place) ----------------------
+
+/** A turn running at least this long is flagged as probably stuck (a hung CLI turn shows busy forever). */
+export const STUCK_AFTER_SECONDS = 10 * 60;
+
+/** Resume is offered for an ended goal (stopped, error, capped, done), a running one whose loop is not looping
+ * (held, or died), and a running one whose turn is still going (resume = cancel that turn first). */
+export const canResume = (goal) => !!goal && (!!goal.resumable || !!goal.turn?.running);
+
+/** The current turn's age in words, or null: "4 min", "1 h 12 min", "35 s". */
+export function turnAge(goal) {
+  const s = goal?.turn?.running ? Math.max(0, Number(goal.turn.runningForSeconds) || 0) : null;
+  if (s === null) return null;
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+
+export const turnLooksStuck = (goal) => !!goal?.turn?.running && (Number(goal.turn.runningForSeconds) || 0) >= STUCK_AFTER_SECONDS;
+
+/** The POST /arch/goals/{id}/resume body from the Resume box. */
+export function resumeBody({ message = '', maxIterations = '', cancelRunningTurn = false } = {}) {
+  const body = {};
+  if (String(message).trim()) body.message = String(message).trim();
+  const cap = Number(maxIterations);
+  if (String(maxIterations).trim() && Number.isFinite(cap) && cap > 0) body.maxIterations = Math.floor(cap);
+  if (cancelRunningTurn) body.cancelRunningTurn = true;
+  return body;
+}
+
+// ---- send attempts (fleet task 221de90e, openspec honest-delivery) -----------------------------
+
+/** Only "sent" landed (with proof); everything else did not. */
+export const sendLanded = (a) => a?.status === 'sent';
+
+/** The proof or the reason, in one short line. */
+export function sendLine(a) {
+  if (!a) return '';
+  const sid = a.sessionId ? String(a.sessionId).slice(0, 8) : null;
+  if (sendLanded(a)) return `in conversation ${sid}${a.messageIndex !== null && a.messageIndex !== undefined ? ` · message #${a.messageIndex}` : ''}`;
+  return [a.reason || a.status, sid ? `(session ${sid})` : null].filter(Boolean).join(' ');
+}
+
+/** "3 of 7 landed" — the at-a-glance summary of a goal's sends. */
+export function sendSummary(sends) {
+  const list = Array.isArray(sends) ? sends : [];
+  return { total: list.length, landed: list.filter(sendLanded).length };
+}

@@ -156,3 +156,23 @@
 .gcl__row input[type='number'] { width: 52px; }
 .gcl__goal { margin-top: 8px; }
 .gcl__goal pre { white-space: pre-wrap; font-size: 11.5px; max-height: 320px; overflow: auto; margin: 6px 0 0; }
+/* Resume in place (fleet task 7c727af1). */
+.gp__turn { font-size: 11.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--color-border, #555); color: var(--color-text-muted, #9aa); white-space: nowrap; }
+.gp__turn--stuck { border-color: #d64545; color: #d64545; font-weight: 600; }
+.gp__resume { margin: 4px 8px 8px; padding: 8px; border: 1px solid var(--color-accent, #5ea0ef); border-radius: 8px; display: flex; flex-direction: column; gap: 6px; background: color-mix(in srgb, var(--color-accent, #5ea0ef) 6%, transparent); }
+.gp__resume-h { font-size: 12.5px; }
+.gp__resume-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; }
+.gp__resume-cap input { width: 64px; }
+.gp__resume-cancel { display: inline-flex; align-items: center; gap: 4px; }
+.gp__dim { color: var(--color-text-muted, #9aa); }
+/* Send attempts of a goal (fleet task 221de90e). */
+.gp__sends { margin: 6px 8px 8px; border-top: 1px solid var(--color-border, #333); padding-top: 6px; font-size: 12.5px; }
+.gp__sends-h { font-weight: 600; margin-bottom: 4px; }
+.gp__sends-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow: auto; }
+.gp__send { display: grid; grid-template-columns: 44px minmax(120px, 220px) 120px 1fr; gap: 8px; align-items: baseline; }
+.gp__send-time { color: var(--color-text-muted, #9aa); font-size: 11.5px; }
+.gp__send-target { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp__send-status { font-weight: 600; white-space: nowrap; }
+.gp__send-status--ok { color: #3a8d5a; }
+.gp__send-status--bad { color: #d64545; }
+.gp__send-line { color: var(--color-text-muted, #9aa); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

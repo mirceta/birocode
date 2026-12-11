@@ -1,0 +1,129 @@
+{
+  "checks": [
+    {
+      "name": "logs in",
+      "ok": true
+    },
+    {
+      "name": "the three lab conversations exist on disk",
+      "ok": true,
+      "detail": "e5384e23-0ae2-449b-a0b4-72632372323b, a02ed4ef-6bf6-4fb0-8dcf-b69d68d26716, 85305c9b-fe37-4257-9ad9-935f130c4466"
+    },
+    {
+      "name": "setup: dock tab on S2, main pointer on S1, S1 transcript deleted (the web-flow-autodev#2 situation)",
+      "ok": true,
+      "detail": "tab 55ad97066592485aab6881a01938383c · pointer e5384e23"
+    },
+    {
+      "name": "a throwaway goal drives lab-agent",
+      "ok": true,
+      "detail": "{\"ok\":true,\"status\":\"started\",\"detail\":\"goal 185bc2ac runs in conversation \\\"goal: THROWAWAY DELIVERY LAB GOAL (fleet task 221de90e test)\\\" (@arch:a99293c3); it"
+    },
+    {
+      "name": "A1 stale pointer: the send is SENT with proof in the dock's conversation S2",
+      "ok": true,
+      "detail": "{\"at\":1796905245836,\"tool\":\"send_task\",\"target\":\"lab-agent\",\"status\":\"sent\",\"sessionId\":\"a02ed4ef-6bf6-4fb0-8dcf-b69d68d26716\",\"messageIndex\":2,\"reason\":null}"
+    },
+    {
+      "name": "A2 the message really is in S2's transcript on disk",
+      "ok": true,
+      "detail": "3 occurrence(s)"
+    },
+    {
+      "name": "A3 the stale pointer was repaired to S2 (the dock's)",
+      "ok": true,
+      "detail": "a02ed4ef-6bf6-4fb0-8dcf-b69d68d26716"
+    },
+    {
+      "name": "A4 read_transcript of the talking agent: ok with messages, never 0",
+      "ok": true,
+      "detail": "SEND=sent READ=ok N=3"
+    },
+    {
+      "name": "B1 no usable conversation: NOT sent — no-session, naming the ids it considered",
+      "ok": true,
+      "detail": "{\"at\":1796905270756,\"tool\":\"send_task\",\"target\":\"lab-agent\",\"status\":\"no-session\",\"sessionId\":null,\"messageIndex\":null,\"reason\":\"lab-agent: not sent — none of its recorded conversations can be resumed (missing transcript or another repository): 00000000, a02ed4ef. Nothing was started; the Operator can open the agent's dock and start or pick its conversation.\"}"
+    },
+    {
+      "name": "B2 read_transcript says no-session (not \"ok, 0 messages\")",
+      "ok": true,
+      "detail": "SEND=no-session READ=no-session N=0"
+    },
+    {
+      "name": "C1 the CLI failed before the message landed: NOT sent — undelivered, with the CLI's reason",
+      "ok": true,
+      "detail": "{\"at\":1796905300439,\"tool\":\"send_task\",\"target\":\"lab-agent\",\"status\":\"undelivered\",\"sessionId\":\"85305c9b-fe37-4257-9ad9-935f130c4466\",\"messageIndex\":null,\"reason\":\"simulated CLI failure: Invalid API key - Please run /login\"}"
+    },
+    {
+      "name": "C2 read_transcript of S3: ok with its messages",
+      "ok": true,
+      "detail": "SEND=undelivered READ=ok N=2"
+    },
+    {
+      "name": "D1 the CLI hung: NOT sent — unconfirmed (the turn started, the message was not seen in time)",
+      "ok": true,
+      "detail": "{\"at\":1796905360064,\"tool\":\"send_task\",\"target\":\"lab-agent\",\"status\":\"unconfirmed\",\"sessionId\":\"85305c9b-fe37-4257-9ad9-935f130c4466\",\"messageIndex\":null,\"reason\":\"the turn started but the message was not seen in session 85305c9b within 30 s\"}"
+    },
+    {
+      "name": "D2 a send while that turn still runs: busy (unchanged, nothing queued)",
+      "ok": true,
+      "detail": "{\"at\":1796905390235,\"tool\":\"send_task\",\"target\":\"lab-agent\",\"status\":\"busy\",\"sessionId\":null,\"messageIndex\":null,\"reason\":\"lab-agent is busy; nothing was queued — you will be woken when its turn ends\"}"
+    },
+    {
+      "name": "E1 the Subagents tab lists every send attempt with its status",
+      "ok": true,
+      "detail": "busy, unconfirmed, undelivered, no-session, sent"
+    }
+  ],
+  "log": [],
+  "attempts": [
+    {
+      "at": 1796905245836,
+      "tool": "send_task",
+      "target": "lab-agent",
+      "status": "sent",
+      "sessionId": "a02ed4ef-6bf6-4fb0-8dcf-b69d68d26716",
+      "messageIndex": 2,
+      "reason": null
+    },
+    {
+      "at": 1796905270756,
+      "tool": "send_task",
+      "target": "lab-agent",
+      "status": "no-session",
+      "sessionId": null,
+      "messageIndex": null,
+      "reason": "lab-agent: not sent — none of its recorded conversations can be resumed (missing transcript or another repository): 00000000, a02ed4ef. Nothing was started; the Operator can open the agent's dock and start or pick its conversation."
+    },
+    {
+      "at": 1796905300439,
+      "tool": "send_task",
+      "target": "lab-agent",
+      "status": "undelivered",
+      "sessionId": "85305c9b-fe37-4257-9ad9-935f130c4466",
+      "messageIndex": null,
+      "reason": "simulated CLI failure: Invalid API key - Please run /login"
+    },
+    {
+      "at": 1796905360064,
+      "tool": "send_task",
+      "target": "lab-agent",
+      "status": "unconfirmed",
+      "sessionId": "85305c9b-fe37-4257-9ad9-935f130c4466",
+      "messageIndex": null,
+      "reason": "the turn started but the message was not seen in session 85305c9b within 30 s"
+    },
+    {
+      "at": 1796905390235,
+      "tool": "send_task",
+      "target": "lab-agent",
+      "status": "busy",
+      "sessionId": null,
+      "messageIndex": null,
+      "reason": "lab-agent is busy; nothing was queued — you will be woken when its turn ends"
+    }
+  ],
+  "goalTranscriptStatus": 200,
+  "passed": 15,
+  "total": 15
+}

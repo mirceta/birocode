@@ -1,160 +1,168 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Understanding — Elaborate ideas</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Honest delivery — what "sent" means now</title>
 <style>
-  :root { --bg:#14161b; --panel:#1c1f27; --line:#3a3f4a; --text:#e8e8e6; --muted:#b9bfc9; --accent:#7fb3f5; --warm:#c96442; --ok:#2e9e5b; --gold:#c9a227; }
-  @media (prefers-color-scheme: light) { :root { --bg:#f6f4ef; --panel:#fff; --line:#ece6dd; --text:#2b2b29; --muted:#5b5b57; --accent:#2f7dd1; } }
+  :root { --bg:#faf8f4; --fg:#2b2b29; --mut:#6b6b66; --acc:#c96442; --bd:#e4ddd2; --card:#fff; --ok:#2f8a55; --bad:#d64545; --warn:#d9822b; --wait:#c9a227; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1b1e25; --fg:#e8e8e6; --mut:#a9b0bb; --acc:#e08a6a; --bd:#3a3f4a; --card:#232733; } }
   * { box-sizing: border-box; }
-  body { margin:0; font: 15px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--text); }
-  header { padding: 18px 22px 8px; }
-  h1 { margin: 0 0 4px; font-size: 22px; }
-  .sub { color: var(--muted); margin: 0; }
-  nav { display:flex; gap:6px; padding: 8px 22px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
-  nav button { background: transparent; border:1px solid var(--line); color: var(--muted); padding: 6px 12px; border-radius: 8px; cursor: pointer; font: inherit; }
-  nav button.on { color: var(--text); border-color: var(--accent); font-weight: 600; }
-  main { padding: 18px 22px 40px; max-width: 1100px; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  header { padding:18px 24px 4px; } h1 { margin:0; font-size:22px; } .sub { color:var(--mut); }
+  nav { display:flex; gap:6px; padding:10px 24px; flex-wrap:wrap; border-bottom:1px solid var(--bd); }
+  nav button, .btn { font:inherit; background:transparent; border:1px solid var(--bd); color:var(--fg); border-radius:999px; padding:5px 14px; cursor:pointer; }
+  nav button[aria-pressed="true"], .btn.on { border-color:var(--acc); background:color-mix(in srgb, var(--acc) 14%, transparent); font-weight:600; }
+  .btn:disabled { opacity:.4; cursor:default; }
+  main { padding:16px 24px 48px; max-width:1180px; }
   section { display:none; } section.on { display:block; }
-  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-  .card { background: var(--panel); border:1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
-  .card h3 { margin: 0 0 6px; font-size: 15px; }
-  .card p, .card li { color: var(--muted); font-size: 14px; }
-  code { background: rgba(127,127,127,.15); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
-  svg text { font: 13px system-ui, sans-serif; fill: var(--text); }
-  svg .box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; rx: 10; }
-  svg .box.hot { stroke: var(--accent); }
-  svg .arrow { stroke: var(--muted); stroke-width: 1.5; fill: none; marker-end: url(#m); }
-  svg .lbl { fill: var(--muted); font-size: 12px; }
-  .steps { counter-reset: s; list-style: none; padding: 0; margin: 0; }
-  .steps li { counter-increment: s; position: relative; padding: 10px 12px 10px 44px; border:1px solid var(--line); border-radius: 10px; margin-bottom: 8px; background: var(--panel); cursor: pointer; }
-  .steps li::before { content: counter(s); position:absolute; left: 12px; top: 10px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color:#000; font-weight: 700; display:grid; place-items:center; font-size: 12px; }
-  .steps li.on { border-color: var(--accent); }
-  .steps li .why { display:none; margin-top: 6px; color: var(--muted); font-size: 14px; }
-  .steps li.on .why { display:block; }
-  .board { display:flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
-  .board svg { background: #fff; border-radius: 10px; border: 1px solid var(--line); }
-  pre { background: var(--panel); border:1px solid var(--line); border-radius: 10px; padding: 12px; overflow:auto; font-size: 13px; }
-  .pill { display:inline-block; border:1px solid currentColor; border-radius: 999px; padding: 0 8px; font-size: 12px; color: var(--accent); }
-  .warn { color: var(--gold); }
+  .card { background:var(--card); border:1px solid var(--bd); border-radius:12px; padding:16px 18px; margin:12px 0; }
+  .tldr { font-size:17px; }
+  .tldr b { color:var(--acc); }
+
+  /* the flow diagram */
+  .flow { display:grid; grid-template-columns: repeat(4, 1fr); gap:14px; align-items:stretch; margin:14px 0 8px; }
+  .node { border:2px solid var(--bd); border-radius:12px; padding:10px 12px; background:var(--card); transition: all .35s; min-height:118px; position:relative; }
+  .node h4 { margin:0 0 4px; font-size:14px; }
+  .node .who { font-size:12px; color:var(--mut); }
+  .node .say { margin-top:6px; font-size:13.5px; min-height:40px; }
+  .node.lit { border-color:var(--acc); box-shadow:0 0 0 4px color-mix(in srgb, var(--acc) 18%, transparent); }
+  .node.good { border-color:var(--ok); box-shadow:0 0 0 4px color-mix(in srgb, var(--ok) 18%, transparent); }
+  .node.bad { border-color:var(--bad); box-shadow:0 0 0 4px color-mix(in srgb, var(--bad) 18%, transparent); }
+  .conv { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+  .conv span { font:12px ui-monospace, monospace; padding:2px 7px; border-radius:6px; border:1px dashed var(--bd); }
+  .conv span.live { border-style:solid; border-color:var(--ok); color:var(--ok); }
+  .conv span.dead { text-decoration:line-through; color:var(--bad); border-color:var(--bad); }
+  .conv span.pick { background:color-mix(in srgb, var(--acc) 18%, transparent); border-color:var(--acc); font-weight:700; }
+  .verdict { margin:10px 0 4px; padding:10px 12px; border-radius:10px; font-weight:600; display:none; }
+  .verdict.show { display:block; }
+  .verdict.bad { background:color-mix(in srgb, var(--bad) 12%, transparent); color:var(--bad); }
+  .verdict.good { background:color-mix(in srgb, var(--ok) 12%, transparent); color:var(--ok); }
+  .stepbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .stepno { color:var(--mut); font-size:13px; }
+  .lie { display:inline-block; padding:1px 8px; border-radius:999px; background:var(--bad); color:#fff; font-size:12px; font-weight:700; margin-left:6px; }
+
+  /* outcomes simulator */
+  .sit { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 12px; }
+  .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
+  .pill { display:inline-block; padding:2px 10px; border-radius:999px; font-weight:700; font-size:13px; }
+  .pill.ok { background:var(--ok); color:#fff; } .pill.bad { background:var(--bad); color:#fff; } .pill.warn { background:var(--warn); color:#fff; }
+  .row { display:grid; grid-template-columns: 46px 130px 120px 1fr; gap:8px; font-size:13px; padding:3px 0; border-bottom:1px solid var(--bd); }
+  .row .ok { color:var(--ok); font-weight:700; } .row .bad { color:var(--bad); font-weight:700; } .row .m { color:var(--mut); }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  td, th { border-bottom:1px solid var(--bd); padding:7px 8px; text-align:left; vertical-align:top; }
+  th { color:var(--mut); font-weight:600; }
+  code { font-size:12.5px; background:color-mix(in srgb, var(--acc) 10%, transparent); padding:0 4px; border-radius:4px; }
+  img.shot { width:100%; border:1px solid var(--bd); border-radius:10px; }
+  @media (max-width: 860px) { .flow { grid-template-columns: 1fr 1fr; } .grid2 { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <header>
-  <h1>Elaborate ideas — how the pieces fit</h1>
-  <p class="sub">openspec <code>elaborate-ideas</code> · fleet task 928ddeef · an idea grows into a document + a whiteboard, stored on the harness, readable by the arch.</p>
+  <h1>📨 Honest delivery — when the arch says "sent", it really arrived</h1>
+  <div class="sub">PR #196 · the bug behind goal 64b88053: the arch "sent" messages to web-flow-autodev#2 that never arrived</div>
 </header>
 <nav id="nav">
-  <button data-view="flow" class="on">1 · The flow</button>
-  <button data-view="data">2 · Where it lives</button>
-  <button data-view="arch">3 · What the arch sees</button>
-  <button data-view="board">4 · Whiteboard model</button>
-  <button data-view="why">5 · Decisions</button>
+  <button data-s="short" aria-pressed="true">In one minute</button>
+  <button data-s="flow">Watch it: before vs after</button>
+  <button data-s="sim">Every outcome</button>
+  <button data-s="see">Where you see it</button>
+  <button data-s="proof">The evidence</button>
 </nav>
 <main>
-  <section id="flow" class="on">
-    <svg viewBox="0 0 1000 300" width="100%" height="300" aria-label="Flow from the Ideas tab to the Elaborate ideas popup">
-      <defs><marker id="m" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#9aa"/></marker></defs>
-      <rect class="box" x="20" y="60" width="200" height="110"/>
-      <text x="40" y="90" font-weight="700">Ideas tab</text>
-      <text x="40" y="112" class="lbl">#12 Expose the form…</text>
-      <text x="40" y="134" class="lbl">[📝 Elaborate] → stays here,</text>
-      <text x="40" y="152" class="lbl">then shows "elaborated → open"</text>
-      <path class="arrow" d="M220 115 L300 115"/>
-      <text x="228" y="105" class="lbl">POST /api/elaborate {ideaId}</text>
-      <rect class="box hot" x="300" y="40" width="240" height="150"/>
-      <text x="320" y="70" font-weight="700">Elaborate ideas tab</text>
-      <text x="320" y="92" class="lbl">list: title · #12 · edited · excerpt</text>
-      <text x="320" y="114" class="lbl">click → popup</text>
-      <text x="320" y="140" class="lbl">📄 Document (TipTap)</text>
-      <text x="320" y="160" class="lbl">✎ Whiteboard (SVG)</text>
-      <path class="arrow" d="M540 115 L620 115"/>
-      <text x="548" y="105" class="lbl">PUT (autosave, 800 ms)</text>
-      <rect class="box" x="620" y="60" width="200" height="110"/>
-      <text x="640" y="90" font-weight="700">Harness store</text>
-      <text x="640" y="112" class="lbl">%APPDATA%\ClaudeWeb\</text>
-      <text x="640" y="130" class="lbl">elaborate-ideas.json</text>
-      <text x="640" y="152" class="lbl">doc JSON + scene JSON</text>
-      <path class="arrow" d="M720 170 L720 230"/>
-      <rect class="box" x="600" y="230" width="240" height="56"/>
-      <text x="620" y="254" font-weight="700">Arch agent</text>
-      <text x="620" y="274" class="lbl">read_elaborate_idea → markdown + board summary</text>
-      <path class="arrow" d="M120 170 L120 250 L600 258" />
-      <text x="140" y="245" class="lbl">list_ideas: elaboratedId / elaboratedTitle (a join)</text>
-    </svg>
-    <ol class="steps" id="steps">
-      <li class="on">Operator clicks <b>Elaborate</b> on an idea card.<div class="why">The harness creates an elaborate idea seeded with the idea's text (one paragraph per line) and a back-reference (id + #number). The Note record is never changed — not consumed, not edited.</div></li>
-      <li>The <b>Elaborate ideas</b> tab shows and the popup opens.<div class="why">Inside the Management App the card fires the app's <code>manage:open-tab</code> event and parks the id in sessionStorage so the tab can pick it up after mounting. From the harness dashboard the same link opens the Management App URL with <code>?tab=elaborate&amp;elaborate=&lt;id&gt;</code>.</div></li>
-      <li>Typing and drawing autosave.<div class="why">Changes are debounced 800 ms into one PUT with only the changed part (title / doc / scene). The header shows Saved · Saving… · Unsaved changes; closing flushes a pending save.</div></li>
-      <li>The idea card now reads <b>📝 elaborated → open</b>.<div class="why">A join at read time: the Ideas panel fetches <code>GET /api/elaborate</code> next to the notes and maps originIdeaId → item. Deleting the elaborate idea drops the marker; the idea remains.</div></li>
-      <li>The arch reads it.<div class="why"><code>list_ideas</code> gains elaboratedId/elaboratedTitle; <code>list_elaborate_ideas</code> is the index; <code>read_elaborate_idea</code> renders the ProseMirror JSON to markdown on the server and summarises the whiteboard (counts by type, text labels).</div></li>
-    </ol>
-  </section>
 
-  <section id="data">
-    <div class="grid">
-      <div class="card"><h3>ElaborateIdeaStore</h3><p><code>Services/Ideas/ElaborateIdeaStore.cs</code> — <code>elaborate-ideas.json</code> under the data dir, atomic temp+rename, never re-seeded over an unreadable file (the RecurringTaskStore shape). Per-harness: deliberately off the ideas sync / hub channel.</p></div>
-      <div class="card"><h3>Record</h3><pre>ElaborateIdea(Id, Title, OriginIdeaId?, OriginIdeaNumber,
-  Doc: ProseMirror JSON, Scene: { v:1, shapes:[…] },
-  CreatedAt, UpdatedAt)</pre></div>
-      <div class="card"><h3>API</h3><pre>GET    /api/elaborate
-POST   /api/elaborate  { title?, ideaId? }   409 if the idea already has one
-GET    /api/elaborate/{id}
-PUT    /api/elaborate/{id}  { title?, doc?, scene? }
-DELETE /api/elaborate/{id}
-GET    /api/elaborate/{id}/markdown</pre></div>
-      <div class="card"><h3>Why not a field on Note?</h3><p>Notes replicate between harnesses (Snapshot / MergeFrom, tombstones). A document with pasted images is hundreds of KB and per-harness working state — it would change the hub wire shape and flood the sync. So: its own store, and a join for the marker.</p></div>
+<section id="short" class="on">
+  <div class="card tldr">
+    <p>Every repo agent has <b>conversations</b>. Your dock shows one of them. The harness also kept an old note: <i>"this agent's main conversation is X"</i>.</p>
+    <p>For web-flow-autodev#2 that note was from <b>18 October</b> and pointed at a conversation that <b>no longer exists</b>. Claude Code deletes old conversations. The arch sent to that dead conversation, so Claude refused at once. But the harness <b>had already told the arch "sent"</b>.</p>
+    <p>So the arch believed it, told you so, and every time it looked at the agent's conversation it saw <b>"0 messages"</b>.</p>
+  </div>
+  <div class="card">
+    <table>
+      <tr><th></th><th>Before</th><th>After this fix</th></tr>
+      <tr><td><b>Where a message goes</b></td><td>the old note (a dead conversation)</td><td>the conversation <b>your dock shows</b></td></tr>
+      <tr><td><b>When it says "sent"</b></td><td>the moment it <i>started trying</i></td><td>only once the message is <b>in that conversation</b>, with proof (conversation + message number)</td></tr>
+      <tr><td><b>When it fails</b></td><td>still "sent"</td><td>it says so and why: <code>undelivered</code>, <code>no-session</code>, <code>unconfirmed</code></td></tr>
+      <tr><td><b>Reading the agent</b></td><td>"0 messages" even when it can't read</td><td>real messages, or an honest "couldn't read"</td></tr>
+      <tr><td><b>The old note</b></td><td>stuck forever</td><td>fixes itself when its conversation is gone</td></tr>
+      <tr><td><b>You</b></td><td>can't tell what landed</td><td>Subagents → goal → <b>"Sends — 1 of 5 landed"</b></td></tr>
+    </table>
+  </div>
+</section>
+
+<section id="flow">
+  <div class="card">
+    <div class="stepbar">
+      <button class="btn on" id="m-before">❌ Before</button>
+      <button class="btn" id="m-after">✅ After</button>
+      <span style="flex:1"></span>
+      <button class="btn" id="prev">◀</button>
+      <button class="btn" id="next">Next step ▶</button>
+      <button class="btn" id="play">▶ Play</button>
+      <span class="stepno" id="stepno"></span>
     </div>
-  </section>
-
-  <section id="arch">
-    <div class="grid">
-      <div class="card"><h3>list_ideas (arch + Tasks agent)</h3><p>Each idea now carries <code>elaboratedId</code> and <code>elaboratedTitle</code> (null when none). The Tasks agent's catalogue is still exactly its eight tools.</p></div>
-      <div class="card"><h3>list_elaborate_ideas</h3><p>Index: id, title, originHandle, updatedAt, excerpt, shape count.</p></div>
-      <div class="card"><h3>read_elaborate_idea</h3><p><code>id</code> or <code>idea</code> ("#12"). Returns markdown + <code>whiteboard: { shapes, byType, labels }</code>; status <code>none</code> when the idea has only its one-line text.</p></div>
-      <div class="card"><h3>Server-side rendering</h3><p><code>ElaborateMarkdown.Render</code> walks the ProseMirror JSON: headings, bold/italic/strike/code, links, nested lists, code blocks, blockquotes, rules; images elided to <code>[image]</code>. What the arch reads is always the stored doc, never a client-supplied rendering.</p></div>
+    <div class="flow">
+      <div class="node" id="n-arch"><h4>🏛 Arch (goal)</h4><div class="who">wants to tell the agent something</div><div class="say" id="s-arch"></div></div>
+      <div class="node" id="n-harness"><h4>⚙️ Harness</h4><div class="who">picks which conversation to send to</div><div class="say" id="s-harness"></div>
+        <div class="conv"><span id="c-old">5acfe5fd · old note</span><span id="c-dock">81439bee · your dock</span></div></div>
+      <div class="node" id="n-claude"><h4>🤖 Claude (the agent)</h4><div class="who">continues that conversation</div><div class="say" id="s-claude"></div></div>
+      <div class="node" id="n-dock"><h4>👀 Your dock</h4><div class="who">what you see</div><div class="say" id="s-dock"></div></div>
     </div>
-    <pre># Expose the Birokrat form as a phone web page (from idea #12)
+    <div class="verdict" id="verdict"></div>
+  </div>
+</section>
 
-## Why
-The sales team fills the same form on paper…
-
-## Steps
-- Expose the form on the Local tab
-- Validate the VAT id with **the existing service**
-
-Whiteboard: 5 shape(s) (2 text, 1 rect, 1 ellipse, 1 arrow); labels: "Phone form" · "Birokrat".</pre>
-  </section>
-
-  <section id="board">
-    <div class="board">
-      <svg id="demo" viewBox="0 0 520 260" width="520" height="260" aria-label="Whiteboard demo: click to add a rectangle">
-        <rect x="60" y="60" width="160" height="90" rx="2" fill="none" stroke="#2f7dd1" stroke-width="4"/>
-        <ellipse cx="400" cy="105" rx="90" ry="45" fill="none" stroke="#2e9e5b" stroke-width="4"/>
-        <line x1="220" y1="105" x2="310" y2="105" stroke="#1f2328" stroke-width="4" stroke-linecap="round"/>
-        <polyline points="298,97 310,105 298,113" fill="none" stroke="#1f2328" stroke-width="4" stroke-linecap="round"/>
-        <text x="80" y="110" font-size="16" fill="#1f2328">Phone form</text>
-        <text x="360" y="110" font-size="16" fill="#1f2328">Birokrat</text>
-      </svg>
-      <div class="card" style="flex:1; min-width: 260px">
-        <h3>Vector, not bitmap</h3>
-        <p>The scene is a list of shapes — <code>pen</code> (points), <code>line</code>/<code>arrow</code> (x1 y1 x2 y2), <code>rect</code>/<code>ellipse</code> (x y w h), <code>text</code> (x y text size) — each with colour and width. Re-editable after reopen; the PNG export draws the same shapes on a canvas (<code>drawScene</code>). Undo is a scene history inside the open popup.</p>
-        <p>Click the demo canvas to add a rectangle; click a shape with <b>Eraser</b> on to remove it (the same hit-test <code>whiteboardModel.hitTest</code> the app uses).</p>
-        <button id="eraser">Eraser: off</button> <span id="count" class="pill">6 shapes</span>
-        <p class="warn">Why not Excalidraw / tldraw: the Management App is a committed bundle (events-app/manage) — Excalidraw adds ~2 MB to every PR that rebuilds it; tldraw's licence is not permissive. A few hundred lines of SVG cover the brief.</p>
+<section id="sim">
+  <div class="card">
+    <div class="sub">Pick a situation. You see what the arch is told now, and the row it adds to the goal's Sends list.</div>
+    <div class="sit" id="sit"></div>
+    <div class="grid2">
+      <div>
+        <h4 style="margin:4px 0">What the arch is told</h4>
+        <div id="sim-status" style="margin:6px 0"></div>
+        <div id="sim-detail" class="sub"></div>
+        <h4 style="margin:14px 0 4px">Before this fix it would have said</h4>
+        <div id="sim-before"></div>
+      </div>
+      <div>
+        <h4 style="margin:4px 0">Subagents → goal → Sends</h4>
+        <div id="sim-list"></div>
       </div>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section id="why">
-    <div class="grid">
-      <div class="card"><h3>D2 · The idea stays</h3><p>Elaborating is not promoting to a task. The idea keeps its priority / active / consumed semantics and <code>idea_to_task</code>; the card just gains the marker + link.</p></div>
-      <div class="card"><h3>D3 · TipTap (MIT)</h3><p><code>@tiptap/react</code> + <code>starter-kit</code> (headings, marks, lists, links, underline, code blocks, history) + <code>extension-image</code> + <code>extension-placeholder</code>. Stored as the editor's JSON, the one lossless round-trip format.</p></div>
-      <div class="card"><h3>D5 · Autosave</h3><p>800 ms debounce, partial PUT, visible state, flush on close/unmount. A failed save keeps the unsent parts and retries with the next change.</p></div>
-      <div class="card"><h3>D8 · Advanced mode</h3><p><code>UiModeContext.ideasElaborate = 'advanced'</code>; tab key <code>elaborate</code> right after <code>ideas</code>; <code>?tab=elaborate</code>.</p></div>
-    </div>
-  </section>
+<section id="see">
+  <div class="card">
+    <p><b>Management → Subagents → a goal → Step plan.</b> Under the plan there is a <b>Sends</b> list: every message the goal tried to send, newest first. ✓ green = it landed (with the conversation and message number); ✗ red = it did not, with the reason.</p>
+    <img class="shot" src="./img/sends.png" alt="The Sends list under a goal in the Subagents tab">
+    <p class="sub">From the test run on a throwaway agent: 1 of 5 landed. The other four are the four ways a send can now fail honestly.</p>
+  </div>
+</section>
+
+<section id="proof">
+  <div class="card">
+    <h3 style="margin-top:0">What I found on this machine (read-only; the agent wasn't touched)</h3>
+    <table>
+      <tr><th>Record for web-flow-autodev#2</th><th>Value</th></tr>
+      <tr><td>Conversation in your dock</td><td><code>81439bee…</code>, 110 MB, written today</td></tr>
+      <tr><td>The old "main conversation" note</td><td><code>5acfe5fd…</code>, set 18 Oct, never updated</td></tr>
+      <tr><td>Does <code>5acfe5fd</code> exist on disk?</td><td><b style="color:var(--bad)">No, nowhere</b></td></tr>
+      <tr><td>The arch's 7 messages in the agent's conversations?</td><td><b style="color:var(--bad)">0 found</b></td></tr>
+      <tr><td>Harness log at each send</td><td><code>arch -&gt; "web-flow-autodev" (session 5acfe5fd…)</code><br><code>ERROR: Run failed: The source conversation is missing…</code> (same second)</td></tr>
+    </table>
+    <h3>How it was tested (isolated copy, throwaway agent, real Claude turns)</h3>
+    <table>
+      <tr><th>Case</th><th>Result</th></tr>
+      <tr><td>Old note dead, dock on a live conversation (this bug)</td><td><span class="pill ok">sent</span> into the dock's conversation, message #2, confirmed in the file; note corrected</td></tr>
+      <tr><td>No usable conversation at all</td><td><span class="pill bad">no-session</span>, nothing started</td></tr>
+      <tr><td>Claude can't start (login expired)</td><td><span class="pill bad">undelivered</span> + the error</td></tr>
+      <tr><td>Claude hangs</td><td><span class="pill warn">unconfirmed</span>, then <span class="pill warn">busy</span></td></tr>
+    </table>
+    <p class="sub">15/15 checks · 1117 .NET + 380 client tests · not merged, not deployed. After deploy, web-flow-autodev#2's old note corrects itself to <code>81439bee</code> on the first start.</p>
+  </div>
+</section>
+
 </main>
 <script src="./app.js"></script>
 </body>

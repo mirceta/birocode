@@ -64,6 +64,11 @@ public class ArchStateStore
         // removed by an explicit Operator purge, which exports it first.
         public bool GoalArchived { get; set; }
         public long? GoalArchivedAt { get; set; }
+        // Resumed in place (fleet task 7c727af1, openspec resume-goal-in-place): how often, when last.
+        public int GoalResumes { get; set; }
+        public long? GoalResumedAt { get; set; }
+        // Every send attempt this conversation made (fleet task 221de90e): target, status, session, proof or reason.
+        public List<SendAttempt> SendAttempts { get; set; } = new();
     }
 
     private sealed class Data
@@ -119,12 +124,17 @@ public class ArchStateStore
         string Id, string ConversationId, string Text, IReadOnlyList<string> Repos, IReadOnlyList<string> Tasks,
         string State, long StartedAt, long? EndedAt, string? StartedBy, string? Outcome, IReadOnlyList<QueuedMessage> Queue,
         IReadOnlyList<ArchGoalPlans.Step>? Plan = null, bool PlanDerived = false, string? ContinuesGoalId = null,
-        bool Archived = false, long? ArchivedAt = null)
+        bool Archived = false, long? ArchivedAt = null, int Resumes = 0, long? ResumedAt = null)
     {
         public bool Running => string.Equals(State, ArchGoals.Running, StringComparison.Ordinal);
         /// <summary>The step plan (openspec goal-step-plan); empty when none was declared or derived.</summary>
         public IReadOnlyList<ArchGoalPlans.Step> Steps => Plan ?? Array.Empty<ArchGoalPlans.Step>();
     }
+
+    /// <summary>One send attempt of a conversation (fleet task 221de90e, openspec honest-delivery): which agent, the tool,
+    /// the honest status (sent | undelivered | unconfirmed | no-session | busy | …), the session it went to, the proof
+    /// (the message's position in that session) or the reason it did not land.</summary>
+    public sealed record SendAttempt(long At, string Tool, string Target, string Status, string? SessionId, int? MessageIndex, string? Reason);
 
     /// <summary>A conversation as the API and the UI see it.</summary>
     public sealed record Conversation(string Id, string Name, string? SessionId, int Watermark, long CreatedAt, bool IsDefault);
@@ -366,7 +376,7 @@ public class ArchStateStore
     private static ArchGoal? GoalView(ConversationData c) =>
         c.GoalId is null ? null : new ArchGoal(c.GoalId, c.Id, c.GoalText ?? "", c.GoalRepos.ToList(), c.GoalTasks.ToList(),
             c.GoalState ?? ArchGoals.Stopped, c.GoalStartedAt, c.GoalEndedAt, c.GoalStartedBy, c.GoalOutcome, c.GoalQueue.ToList(),
-            c.GoalPlan.ToList(), c.GoalPlanDerived, c.GoalContinues, c.GoalArchived, c.GoalArchivedAt);
+            c.GoalPlan.ToList(), c.GoalPlanDerived, c.GoalContinues, c.GoalArchived, c.GoalArchivedAt, c.GoalResumes, c.GoalResumedAt);
 
     /// <summary>The goal a conversation runs (or ran); null when it never had one.</summary>
     public ArchGoal? GoalOf(string? convId)
@@ -479,6 +489,49 @@ public class ArchStateStore
                 if (!string.IsNullOrWhiteSpace(t) && !c.GoalTasks.Contains(t, StringComparer.Ordinal)) { c.GoalTasks.Add(t); changed = true; }
             if (changed) Save();
             return true;
+        }
+    }
+
+    public const int MaxSendAttempts = 50;
+
+    /// <summary>Records a send attempt on a conversation (oldest dropped past <see cref="MaxSendAttempts"/>).</summary>
+    public void RecordSendAttempt(string? convId, SendAttempt attempt)
+    {
+        lock (_gate)
+        {
+            Default();
+            if (Find(convId ?? DefaultConversationId) is not { } c) return;
+            c.SendAttempts ??= new();
+            c.SendAttempts.Add(attempt);
+            if (c.SendAttempts.Count > MaxSendAttempts) c.SendAttempts.RemoveRange(0, c.SendAttempts.Count - MaxSendAttempts);
+            Save();
+        }
+    }
+
+    /// <summary>A conversation's send attempts, oldest first.</summary>
+    public IReadOnlyList<SendAttempt> SendAttemptsOf(string? convId)
+    {
+        lock (_gate) { Default(); return Find(convId ?? DefaultConversationId)?.SendAttempts?.ToList() ?? new List<SendAttempt>(); }
+    }
+
+    /// <summary>Reopens an ENDED goal in place (fleet task 7c727af1, openspec resume-goal-in-place): the SAME goal id in
+    /// the SAME conversation runs again — its plan (states, evidence), repos, tasks and start time are kept; the end
+    /// time and outcome are cleared, an archived goal comes back to the list. Null when the conversation has no goal or
+    /// it is still running.</summary>
+    public ArchGoal? ReopenGoal(string? convId, long now)
+    {
+        lock (_gate)
+        {
+            if (Find(convId) is not { } c || c.GoalId is null || c.GoalState == ArchGoals.Running) return null;
+            c.GoalState = ArchGoals.Running;
+            c.GoalEndedAt = null;
+            c.GoalOutcome = null;
+            c.GoalArchived = false;
+            c.GoalArchivedAt = null;
+            c.GoalResumes += 1;
+            c.GoalResumedAt = now;
+            Save();
+            return GoalView(c);
         }
     }
 

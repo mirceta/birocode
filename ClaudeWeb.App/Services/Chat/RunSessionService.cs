@@ -47,6 +47,10 @@ public class RunSession
 
     public string RepoId { get; }
 
+    /// <summary>When this run started (unix ms) — a turn that never ends is recognisable by how long it has been
+    /// running (fleet task 7c727af1: a goal turn hung on a lapsed CLI login and showed busy forever).</summary>
+    public long StartedAt { get; } = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
     /// <summary>Run lane ("builder" or "ask"); see <see cref="RunSessionService.TryBeginRun"/>.</summary>
     public string Lane { get; }
 

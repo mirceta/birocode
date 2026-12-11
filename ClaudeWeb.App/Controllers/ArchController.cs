@@ -146,6 +146,18 @@ public class ArchController : ControllerBase
 
     // ---- the step plan (openspec goal-step-plan): the Operator's side of mark_step / edit_goal_plan ----
 
+    /// <summary>A goal conversation's own transcript as the arch's read_goal_transcript tool returns
+    /// it (fleet task 0cfc51de): <c>reference</c> = a goal id (or unique prefix) or an arch
+    /// conversation id; paged with <c>tail</c> and <c>before</c>. Same outcome words as the tool.</summary>
+    [HttpGet("goals/{reference}/transcript")]
+    public IActionResult GoalTranscript(string reference, [FromQuery] int? tail = null, [FromQuery] int? before = null)
+    {
+        _logger.CountRequest();
+        var o = _arch.ReadGoalTranscript(reference, tail, before, "api");
+        var body = new { ok = o.Ok, status = o.Status, detail = o.Detail, data = o.Data };
+        return o.Ok ? Ok(body) : o.Status == "not-found" ? NotFound(body) : BadRequest(body);
+    }
+
     public sealed record MarkStepRequest(string? State, string? Note = null, JsonNode? Evidence = null, int? Counter = null);
 
     /// <summary>The Operator marks a step from the Subagents tab's plan panel (no owner rule: they own everything).</summary>
@@ -189,6 +201,32 @@ public class ArchController : ControllerBase
         if (GateClosed() is { } closed) return closed;
         var o = _arch.ContinueGoal(id, req?.MaxIterations, LoopConfigStore.ArmedByOperator);
         return o.Ok ? Ok(new { ok = true, status = o.Status, detail = o.Detail, goal = o.Data }) : BadRequest(new { error = o.Detail, status = o.Status });
+    }
+
+    public sealed record ResumeGoalRequest(string? Message = null, int? MaxIterations = null, bool CancelRunningTurn = false);
+
+    /// <summary>Resume a goal IN PLACE (fleet task 7c727af1): the same goal and conversation run again, plan kept,
+    /// turns continuing; an optional Operator message goes with the next turn. 409 with the reason when it cannot
+    /// (busy turn without cancelRunningTurn, its agents owned by another goal, gate closed, running-goal limit).</summary>
+    [HttpPost("goals/{id}/resume")]
+    public IActionResult ResumeGoal(string id, [FromBody] ResumeGoalRequest? req)
+    {
+        _logger.CountRequest();
+        var o = _arch.ResumeGoal(id, req?.Message, req?.MaxIterations, req?.CancelRunningTurn == true, LoopConfigStore.ArmedByOperator);
+        if (o.Ok) return Ok(new { ok = true, status = o.Status, detail = o.Detail, goal = o.Data });
+        return o.Status == "error" && o.Detail.StartsWith("no arch goal", StringComparison.Ordinal)
+            ? NotFound(new { error = o.Detail, status = o.Status })
+            : Conflict(new { error = o.Detail, status = o.Status, goal = o.Data });
+    }
+
+    /// <summary>Cancel a goal conversation's running turn (a stuck one: it is force-closed after a grace); the goal
+    /// is stopped and resumable.</summary>
+    [HttpPost("goals/{id}/cancel-turn")]
+    public IActionResult CancelGoalTurn(string id)
+    {
+        _logger.CountRequest();
+        var o = _arch.CancelGoalTurn(id, LoopConfigStore.ArmedByOperator);
+        return o.Ok ? Ok(new { ok = true, status = o.Status, detail = o.Detail, goal = o.Data }) : Conflict(new { error = o.Detail, status = o.Status });
     }
 
     [HttpPost("goals/{id}/stop")]
