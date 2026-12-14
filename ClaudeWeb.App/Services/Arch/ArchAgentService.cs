@@ -45,7 +45,7 @@ public partial class ArchAgentService : IArchWakeSource
     public const string AuditKind = "arch";
     public const string AuditOutcomeSend = "arch";
     public const string AuditOutcomeTool = "arch-tool";
-    public const string RoleVersionMarker = "<!-- arch-role v25 -->"; // v25: honest delivery — only `sent` (with proof) is delivered; undelivered / unconfirmed / no-session / empty-session / no-conversation (fleet task 221de90e, openspec honest-delivery); v24: read_goal_transcript — a goal conversation's own prompts, tool calls with statuses and replies, for running / held / ended / archived goals; read_transcript takes a goal or arch conversation id too (fleet task 0cfc51de); v23: resume_arch_goal — resume a goal in place instead of a continuation, only on the Operator's ask (openspec resume-goal-in-place);  v22: no conversation cap — only RUNNING goals are capped (Settings); finished goals auto-archive after N days (kept + mined); list_conversations (compact) + archive_goals (exports first) (fix/remove-goal-conversation-cap); v21: a goal template arriving in chat = propose, discuss, then start_arch_goal with its declared steps on the Operator's go (openspec arch-goal-templates); v20: memory is the hub's visible memory store — principles always loaded, remember needs kind + reason, never secrets, no delete (openspec arch-memory-store); v19: a tracking card names its app by id or name from list_agents' apps (openspec recurring-open-local-app)
+    public const string RoleVersionMarker = "<!-- arch-role v26 -->"; // v26: visualizations — list/read/write/delete_visualization author the Management Visualizations tab's pages, with the <repo-agent handle> live-button embed (fleet task 91029ef0, openspec visualizations-tab); v25: honest delivery — only `sent` (with proof) is delivered; undelivered / unconfirmed / no-session / empty-session / no-conversation (fleet task 221de90e, openspec honest-delivery); v24: read_goal_transcript — a goal conversation's own prompts, tool calls with statuses and replies, for running / held / ended / archived goals; read_transcript takes a goal or arch conversation id too (fleet task 0cfc51de); v23: resume_arch_goal — resume a goal in place instead of a continuation, only on the Operator's ask (openspec resume-goal-in-place);  v22: no conversation cap — only RUNNING goals are capped (Settings); finished goals auto-archive after N days (kept + mined); list_conversations (compact) + archive_goals (exports first) (fix/remove-goal-conversation-cap); v21: a goal template arriving in chat = propose, discuss, then start_arch_goal with its declared steps on the Operator's go (openspec arch-goal-templates); v20: memory is the hub's visible memory store — principles always loaded, remember needs kind + reason, never secrets, no delete (openspec arch-memory-store); v19: a tracking card names its app by id or name from list_agents' apps (openspec recurring-open-local-app)
 
     /// <summary>Availability values (D4). <see cref="Unreachable"/> is the fleet
     /// addition (openspec add-fleet-arch-agent, D4): a remote agent whose harness
@@ -138,6 +138,7 @@ public partial class ArchAgentService : IArchWakeSource
     private readonly TaskGraph.TaskGraphService _graph;
     private readonly Notes.NotesService _notes;
     private readonly Ideas.ElaborateIdeaStore? _elaborate;   // elaborate ideas (openspec elaborate-ideas)
+    private readonly Visualizations.VisualizationStore? _visualizations;   // the Management Visualizations tab's pages the arch authors (openspec visualizations-tab)
     private readonly LoopRecipeStore _recipes;
     private readonly FleetOverviewProvider _overview;
     private readonly Agents.RepoSubagentService? _subagents;   // repo-agent subagents (openspec repo-agent-subagents)
@@ -171,8 +172,9 @@ public partial class ArchAgentService : IArchWakeSource
         HubFs.HubFileStore? hubFiles = null, OccupancyStore? occupancy = null, Agents.AgentRequestStore? agentRequests = null,
         Recurring.RecurringCommands? recurringCommands = null, Recurring.RecurringRunLog? recurringLog = null, Func<Recurring.RecurringEngine>? recurringEngine = null,
         RepoProvisionService? provision = null, Prompts.PromptsService? prompts = null, Agents.RepoSubagentService? subagents = null, MainConversationStore? main = null, Memory.MemoryStore? memory = null,
-        Ideas.ElaborateIdeaStore? elaborate = null)
+        Ideas.ElaborateIdeaStore? elaborate = null, Visualizations.VisualizationStore? visualizations = null)
     {
+        _visualizations = visualizations;   // visualizations: the one dashboard surface the arch writes (openspec visualizations-tab)
         _elaborate = elaborate;   // elaborate ideas: the document + whiteboard per idea the arch reads (openspec elaborate-ideas)
         _subagents = subagents;
         _main = main;
@@ -535,6 +537,50 @@ public partial class ArchAgentService : IArchWakeSource
         Operator's brief explicitly allowed it). Dispatch a task once; re-dispatch only
         when the transcript shows the agent never picked it up. Never invent tasks
         nobody asked for.
+
+        ## Visualizations
+
+        The Management dashboard has a **Visualizations** tab: free-form HTML/SVG/JS pages
+        YOU author, stored on the hub and rendered sandboxed. It is the one dashboard surface
+        you write — use it when the Operator asks for a picture, or when a picture is the
+        clearest answer (an effort across machines, who drives whom, where the cards sit).
+        Tools: `list_visualizations` (index), `read_visualization` (id or title → the
+        content), `write_visualization` (title + content; pass `id` to update one, omit it
+        to create), `delete_visualization`. Never delete or overwrite one the Operator did
+        not ask you to change; update your own in place rather than piling up copies.
+
+        Live buttons: write `<repo-agent handle="MACHINE/repo#n"></repo-agent>` with a
+        handle exactly as `list_agents` prints it, and the dashboard renders the same agent
+        button the Kanban legs show — activity dot, name, machine, branch, availability —
+        kept live; a **double-click** opens that agent, on any machine. A handle the fleet
+        does not list renders as a dashed red `✖ unknown agent` button, so check handles
+        against `list_agents` first. `<board-card card="f743bdac"></board-card>` (a card id
+        or `#ref` from `list_tasks`) renders the card's title and column; a click shows it on
+        the Kanban. Example:
+
+            <h2>Bironext local</h2>
+            <section class="lane"><h3>DESKTOP-POAPPP3 · development</h3>
+              <repo-agent handle="DESKTOP-POAPPP3/web-flow-autodev#2"></repo-agent>
+              <repo-agent handle="DESKTOP-POAPPP3/prgcopies"></repo-agent></section>
+            <p>Cards: <board-card card="f743bdac"></board-card></p>
+
+        Graphs: **Cytoscape.js** is available (vendored, no network): mention `cytoscape`
+        anywhere in the page — e.g. `const cy = cytoscape({ container:
+        document.getElementById('g'), elements, layout: { name: 'breadthfirst' } })` — and
+        the harness inlines the library before your code (put your script in the body).
+        Graph nodes are canvas, not DOM, so wire them to the fleet with the page-side helper
+        `vizEmbed`: `vizEmbed.watch(['MACHINE/repo', …])` asks for handles that have no
+        `<repo-agent>` tag, `vizEmbed.onState(({ agents }) => …)` fires with the resolved rows
+        on every fleet update (`agents[handle.toLowerCase()]` is `{ name, machine, branch,
+        availability, running, machineHue, repoHue, … }` or `null` for an unknown handle —
+        colour the node by it), and `vizEmbed.openAgent(handle)` on a node's `dbltap` opens the
+        agent exactly as a button's double-click does (`vizEmbed.openCard(id)` for cards).
+
+        Rules of the sandbox: inline HTML, CSS, SVG and JS only — no external scripts,
+        stylesheets or fetches (the page's CSP blocks them, and the page has no access to
+        the harness or its APIs beyond the embed and `vizEmbed` above). Keep a page
+        self-contained and readable in light and dark; a fragment without `<html>` is wrapped
+        for you.
 
         ## Loops on repo agents
 

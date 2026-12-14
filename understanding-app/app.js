@@ -1,99 +1,65 @@
-// Honest delivery (PR #196) — the before/after walk-through and the outcome simulator.
-const $ = (id) => document.getElementById(id);
-document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('click', () => {
-  document.querySelectorAll('#nav button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-  document.querySelectorAll('main section').forEach((s) => s.classList.toggle('on', s.id === b.dataset.s));
-}));
+// Understanding app for openspec visualizations-tab (fleet task 91029ef0). Build-less, relative URLs only.
+(function () {
+  // ---- nav ----
+  const nav = document.getElementById('nav');
+  nav.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-view]'); if (!b) return;
+    nav.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+    document.querySelectorAll('main > section').forEach((s) => s.classList.toggle('on', s.id === b.dataset.view));
+  });
 
-// ---- walk-through ------------------------------------------------------------------------------
-const STEPS = {
-  before: [
-    { lit: ['arch'], arch: 'send_task → web-flow-autodev#2: "upload the 3 files"' },
-    { lit: ['harness'], harness: 'Looks up the old note first → 5acfe5fd', pick: 'old' },
-    { lit: ['harness', 'arch'], harness: 'Starts Claude… and IMMEDIATELY answers', arch: '← "sent — you will be woken when its turn ends" <span class="lie">not true</span>' },
-    { lit: [], bad: ['claude'], claude: 'claude --resume 5acfe5fd → "the source conversation is missing". Refuses. No turn.' },
-    { lit: [], bad: ['dock'], dock: 'Nothing. The message never appears.' },
-    { lit: [], bad: ['arch'], arch: 'read_transcript → "ok, 0 messages" (it read the missing file). Tells you: "it went through".',
-      verdict: ['bad', 'The arch believed it sent. Nothing arrived. Every look at the agent said "0 messages".'] },
-  ],
-  after: [
-    { lit: ['arch'], arch: 'send_task → web-flow-autodev#2: "upload the 3 files"' },
-    { lit: ['harness'], harness: 'Picks the conversation YOUR DOCK shows → 81439bee. The old note names a deleted one → corrected to 81439bee.', pick: 'dock' },
-    { lit: ['harness'], good: ['claude'], harness: 'Starts Claude on 81439bee and WAITS…', claude: 'claude --resume 81439bee → the message is written into the conversation' },
-    { lit: ['harness'], good: ['dock'], harness: 'Finds the message in 81439bee at position #812 = proof', dock: 'The arch\'s message is there, the agent is working on it' },
-    { good: ['arch', 'dock', 'claude'], arch: '← "sent: in its conversation 81439bee (message #812); you will be woken when the turn ends" ✓',
-      verdict: ['good', 'Sent means arrived, with proof. If it can\'t arrive, the arch is told so and why. Your Subagents list shows it.'] },
-  ],
-};
-let mode = 'before'; let step = 0; let timer = null;
-function render() {
-  const list = STEPS[mode];
-  for (const k of ['arch', 'harness', 'claude', 'dock']) { $(`n-${k}`).className = 'node'; $(`s-${k}`).innerHTML = ''; }
-  $('c-old').className = mode === 'before' ? '' : 'dead';
-  $('c-dock').className = 'live';
-  if (mode === 'before') $('c-old').className = step >= 3 ? 'dead' : '';
-  for (let i = 0; i <= step; i++) {
-    const s = list[i];
-    for (const k of ['arch', 'harness', 'claude', 'dock']) if (s[k]) $(`s-${k}`).innerHTML = s[k];
-    if (s.pick === 'old') $('c-old').classList.add('pick');
-    if (s.pick === 'dock') $('c-dock').classList.add('pick');
+  // ---- protocol flow ----
+  const steps = [
+    { say: { page: 'runtime scans: 3 <repo-agent>, 1 <board-card>' }, lit: ['n-page'], text: '1 · The page loads. The injected runtime finds every <repo-agent handle> and <board-card> and renders each as a "resolving…" button.' },
+    { say: { page: 'postMessage viz:resolve { handles: [3], cards: [1] }', tab: 'message from MY iframe? type known? → yes' }, lit: ['n-page', 'a1', 'n-tab'], text: '2 · page → tab: viz:resolve with the handles and card refs. The tab checks the source is its own iframe\'s window and the type is one of the three it knows.' },
+    { say: { tab: 'resolveHandles(fleet) · resolveCards(board)', fleet: 'the fleet status the tab polls anyway (5 s) + the board (15 s, only while cards are asked)' }, lit: ['n-tab', 'a2', 'n-fleet'], text: '3 · The tab answers from what it already has: the fleet status (handle → machine + agent: name, branch, availability, running, hue, mark) and the board (ref → title, column). An unknown handle → null.' },
+    { say: { tab: 'postMessage viz:state { agents, cards }', page: 'paints: dot · name · machine · ⎇ branch · availability; null → ✖ unknown agent' }, lit: ['n-tab', 'a1', 'n-page'], text: '4 · tab → page: viz:state. The runtime paints every button — the Kanban legs\' facts, the shared machine/repo hues — and the dead state for every null. This message is re-sent on every fleet poll, so the dot and branch stay live.' },
+    { say: { page: 'dblclick → postMessage viz:open-agent { handle }', tab: 'targetOfHandle → { sourceId, repoId, label }' }, lit: ['n-page', 'a1', 'n-tab'], text: '5 · The Operator double-clicks a live button. page → tab: viz:open-agent with the handle. The tab resolves it to the opener\'s { sourceId, repoId, label }.' },
+    { say: { open: 'openAgentHarness(target, fleet) → the agent\'s own tab (this machine or a peer), or an announced reason' }, lit: ['n-tab', 'a3', 'n-open'], good: ['n-open'], text: '6 · The SAME function the Kanban legs and Fleet Status chips call opens the agent\'s harness tab at its dock deep link — cross-machine too — or announces why it could not. Nothing in the page ever touched the harness.' },
+  ];
+  const stepsEl = document.getElementById('steps');
+  steps.forEach((s, i) => { const d = document.createElement('div'); d.textContent = s.text; d.dataset.i = i; stepsEl.appendChild(d); });
+  const defaults = { page: 'loads; the injected runtime scans for <repo-agent> and <board-card>', tab: 'waiting', fleet: 'polled every 5 s / 15 s', open: 'idle' };
+  let cur = -1, timer = null;
+  function paint() {
+    ['n-page', 'n-tab', 'n-fleet', 'n-open'].forEach((id) => document.getElementById(id).classList.remove('lit', 'good'));
+    ['a1', 'a2', 'a3'].forEach((id) => document.getElementById(id).classList.remove('lit'));
+    Object.keys(defaults).forEach((k) => { document.getElementById('s-' + k).textContent = defaults[k]; });
+    stepsEl.querySelectorAll('div').forEach((d) => d.classList.toggle('on', Number(d.dataset.i) === cur));
+    if (cur < 0) return;
+    const s = steps[cur];
+    (s.lit || []).forEach((id) => document.getElementById(id).classList.add('lit'));
+    (s.good || []).forEach((id) => document.getElementById(id).classList.add('good'));
+    Object.entries(s.say).forEach(([k, v]) => { document.getElementById('s-' + k).textContent = v; });
   }
-  const cur = list[step];
-  for (const k of cur.lit || []) $(`n-${k}`).classList.add('lit');
-  for (const k of cur.good || []) $(`n-${k}`).classList.add('good');
-  for (const k of cur.bad || []) $(`n-${k}`).classList.add('bad');
-  const v = list.slice(0, step + 1).map((s) => s.verdict).filter(Boolean).pop();
-  $('verdict').className = `verdict${v ? ` show ${v[0]}` : ''}`;
-  $('verdict').textContent = v ? v[1] : '';
-  $('stepno').textContent = `step ${step + 1} of ${list.length}`;
-  $('prev').disabled = step === 0; $('next').disabled = step === list.length - 1;
-  $('m-before').classList.toggle('on', mode === 'before'); $('m-after').classList.toggle('on', mode === 'after');
-}
-const stop = () => { clearInterval(timer); timer = null; $('play').textContent = '▶ Play'; };
-$('m-before').onclick = () => { stop(); mode = 'before'; step = 0; render(); };
-$('m-after').onclick = () => { stop(); mode = 'after'; step = 0; render(); };
-$('prev').onclick = () => { stop(); step = Math.max(0, step - 1); render(); };
-$('next').onclick = () => { stop(); step = Math.min(STEPS[mode].length - 1, step + 1); render(); };
-$('play').onclick = () => {
-  if (timer) return stop();
-  step = 0; render(); $('play').textContent = '⏸ Pause';
-  timer = setInterval(() => { if (step >= STEPS[mode].length - 1) return stop(); step += 1; render(); }, 1700);
-};
-render();
+  function step() { cur = (cur + 1) % steps.length; paint(); }
+  document.getElementById('step').onclick = () => { clearInterval(timer); timer = null; step(); };
+  document.getElementById('reset').onclick = () => { clearInterval(timer); timer = null; cur = -1; paint(); };
+  document.getElementById('play').onclick = () => { if (timer) { clearInterval(timer); timer = null; return; } cur = -1; step(); timer = setInterval(() => { step(); if (cur === steps.length - 1) { clearInterval(timer); timer = null; } }, 2600); };
+  paint();
 
-// ---- outcome simulator ---------------------------------------------------------------------------
-const SITS = [
-  { key: 'stale', label: 'Old note dead, dock live (this bug)', status: 'sent', ok: true,
-    detail: 'Delivered into the dock\'s conversation 81439bee, message #812. The old note is corrected. The arch is woken when the turn ends.',
-    line: 'in conversation 81439bee · message #812', before: '"sent", but nothing arrived' },
-  { key: 'none', label: 'No usable conversation at all', status: 'no-session', ok: false,
-    detail: 'Nothing started. It lists the conversations it checked (all deleted or not this agent\'s). Open the agent\'s dock and start one.',
-    line: 'none of its recorded conversations can be resumed: 5acfe5fd, 00000000', before: '"sent", but nothing arrived' },
-  { key: 'login', label: 'Claude can\'t start (login expired)', status: 'undelivered', ok: false,
-    detail: 'The turn died before the message landed. The arch gets Claude\'s error and no wake-up promise.',
-    line: 'Invalid API key - Please run /login (session 81439bee)', before: '"sent", but nothing arrived' },
-  { key: 'hang', label: 'Claude hangs', status: 'unconfirmed', ok: false, warn: true,
-    detail: 'The turn started but the message wasn\'t seen in the conversation within 30 s. The arch is told not to count it as delivered.',
-    line: 'not seen in session 81439bee within 30 s', before: '"sent"' },
-  { key: 'busy', label: 'The agent is busy', status: 'busy', ok: false, warn: true,
-    detail: 'Unchanged: nothing queued. The arch is woken when the agent\'s current turn ends and decides then.',
-    line: 'busy; nothing was queued', before: '"busy" (same as now)' },
-];
-const history = [];
-function renderSim(s) {
-  document.querySelectorAll('#sit .btn').forEach((b) => b.classList.toggle('on', b.dataset.k === s.key));
-  $('sim-status').innerHTML = `<span class="pill ${s.ok ? 'ok' : s.warn ? 'warn' : 'bad'}">${s.ok ? '✓ ' : '✗ '}${s.status}</span>`;
-  $('sim-detail').textContent = s.detail;
-  $('sim-before').innerHTML = `<span class="pill ${s.key === 'busy' ? 'warn' : 'bad'}">${s.before}</span>`;
-  history.unshift(s); if (history.length > 6) history.pop();
-  const landed = history.filter((h) => h.ok).length;
-  $('sim-list').innerHTML = `<div class="sub" style="margin-bottom:4px"><b>Sends</b> ${landed} of ${history.length} landed</div>`
-    + history.map((h, i) => `<div class="row"><span class="m">13:${String(24 - i).padStart(2, '0')}</span><span>→ web-flow-autodev#2</span><span class="${h.ok ? 'ok' : 'bad'}">${h.ok ? '✓ sent' : '✗ ' + h.status}</span><span class="m">${h.line}</span></div>`).join('');
-}
-for (const s of SITS) {
-  const b = document.createElement('button');
-  b.className = 'btn'; b.dataset.k = s.key; b.textContent = s.label;
-  b.onclick = () => renderSim(s);
-  $('sit').appendChild(b);
-}
-renderSim(SITS[0]);
+  // ---- safety fences ----
+  const fs = document.getElementById('f-sandbox'), fc = document.getElementById('f-csp');
+  function fences() {
+    const on = { sandbox: fs.checked, csp: fc.checked };
+    document.querySelectorAll('#attempts li').forEach((li) => {
+      const needs = li.dataset.needs.split(' ');
+      li.classList.remove('blocked', 'open', 'allowed');
+      if (needs[0] === 'none') { li.classList.add('allowed'); return; }
+      const stopped = needs.some((n) => on[n]);
+      li.classList.add(stopped ? 'blocked' : 'open');
+    });
+  }
+  fs.onchange = fences; fc.onchange = fences; fences();
+
+  // ---- try the states ----
+  const sent = document.getElementById('sent');
+  document.querySelectorAll('#try .vb').forEach((b) => {
+    b.addEventListener('dblclick', () => {
+      if (b.classList.contains('dead')) { sent.textContent = 'dead button: nothing is sent — there is no agent to open.'; return; }
+      if (b.classList.contains('pending')) { sent.textContent = 'still resolving: nothing is sent until the tab has answered.'; return; }
+      const h = b.getAttribute('title').split(' · ')[0];
+      sent.textContent = `page → tab: postMessage({ type: 'viz:open-agent', handle: '${h}' }) → the tab calls openAgentHarness({ sourceId, repoId, label }) — the Kanban legs' call.`;
+    });
+  });
+})();

@@ -47,6 +47,9 @@
          harness_help tool (openspec repo-agent-harness-tools): the live docs/ folder of the self
          checkout is read first; this copy answers only where that checkout is not on disk. -->
     <EmbeddedResource Include="..\docs\*.md" LogicalName="docs.%(Filename)%(Extension)" />
+    <!-- Libraries inlined into visualization pages (openspec visualizations-tab): the page's CSP forbids
+         external scripts, so Cytoscape.js is embedded here and written into a page that uses it. -->
+    <EmbeddedResource Include="Services\Visualizations\vendor\cytoscape.min.js" LogicalName="viz.vendor.cytoscape.min.js" />
   </ItemGroup>
 
 </Project>
