@@ -81,6 +81,26 @@ export default function KanbanBoard() {
   const [resizing, setResizing] = useState(null); // the column key whose handle is being dragged
   const resizeRef = useRef(null);
 
+  // Show a card another surface points at (openspec visualizations-tab, D8): a visualization's
+  // card chip fires `manage:open-card` with the card id; the board expands it, scrolls it into
+  // view and flashes it. Passive — nothing else on the board changes.
+  useEffect(() => {
+    const onOpenCard = (e) => {
+      const id = e?.detail?.id;
+      if (!id) return;
+      setOpen(id);
+      setTimeout(() => {
+        const el = document.querySelector(`[data-task="${id}"]`);
+        if (!el) return;
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        el.classList.add('kb__card--flash');
+        setTimeout(() => el.classList.remove('kb__card--flash'), 2200);
+      }, 60);
+    };
+    window.addEventListener('manage:open-card', onOpenCard);
+    return () => window.removeEventListener('manage:open-card', onOpenCard);
+  }, []);
+
   // The saved layout, once: live starts from it so a reload shows the saved board.
   useEffect(() => {
     let alive = true;

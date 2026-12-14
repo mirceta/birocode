@@ -261,3 +261,7 @@
 
 /* the card's way into its agent (fleet task 720b3e0c) */
 .kb__btn--open { border-color: var(--color-accent, #5ea0ef); }
+
+/* A card another surface pointed at (openspec visualizations-tab, D8): a two-second flash. */
+.kb__card--flash { animation: kb-flash 2.2s ease-out; }
+@keyframes kb-flash { 0%, 60% { box-shadow: 0 0 0 3px var(--color-accent, #5ea0ef); } 100% { box-shadow: none; } }

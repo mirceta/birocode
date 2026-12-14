@@ -37,6 +37,7 @@ using ClaudeWeb.Services.Arch;
 using ClaudeWeb.Services.Recurring;
 using ClaudeWeb.Services.Tasks;
 using ClaudeWeb.Services.Ideas;
+using ClaudeWeb.Services.Visualizations;
 using ClaudeWeb.Services.Agents;
 using ClaudeWeb.Services.Remote;
 using ClaudeWeb.Services.HubFs;
@@ -207,6 +208,7 @@ public class EmbeddedApi
             builder.Services.AddPolicemanModule(); // the board policeman: one code loop with one model question per card (openspec one-policeman-conversation)
             builder.Services.AddTasksModule(); // the Tasks agent: MCP tools over the ideas board + task graph (openspec tasks-agent)
             builder.Services.AddElaborateIdeasModule(); // elaborate ideas: a document + whiteboard per idea, Management "Elaborate ideas" tab (openspec elaborate-ideas)
+            builder.Services.AddVisualizationsModule(); // visualizations: arch-authored pages with live repo-agent buttons, Management "Visualizations" tab (openspec visualizations-tab)
             builder.Services.AddHubFsModule(); // the hub file system: one sandboxed store per harness (openspec hub-file-system)
             builder.Services.AddAgentsModule(); // the repo-agent tool server: my_effort / report_leg for every repo agent's turn (openspec cross-repo-effort-legs)
             builder.Services.AddRemoteModule(); // sofa mode: the phone remote's command channel, the big screens' heartbeats, the pairing PIN (openspec sofa-mode)

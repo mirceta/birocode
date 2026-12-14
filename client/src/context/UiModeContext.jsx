@@ -88,6 +88,7 @@ export const FEATURES = {
   tasksAgent: 'advanced', // the Tasks agent's surface: Tasks tab + Management App tab (openspec: tasks-agent)
   ideasBreakUp: 'advanced', // "Break into tasks" on the Ideas composer -> Tasks agent (openspec: tasks-agent)
   ideasElaborate: 'advanced', // "Elaborate" on an idea card + the Management "Elaborate ideas" tab: a document + whiteboard per idea (openspec: elaborate-ideas)
+  visualizationsTab: 'advanced', // Management Visualizations tab: arch-authored pages with live repo-agent buttons (openspec visualizations-tab)
   browserMode: 'advanced', // 🌐 chat toolbar toggle: run builder turns with Claude-in-Chrome browser tools (openspec: claude-in-chrome)
   archHandover: 'advanced', // dock "Hand to arch" / take back / pin control for the repo's branch (openspec: arch-branch-handover)
   archPrompts: 'advanced', // the Arch composer's 📋 Prompts picker + placeholder chips (openspec: arch-custom-prompts; the library moved to the Management Prompts tab, openspec arch-prompts-tab)
