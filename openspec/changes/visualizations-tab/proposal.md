@@ -35,6 +35,9 @@ Operator sees on the dashboard.
 - **Arch tools**: `list_visualizations`, `read_visualization`, `write_visualization`
   (title + content; create or update), `delete_visualization`; the role prompt gains a
   section with the embed syntax and an example, so the arch can draw on the Operator's ask.
+- **Graphs**: Cytoscape.js is vendored into the harness and inlined into any page that mentions
+  `cytoscape`; a page-side helper (`vizEmbed.watch / onState / openAgent`) gives graph nodes the
+  same live agent state and double-click open as the buttons.
 - **Safety**: the page runs in `sandbox="allow-scripts"` (opaque origin: no cookies, no
   same-origin access to the dashboard or the harness APIs) with a Content-Security-Policy
   that forbids network (`connect-src 'none'`, no external scripts). Its ONLY channel to the

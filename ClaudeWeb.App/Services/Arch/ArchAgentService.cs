@@ -564,10 +564,23 @@ public partial class ArchAgentService : IArchWakeSource
               <repo-agent handle="DESKTOP-POAPPP3/prgcopies"></repo-agent></section>
             <p>Cards: <board-card card="f743bdac"></board-card></p>
 
+        Graphs: **Cytoscape.js** is available (vendored, no network): mention `cytoscape`
+        anywhere in the page — e.g. `const cy = cytoscape({ container:
+        document.getElementById('g'), elements, layout: { name: 'breadthfirst' } })` — and
+        the harness inlines the library before your code (put your script in the body).
+        Graph nodes are canvas, not DOM, so wire them to the fleet with the page-side helper
+        `vizEmbed`: `vizEmbed.watch(['MACHINE/repo', …])` asks for handles that have no
+        `<repo-agent>` tag, `vizEmbed.onState(({ agents }) => …)` fires with the resolved rows
+        on every fleet update (`agents[handle.toLowerCase()]` is `{ name, machine, branch,
+        availability, running, machineHue, repoHue, … }` or `null` for an unknown handle —
+        colour the node by it), and `vizEmbed.openAgent(handle)` on a node's `dbltap` opens the
+        agent exactly as a button's double-click does (`vizEmbed.openCard(id)` for cards).
+
         Rules of the sandbox: inline HTML, CSS, SVG and JS only — no external scripts,
         stylesheets or fetches (the page's CSP blocks them, and the page has no access to
-        the harness or its APIs beyond the embed above). Keep a page self-contained and
-        readable in light and dark; a fragment without `<html>` is wrapped for you.
+        the harness or its APIs beyond the embed and `vizEmbed` above). Keep a page
+        self-contained and readable in light and dark; a fragment without `<html>` is wrapped
+        for you.
 
         ## Loops on repo agents
 

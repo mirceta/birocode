@@ -17,7 +17,7 @@ public partial class ArchAgentService
         var items = _visualizations.All().Select(v =>
         {
             var (agents, cards) = VisualizationPage.CountEmbeds(v.Content);
-            return new { id = v.Id, title = v.Title, createdAt = v.CreatedAt, updatedAt = v.UpdatedAt, size = v.Content.Length, embeds = new { agents, cards } };
+            return new { id = v.Id, title = v.Title, createdAt = v.CreatedAt, updatedAt = v.UpdatedAt, size = v.Content.Length, embeds = new { agents, cards }, libraries = VisualizationPage.LibrariesOf(v.Content) };
         }).ToList();
         AuditTool("list_visualizations", null, $"{items.Count} visualization(s)");
         return new ToolOutcome(true, "ok", $"{items.Count} visualization(s)" + (_visualizations.Unreadable ? " — visualizations.json is unreadable; writes are refused" : ""), new { items });
@@ -36,7 +36,7 @@ public partial class ArchAgentService
         return new ToolOutcome(true, "ok", $"visualization \"{item.Title}\"", new
         {
             id = item.Id, title = item.Title, createdAt = item.CreatedAt, updatedAt = item.UpdatedAt, size = item.Content.Length,
-            embeds = new { agents, cards }, content = item.Content,
+            embeds = new { agents, cards }, libraries = VisualizationPage.LibrariesOf(item.Content), content = item.Content,
         });
     }
 
@@ -74,6 +74,6 @@ public partial class ArchAgentService
     private static object Row(VisualizationStore.Visualization v, string action)
     {
         var (agents, cards) = VisualizationPage.CountEmbeds(v.Content);
-        return new { action, id = v.Id, title = v.Title, updatedAt = v.UpdatedAt, size = v.Content.Length, embeds = new { agents, cards } };
+        return new { action, id = v.Id, title = v.Title, updatedAt = v.UpdatedAt, size = v.Content.Length, embeds = new { agents, cards }, libraries = VisualizationPage.LibrariesOf(v.Content) };
     }
 }

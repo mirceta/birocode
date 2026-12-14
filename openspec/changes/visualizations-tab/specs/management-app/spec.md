@@ -46,6 +46,18 @@ unknown id renders as a dead chip.
 - **WHEN** the page embeds a card id the board has
 - **THEN** the chip shows the card's title and column and a click opens the Kanban with the card highlighted
 
+### Requirement: Graph libraries are inlined, never fetched
+
+A visualization page that mentions `cytoscape` SHALL receive the harness's vendored Cytoscape.js
+inlined before its own script, and the page-side helper `vizEmbed` SHALL let a script ask for
+handles (`watch`), read the resolved rows on every fleet update (`onState`), and open an agent or
+card (`openAgent`, `openCard`) through the same messages the buttons use.
+
+#### Scenario: A graph node carries live agent state
+
+- **WHEN** a page builds a Cytoscape graph whose nodes carry handles and wires `onState` and `dbltap`
+- **THEN** the library is present without any network request, a known handle's node is marked live and an unknown one dead, and a double-tap on a live node opens that agent
+
 ### Requirement: An authored page cannot reach the harness beyond the embed
 
 The page SHALL run in an opaque origin (`sandbox="allow-scripts"`, never

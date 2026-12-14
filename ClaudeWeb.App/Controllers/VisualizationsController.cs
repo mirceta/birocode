@@ -92,12 +92,12 @@ public class VisualizationsController : ControllerBase
     public static object Summary(VisualizationStore.Visualization v)
     {
         var (agents, cards) = VisualizationPage.CountEmbeds(v.Content);
-        return new { id = v.Id, title = v.Title, createdAt = v.CreatedAt, updatedAt = v.UpdatedAt, size = v.Content.Length, embeds = new { agents, cards } };
+        return new { id = v.Id, title = v.Title, createdAt = v.CreatedAt, updatedAt = v.UpdatedAt, size = v.Content.Length, embeds = new { agents, cards }, libraries = VisualizationPage.LibrariesOf(v.Content) };
     }
 
     private static object Full(VisualizationStore.Visualization v)
     {
         var (agents, cards) = VisualizationPage.CountEmbeds(v.Content);
-        return new { id = v.Id, title = v.Title, createdAt = v.CreatedAt, updatedAt = v.UpdatedAt, size = v.Content.Length, embeds = new { agents, cards }, content = v.Content };
+        return new { id = v.Id, title = v.Title, createdAt = v.CreatedAt, updatedAt = v.UpdatedAt, size = v.Content.Length, embeds = new { agents, cards }, libraries = VisualizationPage.LibrariesOf(v.Content), content = v.Content };
     }
 }

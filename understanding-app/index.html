@@ -137,6 +137,10 @@ frame-ancestors 'self'; form-action 'none'</pre>
       </div>
     </div>
     <div class="card">
+      <h3>Graphs: Cytoscape.js, vendored and inlined</h3>
+      <p>The page's CSP forbids external scripts, so a library is never fetched: Cytoscape.js (3.34.0) is embedded in the harness and <b>inlined into any page that mentions <code>cytoscape</code></b>, before the author's script. Graph nodes are canvas, not DOM, so the runtime offers <code>vizEmbed</code>: <code>watch(handles)</code> asks for handles with no tag, <code>onState(fn)</code> fires with the resolved rows on every fleet update (colour the node by <code>availability</code>; <code>null</code> = unknown = dead), and <code>openAgent(handle)</code> on a node's <code>dbltap</code> opens the agent exactly like a button's double-click.</p>
+    </div>
+    <div class="card">
       <h3>The seeded demo</h3>
       <p>Three lanes — <b>DESKTOP-POAPPP3</b> (development: web-flow-autodev#2, prgcopies, agent-vm-spawn), <b>laptop_pisarna</b> (idle second seat), <b>fotrsqlbirokrat</b> (deployment target) — arrows "web-flow-autodev orchestrates prg" and "agent-vm-spawn runs the VM install tests", and the cards f743bdac / 4202fce6 / 8e3ff4e1. On a harness whose fleet does not list those handles every button is dead — which is the <b>honest</b> state, and shows an author exactly what a wrong handle looks like.</p>
     </div>

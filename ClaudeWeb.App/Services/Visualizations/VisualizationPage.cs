@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace ClaudeWeb.Services.Visualizations;
@@ -20,6 +22,32 @@ public static class VisualizationPage
     private static readonly Regex RepoAgentTag = new("<repo-agent\\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex BoardCardTag = new("<board-card\\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    // ---- vendored libraries (openspec visualizations-tab, D9) --------------------------------------
+    // The page's CSP forbids external scripts, so a library a page wants is INLINED by the harness
+    // from the assembly: Cytoscape.js when the content mentions `cytoscape` (or opts in with
+    // <script data-viz-lib="cytoscape"></script>). Inlined before the embed runtime, in the head, so
+    // an author's script in the body finds `cytoscape` defined.
+    public const string CytoscapeVersion = "3.34.0";
+    private static readonly Regex CytoscapeMention = new(@"\bcytoscape\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Lazy<string> CytoscapeSource = new(() => ReadResource("viz.vendor.cytoscape.min.js"));
+
+    public static bool UsesCytoscape(string? content) => content is not null && CytoscapeMention.IsMatch(content);
+
+    /// <summary>The libraries a page gets inlined, by name (for the list, the arch index and tests).</summary>
+    public static IReadOnlyList<string> LibrariesOf(string? content) => UsesCytoscape(content) ? new[] { "cytoscape" } : Array.Empty<string>();
+
+    private static string ReadResource(string logicalName)
+    {
+        var asm = Assembly.GetExecutingAssembly();
+        using var st = asm.GetManifestResourceStream(logicalName) ?? throw new InvalidOperationException($"embedded resource {logicalName} is missing");
+        using var r = new StreamReader(st, Encoding.UTF8);
+        // An inline script ends at the first "</script" — the vendored file has none, but never trust that silently.
+        return r.ReadToEnd().Replace("</script", @"<\/script", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string LibrariesInjection(string? content) =>
+        UsesCytoscape(content) ? "\n<script data-viz-lib=\"cytoscape\" data-viz-lib-version=\"" + CytoscapeVersion + "\">" + CytoscapeSource.Value + "</script>" : "";
+
     /// <summary>How many embeds the content declares (for the list and the arch index).</summary>
     public static (int Agents, int Cards) CountEmbeds(string? content)
     {
@@ -33,7 +61,7 @@ public static class VisualizationPage
     public static string Compose(string? content)
     {
         var c = content ?? "";
-        var inject = Injection;
+        var inject = LibrariesInjection(c) + Injection;
         if (HeadClose.IsMatch(c)) return HeadClose.Replace(c, inject + "</head>", 1);
         if (HtmlOpen.IsMatch(c))
         {
@@ -81,7 +109,7 @@ repo-agent,board-card{display:inline-block;vertical-align:middle;max-width:100%}
 (function(){
   if (window.__vizEmbed) return; window.__vizEmbed = true;
   var top = window.parent; if (!top || top === window) return;
-  var agents = null, cards = null, timer = null;
+  var agents = null, cards = null, timer = null, extra = [], extraCards = [], listeners = [];
   function norm(s){ return String(s == null ? '' : s).trim().toLowerCase(); }
   function refOf(el){ return String(el.getAttribute('card') || el.getAttribute('id') || '').trim().replace(/^#/, '').toLowerCase(); }
   function esc(s){ return String(s == null ? '' : s); }
@@ -90,6 +118,7 @@ repo-agent,board-card{display:inline-block;vertical-align:middle;max-width:100%}
     var hs = [], cs = [];
     document.querySelectorAll('repo-agent[handle]').forEach(function(el){ var h = norm(el.getAttribute('handle')); if (h && hs.indexOf(h) < 0) hs.push(h); });
     document.querySelectorAll('board-card').forEach(function(el){ var r = refOf(el); if (r && cs.indexOf(r) < 0) cs.push(r); });
+    extra.forEach(function(h){ if (hs.indexOf(h) < 0) hs.push(h); }); extraCards.forEach(function(r){ if (cs.indexOf(r) < 0) cs.push(r); });
     try { top.postMessage({ type: 'viz:resolve', handles: hs, cards: cs }, '*'); } catch (e) {}
     render();
   }
@@ -142,6 +171,7 @@ repo-agent,board-card{display:inline-block;vertical-align:middle;max-width:100%}
     if (ev.source !== top) return;
     var d = ev.data; if (!d || d.type !== 'viz:state') return;
     agents = d.agents || {}; cards = d.cards || {}; render();
+    listeners.forEach(function(fn){ try { fn({ agents: agents, cards: cards }); } catch (e) {} });
   });
   function schedule(){ if (timer) return; timer = setTimeout(function(){ timer = null; scan(); }, 50); }
   try {
@@ -150,7 +180,19 @@ repo-agent,board-card{display:inline-block;vertical-align:middle;max-width:100%}
     }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['handle', 'card', 'id'] });
   } catch (e) {}
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scan); else scan();
-  window.vizEmbed = { rescan: scan };
+  // The page-side helper for scripted pages (Cytoscape graphs and the like, openspec visualizations-tab D9):
+  // graph nodes are canvas, not DOM, so a script asks for handles itself, reads the live rows, and opens.
+  window.vizEmbed = {
+    rescan: scan,
+    watch: function(handles){ (handles || []).forEach(function(h){ h = norm(h); if (h && extra.indexOf(h) < 0) extra.push(h); }); schedule(); },
+    watchCards: function(refs){ (refs || []).forEach(function(r){ r = String(r == null ? '' : r).trim().replace(/^#/, '').toLowerCase(); if (r && extraCards.indexOf(r) < 0) extraCards.push(r); }); schedule(); },
+    agents: function(){ return agents || {}; },
+    cards: function(){ return cards || {}; },
+    agent: function(h){ return agents ? (Object.prototype.hasOwnProperty.call(agents, norm(h)) ? agents[norm(h)] : null) : undefined; },
+    onState: function(fn){ listeners.push(fn); if (agents) try { fn({ agents: agents, cards: cards }); } catch (e) {} return function(){ listeners = listeners.filter(function(x){ return x !== fn; }); }; },
+    openAgent: function(h){ var row = agents && agents[norm(h)]; if (!row) return false; try { top.postMessage({ type: 'viz:open-agent', handle: row.handle }, '*'); } catch (e) {} return true; },
+    openCard: function(id){ var r = String(id == null ? '' : id).trim().replace(/^#/, '').toLowerCase(); var row = cards && cards[r]; if (!row) return false; try { top.postMessage({ type: 'viz:open-card', id: row.id }, '*'); } catch (e) {} return true; }
+  };
 })();
 """;
 }

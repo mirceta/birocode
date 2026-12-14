@@ -97,3 +97,20 @@ those handles they render dead — which is exactly the honest state.
 `KanbanBoard` adds a `manage:open-card` listener: scroll `[data-task="<id>"]` into view and
 flash it for two seconds. Nothing else on the board changes; the Understanding app is not
 touched.
+
+## D9. Graph libraries: vendored and inlined, never fetched
+
+The CSP forbids external scripts, so a page cannot load a library from a CDN — and the
+convention is "no CDN" anyway. Cytoscape.js (3.34.0, MIT, the same version the Task graph
+bundles) is embedded in the assembly (`viz.vendor.cytoscape.min.js`) and
+`VisualizationPage.Compose` inlines it as `<script data-viz-lib="cytoscape">` in the head of
+any page whose content mentions `cytoscape` (a cheap, predictable opt-in: `UsesCytoscape`),
+before the embed runtime and therefore before an author's body script. Graph nodes are
+canvas, not DOM, so the runtime grows a page-side helper, `window.vizEmbed`:
+`watch(handles)` / `watchCards(refs)` add handles the page has no tag for to the resolve
+request, `onState(fn)` fires with `{ agents, cards }` on every answer, `agent(h)` reads one
+row, and `openAgent(h)` / `openCard(id)` post the same `viz:open-agent` / `viz:open-card`
+the buttons post — so a Cytoscape node coloured by `availability` and wired to `dbltap`
+behaves exactly like a `<repo-agent>` button. The list and the arch index report
+`libraries: ["cytoscape"]` for such a page. Other libraries follow the same path when
+needed (vendor → embed → opt-in → inline); none is fetched.

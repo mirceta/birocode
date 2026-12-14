@@ -170,6 +170,44 @@ public sealed class VisualizationsTests : IDisposable
         Assert.Contains("runs the VM install tests", page);
     }
 
+    // ---- vendored libraries (D9) ------------------------------------------------------------
+
+    [Fact]
+    public void Cytoscape_is_inlined_only_into_a_page_that_mentions_it_and_before_the_authors_script()
+    {
+        var plain = VisualizationPage.Compose("<h2>no graph</h2><script>1</script>");
+        Assert.DoesNotContain("data-viz-lib=\"cytoscape\"", plain);
+        Assert.Empty(VisualizationPage.LibrariesOf("<h2>no graph</h2>"));
+
+        var content = "<div id=\"g\"></div><script>const cy = cytoscape({ container: document.getElementById('g') });</script>";
+        Assert.Equal(new[] { "cytoscape" }, VisualizationPage.LibrariesOf(content));
+        var page = VisualizationPage.Compose(content);
+        Assert.Equal(1, CountOf(page, "data-viz-lib=\"cytoscape\""));
+        Assert.Contains($"data-viz-lib-version=\"{VisualizationPage.CytoscapeVersion}\"", page);
+        Assert.Contains("The Cytoscape Consortium", page);                                   // the vendored file, verbatim
+        Assert.True(page.IndexOf("data-viz-lib=\"cytoscape\"", StringComparison.Ordinal) < page.IndexOf("const cy = cytoscape(", StringComparison.Ordinal), "the library must precede the author's script");
+        Assert.True(page.IndexOf("data-viz-lib=\"cytoscape\"", StringComparison.Ordinal) < page.IndexOf("<script data-viz-embed>", StringComparison.Ordinal), "the library precedes the embed runtime");
+        Assert.True(page.Length > 400_000, "the whole library is inlined");
+        Assert.DoesNotContain("</script></script>", page);                                   // no stray terminator inside the inlined source
+        Assert.Equal((0, 0), VisualizationPage.CountEmbeds(content));
+        // A prose mention alone is enough to opt in (cheap and predictable), case-insensitively.
+        Assert.True(VisualizationPage.UsesCytoscape("<p>Drawn with CYTOSCAPE</p>"));
+        Assert.False(VisualizationPage.UsesCytoscape("<p>cytoscapes</p>"));
+    }
+
+    [Fact]
+    public void The_runtime_offers_the_page_side_helper_for_scripted_graphs()
+    {
+        var js = VisualizationPage.EmbedScript;
+        foreach (var api in new[] { "watch:", "watchCards:", "agents:", "cards:", "agent:", "onState:", "openAgent:", "openCard:" }) Assert.Contains(api, js);
+        Assert.Contains("window.vizEmbed", js);
+        var role = ArchAgentService.RolePrompt();
+        Assert.Contains("cytoscape", role);
+        Assert.Contains("vizEmbed.watch", role);
+        Assert.Contains("vizEmbed.onState", role);
+        Assert.Contains("vizEmbed.openAgent", role);
+    }
+
     // ---- arch catalogue + role prompt -------------------------------------------------------
 
     [Fact]

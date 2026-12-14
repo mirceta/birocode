@@ -3,6 +3,7 @@
 ## 1. Backend — store + page + API
 - [x] 1.1 `Services/Visualizations/VisualizationStore.cs`: record, load/save (temp+rename, unreadable guard), All / Get / ByTitle / Add / Update / Remove, first-run demo seed
 - [x] 1.2 `Services/Visualizations/VisualizationPage.cs`: embed runtime + style injection, CSP constant, embed counting
+- [x] 1.5 Cytoscape.js vendored as an embedded resource and inlined into a page that mentions it; `vizEmbed` page-side helper (watch / onState / openAgent / openCard) (D9)
 - [x] 1.3 `Controllers/VisualizationsController.cs`: routes per design D6, page served no-store with CSP
 - [x] 1.4 `Services/Visualizations/VisualizationsModuleExtensions.cs` + registration in `EmbeddedApi`
 
@@ -22,5 +23,5 @@
 ## 4. Tests + verification
 - [x] 4.1 `tests/ClaudeWeb.Tests/VisualizationsTests.cs`: store CRUD + reload + seed-once, page composition + CSP, arch tools + catalogue + role prompt
 - [x] 4.2 client `node --test` for `vizBridge`; add to `package.json` test list
-- [x] 4.3 Headless-browser E2E on an isolated instance: create via the arch tool, see it in the tab, double-click opens the agent, dead handle, persists across reload; screenshots for the PR
+- [x] 4.3 Headless-browser E2E on an isolated instance: create via the arch tool, see it in the tab, double-click opens the agent, dead handle, a Cytoscape graph page with live node state + dbltap open, persists across reload; screenshots for the PR
 - [x] 4.4 Understanding app refreshed for this change

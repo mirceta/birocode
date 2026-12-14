@@ -10,6 +10,8 @@
 //   4. the E2E page's live button resolves (dot, name, machine, branch) and a DOUBLE-CLICK opens
 //      the agent's harness tab at its dock deep link (screenshot: the opened tab);
 //   5. inline fetch() to the API from inside the page is blocked (CSP + opaque origin);
+//   5b. a Cytoscape graph page: the vendored library is inlined, nodes take live agent state via
+//       vizEmbed (live = green, unknown = dashed red), a node's dbltap opens the agent;
 //   6. the card chip opens the Kanban tab with the card expanded;
 //   7. a reload still lists and renders the visualization (persistence); rename + delete work.
 // Env: BASE, PW. Prints one JSON summary; exit 0 only when the must-pass checks hold.
@@ -183,6 +185,70 @@ try {
   for (const p of opened.splice(0)) await p.close().catch(() => {});
   result.checks.dblclickOpened = result.checks.dblclickOpenedViaHost && result.checks.dblclickOpenedDirect;
 
+  // ---- 5b. a Cytoscape graph (D9): the vendored library is inlined, nodes take live agent state
+  //          through vizEmbed, and a node's dbltap opens the agent (placement is "tabs" here) ----
+  const cyTitle = `E2E cytoscape ${stamp}`;
+  const cyContent = `<h2>Who drives whom — as a graph</h2>
+<div id="g" style="width:100%;height:340px;border:1px solid #8884;border-radius:10px"></div>
+<p>Legend: <repo-agent handle="${live.handle}"></repo-agent></p>
+<script>
+const HANDLES = ['${live.handle}', 'nowhere/ghost'];
+const cy = cytoscape({
+  container: document.getElementById('g'),
+  elements: [
+    { data: { id: 'a', handle: HANDLES[0], label: '${live.name}' } },
+    { data: { id: 'b', handle: HANDLES[1], label: 'ghost' } },
+    { data: { id: 'ab', source: 'a', target: 'b', label: 'orchestrates' } },
+  ],
+  layout: { name: 'grid', rows: 1 },
+  style: [
+    { selector: 'node', style: { label: 'data(label)', 'text-valign': 'bottom', 'text-margin-y': 6, 'background-color': '#8b949e', width: 46, height: 46, 'font-size': 13 } },
+    { selector: 'edge', style: { label: 'data(label)', 'curve-style': 'bezier', 'target-arrow-shape': 'triangle', 'line-color': '#c96442', 'target-arrow-color': '#c96442', 'font-size': 11 } },
+    { selector: '.live', style: { 'background-color': '#2f8a55' } },
+    { selector: '.dead', style: { 'background-color': '#d64545', 'border-width': 3, 'border-style': 'dashed', 'border-color': '#d64545' } },
+  ],
+});
+vizEmbed.watch(HANDLES);
+vizEmbed.onState(({ agents }) => {
+  cy.nodes().forEach((n) => { const row = agents[n.data('handle').toLowerCase()]; n.removeClass('live dead'); n.addClass(row ? 'live' : 'dead'); });
+  window.__vizStates = (window.__vizStates || 0) + 1;
+});
+cy.on('dbltap', 'node', (e) => vizEmbed.openAgent(e.target.data('handle')));
+window.cy = cy;
+</script>`;
+  const cyCreated = (await api('POST', '/visualizations', { title: cyTitle, content: cyContent })).body.item;
+  result.cytoscape = { libraries: cyCreated.libraries, embeds: cyCreated.embeds };
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.waitForSelector('[data-visualizations-tab]', { timeout: 60000 });
+  await page.waitForSelector(`[data-viz-pick="${cyCreated.id}"]`, { timeout: 30000 });
+  await page.click(`[data-viz-pick="${cyCreated.id}"]`);
+  await frame().locator('#g canvas').first().waitFor({ timeout: 30000 });
+  await frame().locator('body').evaluate(() => new Promise((res) => { const t0 = Date.now(); (function w() { if ((window.__vizStates || 0) > 0 || Date.now() - t0 > 20000) res(); else setTimeout(w, 100); })(); }));
+  await sleep(800);
+  const cyState = await frame().locator('body').evaluate(() => ({
+    lib: typeof cytoscape === 'function', version: document.querySelector('script[data-viz-lib="cytoscape"]')?.dataset.vizLibVersion || null,
+    nodes: window.cy ? window.cy.nodes().map((n) => ({ id: n.id(), handle: n.data('handle'), classes: n.classes() })) : null,
+    states: window.__vizStates || 0,
+    legend: document.querySelector('button.viz-agent')?.dataset.state || null,
+  }));
+  result.cytoscape = { ...result.cytoscape, ...cyState };
+  result.checks.cytoscapeGraph = cyState.lib && Array.isArray(cyState.nodes) && cyState.nodes.length === 2
+    && cyState.nodes.find((n) => n.id === 'a')?.classes.includes('live') && cyState.nodes.find((n) => n.id === 'b')?.classes.includes('dead')
+    && (cyCreated.libraries || []).includes('cytoscape');
+  await shot(page.locator('[data-viz-main]'), 'visualizations-cytoscape.png');
+  await page.evaluate(() => { window.__opens = []; });
+  await frame().locator('body').evaluate(() => { window.cy.$('#a').emit('dbltap'); });
+  await sleep(8000);
+  const cyOpen = opened.find((p) => isAgentTab(p));
+  result.cytoscapeOpen = { pages: opened.map((p) => urlsOf(p)), announced: await page.evaluate(() => window.__opens) };
+  result.checks.cytoscapeNodeOpensAgent = !!cyOpen;
+  for (const p of opened.splice(0)) await p.close().catch(() => {});
+  await api('DELETE', `/visualizations/${cyCreated.id}`);
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.waitForSelector('[data-visualizations-tab]', { timeout: 60000 });
+  await page.click(`[data-viz-pick="${mine.id}"]`);
+  await frame().locator(`button.viz-agent[data-handle="${live.handle}"]:not([data-state="pending"])`).waitFor({ timeout: 30000 });
+
   // ---- 6. the card chip → Kanban tab with the card expanded ----
   if (card) {
     await frame().locator('button.viz-card[data-state="ok"]').first().click();
@@ -212,7 +278,7 @@ try {
   result.pageErrors = errs;
   await browser.close();
 }
-const must = ['createdByArchTool', 'listedInTab', 'demoSeeded', 'demoDeadMarked', 'liveResolved', 'deadMarked', 'dblclickOpened', 'cspBlocksFetch', 'pageCsp', 'persistedAcrossReload', 'renamed', 'deleted'];
+const must = ['createdByArchTool', 'listedInTab', 'demoSeeded', 'demoDeadMarked', 'liveResolved', 'deadMarked', 'dblclickOpened', 'cytoscapeGraph', 'cytoscapeNodeOpensAgent', 'cspBlocksFetch', 'pageCsp', 'persistedAcrossReload', 'renamed', 'deleted'];
 result.mustPass = Object.fromEntries(must.map((k) => [k, !!result.checks[k]]));
 result.ok = must.every((k) => result.checks[k]) && !result.error;
 console.log(JSON.stringify(result, null, 1));
