@@ -1,0 +1,69 @@
+{
+ "checks": [
+  {
+   "name": "the lab holds the real page",
+   "ok": true,
+   "detail": "Bironext local effort — machines, agents, cards — 40403 chars"
+  },
+  {
+   "name": "turn 1: the arch answered",
+   "ok": true,
+   "detail": "SIZE=40403\nPARTS=2\nLAST30=right now.</p>\\n</body>\\n</html>\nERRORS=none"
+  },
+  {
+   "name": "turn 1: it saw the page's real size",
+   "ok": true,
+   "detail": "SIZE=40403\nPARTS=2\nLAST30=right now.</p>\\n</body>\\n</html>\nERRORS=none"
+  },
+  {
+   "name": "turn 1: it read to the very end (quotes the last 30 characters)",
+   "ok": true,
+   "detail": "want …\"right now.</p>\\n</body>\\n</html>\""
+  },
+  {
+   "name": "turn 1: it took more than one part and no tool error",
+   "ok": true,
+   "detail": "SIZE=40403\nPARTS=2\nLAST30=right now.</p>\\n</body>\\n</html>\nERRORS=none"
+  },
+  {
+   "name": "turn 2: the arch answered",
+   "ok": true,
+   "detail": "Both patches applied in sequence on the hub (the second chained on the first's size), each replacing exactly one occurrence. Nothing else is needed.\n\nPATCHED 40403 -> 40441 | CALLS=read_visualization(element=\"node-spacex\"), patch_visualization(find placeholder span → repo-agent spacex/agent-vm-spawn), patch_visualization(find description sentence → new description)"
+  },
+  {
+   "name": "turn 2: the stored page is the expected result, byte for byte",
+   "ok": true,
+   "detail": "40403 -> 40441 (expected 40441)"
+  },
+  {
+   "name": "turn 2: the reply names the sizes",
+   "ok": true,
+   "detail": "Both patches applied in sequence on the hub (the second chained on the first's size), each replacing exactly one occurrence. Nothing else is needed.\n\nPATCHED 40403 -> 40441 | CALLS=read_visualization(element=\"node-spacex\"), patch_visualization(find placeholder span → repo-agent spacex/agent-vm-spawn), patch_visualization(find description sentence → new description)"
+  },
+  {
+   "name": "turn 2: no whole-page write was used",
+   "ok": true,
+   "detail": "read_visualization(element=\"node-spacex\"), patch_visualization(find placeholder span → repo-agent spacex/agent-vm-spawn), patch_visualization(find description sentence → new description)"
+  },
+  {
+   "name": "the new agent button is counted",
+   "ok": true,
+   "detail": "29 -> 30"
+  },
+  {
+   "name": "the version before the first patch is kept on disk, identical to the original",
+   "ok": true,
+   "detail": "1797429515070.html, 1797433373143.html"
+  }
+ ],
+ "size": 40403,
+ "last30": "right now.</p>\n</body>\n</html>",
+ "turn1": "SIZE=40403\nPARTS=2\nLAST30=right now.</p>\\n</body>\\n</html>\nERRORS=none",
+ "turn2": "Both patches applied in sequence on the hub (the second chained on the first's size), each replacing exactly one occurrence. Nothing else is needed.\n\nPATCHED 40403 -> 40441 | CALLS=read_visualization(element=\"node-spacex\"), patch_visualization(find placeholder span → repo-agent spacex/agent-vm-spawn), patch_visualization(find description sentence → new description)",
+ "history": [
+  "1797429515070.html",
+  "1797433373143.html"
+ ],
+ "passed": 11,
+ "total": 11
+}

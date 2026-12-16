@@ -45,7 +45,7 @@ public partial class ArchAgentService : IArchWakeSource
     public const string AuditKind = "arch";
     public const string AuditOutcomeSend = "arch";
     public const string AuditOutcomeTool = "arch-tool";
-    public const string RoleVersionMarker = "<!-- arch-role v27 -->"; // v27: a visualization's agent button can name a local app — <repo-agent handle app> opens the agent ON that app, as the Recurring tab's Open harness does (openspec viz-local-app-badges); v26: visualizations — list/read/write/delete_visualization author the Management Visualizations tab's pages, with the <repo-agent handle> live-button embed (fleet task 91029ef0, openspec visualizations-tab); v25: honest delivery — only `sent` (with proof) is delivered; undelivered / unconfirmed / no-session / empty-session / no-conversation (fleet task 221de90e, openspec honest-delivery); v24: read_goal_transcript — a goal conversation's own prompts, tool calls with statuses and replies, for running / held / ended / archived goals; read_transcript takes a goal or arch conversation id too (fleet task 0cfc51de); v23: resume_arch_goal — resume a goal in place instead of a continuation, only on the Operator's ask (openspec resume-goal-in-place);  v22: no conversation cap — only RUNNING goals are capped (Settings); finished goals auto-archive after N days (kept + mined); list_conversations (compact) + archive_goals (exports first) (fix/remove-goal-conversation-cap); v21: a goal template arriving in chat = propose, discuss, then start_arch_goal with its declared steps on the Operator's go (openspec arch-goal-templates); v20: memory is the hub's visible memory store — principles always loaded, remember needs kind + reason, never secrets, no delete (openspec arch-memory-store); v19: a tracking card names its app by id or name from list_agents' apps (openspec recurring-open-local-app)
+    public const string RoleVersionMarker = "<!-- arch-role v28 -->"; // v28: read_visualization reads any size in parts, patch_visualization changes one part, restore_visualization (openspec arch-viz-paged-read-patch, fleet task d01668dc); v27: a visualization's agent button can name a local app — <repo-agent handle app> opens the agent ON that app, as the Recurring tab's Open harness does (openspec viz-local-app-badges); v26: visualizations — list/read/write/delete_visualization author the Management Visualizations tab's pages, with the <repo-agent handle> live-button embed (fleet task 91029ef0, openspec visualizations-tab); v25: honest delivery — only `sent` (with proof) is delivered; undelivered / unconfirmed / no-session / empty-session / no-conversation (fleet task 221de90e, openspec honest-delivery); v24: read_goal_transcript — a goal conversation's own prompts, tool calls with statuses and replies, for running / held / ended / archived goals; read_transcript takes a goal or arch conversation id too (fleet task 0cfc51de); v23: resume_arch_goal — resume a goal in place instead of a continuation, only on the Operator's ask (openspec resume-goal-in-place);  v22: no conversation cap — only RUNNING goals are capped (Settings); finished goals auto-archive after N days (kept + mined); list_conversations (compact) + archive_goals (exports first) (fix/remove-goal-conversation-cap); v21: a goal template arriving in chat = propose, discuss, then start_arch_goal with its declared steps on the Operator's go (openspec arch-goal-templates); v20: memory is the hub's visible memory store — principles always loaded, remember needs kind + reason, never secrets, no delete (openspec arch-memory-store); v19: a tracking card names its app by id or name from list_agents' apps (openspec recurring-open-local-app)
 
     /// <summary>Availability values (D4). <see cref="Unreachable"/> is the fleet
     /// addition (openspec add-fleet-arch-agent, D4): a remote agent whose harness
@@ -568,6 +568,19 @@ public partial class ArchAgentService : IArchWakeSource
         content), `write_visualization` (title + content; pass `id` to update one, omit it
         to create), `delete_visualization`. Never delete or overwrite one the Operator did
         not ask you to change; update your own in place rather than piling up copies.
+
+        **Large pages and small edits.** `read_visualization` reads a page of any size: a
+        small one comes back whole (`complete: true`); a larger one comes back as its first
+        part with `size`, `nextOffset` and an `outline` (its elements that carry an id) —
+        call again with `offset=<nextOffset>` until `nextOffset` is null, or with
+        `element="<id>"` for just that element. To change one part of an existing page use
+        `patch_visualization`, never a whole-page `write_visualization`: either `find` +
+        `replace` (an exact text that occurs once) or `element` + `html` (the whole element
+        with that id). It changes nothing unless the target is found, and leaves the rest
+        of the page byte for byte. Read the part first, copy the text exactly, then check
+        the `around` it returns. Every write or patch keeps the version it replaced:
+        `restore_visualization` lists them and puts one back. When you author a page, give
+        its sections an `id` so they can be read and patched one at a time.
 
         Live buttons: write `<repo-agent handle="MACHINE/repo#n"></repo-agent>` with a
         handle exactly as `list_agents` prints it, and the dashboard renders the same agent

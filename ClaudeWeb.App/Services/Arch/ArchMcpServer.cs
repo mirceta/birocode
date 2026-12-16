@@ -79,10 +79,14 @@ public class ArchMcpServer
                 var args = msg["params"]?["arguments"] as JsonObject ?? new JsonObject();
                 var outcome = Call(name, args, conv);
                 if (outcome is null) return Error(id, -32602, $"unknown tool \"{name}\"");
+                // Relaxed escaping: the text is a JSON document the model reads, never HTML. The default
+                // encoder writes every quote, angle bracket and non-ASCII letter as a six-character
+                // \uXXXX — a 40 KB page became 57 KB and went over the runtime's tool-result limit
+                // (openspec arch-viz-paged-read-patch, fleet task d01668dc).
                 var text = JsonSerializer.Serialize(new
                 {
                     ok = outcome.Ok, status = outcome.Status, detail = outcome.Detail, data = outcome.Data,
-                });
+                }, ResultJson);
                 return Result(id, new JsonObject
                 {
                     ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }),
@@ -97,6 +101,9 @@ public class ArchMcpServer
                 return hasId ? Error(id, -32601, $"method not found: {method}") : null;
         }
     }
+
+    /// <summary>How a tool result is written for the model: compact, with only what JSON requires escaped.</summary>
+    public static readonly JsonSerializerOptions ResultJson = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private ArchAgentService.ToolOutcome? Call(string name, JsonObject args, string? conv)
     {
@@ -165,7 +172,9 @@ public class ArchMcpServer
             "read_elaborate_idea" => _arch.ToolReadElaborateIdea(S("id"), S("idea")),
             // Visualizations (openspec visualizations-tab): the Management Visualizations tab's pages — the arch authors them.
             "list_visualizations" => _arch.ToolListVisualizations(),
-            "read_visualization" => _arch.ToolReadVisualization(S("id"), S("title")),
+            "read_visualization" => _arch.ToolReadVisualization(S("id"), S("title"), IN("offset"), IN("length"), S("element")),
+            "patch_visualization" => _arch.ToolPatchVisualization(S("id"), S("find"), S("replace"), S("element"), S("html"), B("all"), long.TryParse(S("ifUpdatedAt"), out var ifStamp) ? ifStamp : null),
+            "restore_visualization" => _arch.ToolRestoreVisualization(S("id"), long.TryParse(S("version"), out var ver) ? ver : null),
             "write_visualization" => _arch.ToolWriteVisualization(S("id"), S("title"), S("content")),
             "delete_visualization" => _arch.ToolDeleteVisualization(S("id")),
             // The arch's memory = the hub's memory store (openspec arch-memory-store): add / update / confirm / retire, never delete.
@@ -360,8 +369,23 @@ public class ArchMcpServer
             "The Management dashboard's VISUALIZATIONS tab (openspec visualizations-tab): free-form HTML/SVG/JS pages YOU author, stored on the hub, rendered sandboxed, with LIVE repo-agent buttons (<repo-agent handle=\"MACHINE/repo#n\"></repo-agent> renders the Kanban legs' agent button — dot, name, machine, branch, availability — and a double-click opens that agent) and card chips (<board-card card=\"f743bdac\"></board-card>). Index only: id, title, createdAt, updatedAt, size, embeds { agents, cards, apps }, libraries (e.g. cytoscape). Read one with read_visualization; author with write_visualization.",
             new JsonObject { ["type"] = "object", ["properties"] = new JsonObject(), ["additionalProperties"] = false }),
         Tool("read_visualization",
-            "One visualization in full: its content (the HTML/SVG/JS as stored, without the harness's injected embed runtime) plus title, timestamps and embed counts. Give id (from list_visualizations) or title (exact, case-insensitive). Read before updating one in place.",
-            Schema(("id", "string", "the visualization's id", false), ("title", "string", "or: its exact title", false))),
+            "Read a visualization's content (the HTML/SVG/JS as stored, without the harness's injected embed runtime) — ANY size, in parts that always fit. Give id (from list_visualizations) or title (exact, case-insensitive). A small page comes back whole (complete: true). A larger one comes back as its first part with size (the page's total chars), offset, length, nextOffset and an outline (every element that carries an id, with its offset and length): call again with offset=<nextOffset> until nextOffset is null to read it all, or with element=\"<id>\" to read just that element. To change one part, do NOT resend the page: use patch_visualization.",
+            Schema(("id", "string", "the visualization's id", false), ("title", "string", "or: its exact title", false),
+                ("offset", "integer", "start at this character of the page (default 0); with element: relative to the element's start", false),
+                ("length", "integer", $"how many characters to return (default {ClaudeWeb.Services.Visualizations.VisualizationEdit.PageChars}, max {ClaudeWeb.Services.Visualizations.VisualizationEdit.MaxPageChars})", false),
+                ("element", "string", "return only the element with this id (its opening tag through its closing tag)", false))),
+        Tool("patch_visualization",
+            "Change ONE part of a stored visualization without resending the page. Two ways, pass exactly one: (1) find + replace — an exact text, copied character for character from read_visualization; it must occur exactly once in the page (make it longer if it does not, or pass all=true to replace every occurrence); an empty replace deletes it. (2) element + html — replace the whole element that has this id (opening tag through closing tag) with html; an empty html removes it. Nothing is changed unless the target is found; everything outside it stays byte for byte. The reply shows the changed place as it now reads (around) and the sizes before and after. The version before the edit is kept on the hub (restore_visualization). Same rule as write_visualization: only pages the Operator asked you to change, or your own.",
+            Schema(("id", "string", "the visualization's id (from list_visualizations)", true),
+                ("find", "string", "the exact text to replace (must be unique in the page unless all=true)", false),
+                ("replace", "string", "what to put in its place (required with find; empty deletes)", false),
+                ("element", "string", "or: the id of the element to replace whole", false),
+                ("html", "string", "the element's new HTML (required with element; empty removes it)", false),
+                ("all", "boolean", "with find: replace every occurrence instead of requiring exactly one", false),
+                ("ifUpdatedAt", "string", "optional guard: the updatedAt you read; the patch is refused if the page changed since", false))),
+        Tool("restore_visualization",
+            "Earlier versions of a visualization. The hub keeps the version every write_visualization / patch_visualization replaces (the newest 20 per page). With id only: list them (version stamp, size, title), newest first. With id + version: put the page back to that version — what it replaces is itself kept, so a restore can be undone. Use it when an edit went wrong.",
+            Schema(("id", "string", "the visualization's id", true), ("version", "string", "the version stamp to restore (from this tool's list); omit to list", false))),
         Tool("write_visualization",
             "Create or update a visualization on the Management Visualizations tab. Omit id to CREATE (title + content required); pass id to UPDATE that one (title and/or content). content is the page: inline HTML, CSS, SVG and JS only — the page runs sandboxed with a CSP that blocks external scripts, stylesheets and fetches, and it cannot reach the harness or its APIs beyond the embed tags. Live agent buttons: <repo-agent handle=\"MACHINE/repo#n\"></repo-agent> with a handle exactly as list_agents prints it (an unknown handle renders as a dashed red ✖ unknown-agent button — check list_agents first); to open the agent ON one of its local apps — as the Recurring tab's Open harness does — add app=\"<id or name from list_agents' apps>\": <repo-agent handle=\"MACHINE/repo\" app=\"admin\"></repo-agent> (use the card's appId for a tracking card); card chips: <board-card card=\"<id or #ref>\"></board-card>. Graphs: mention `cytoscape` and the vendored Cytoscape.js is inlined before your (body) script; vizEmbed.watch(handles) / vizEmbed.onState(fn) give graph nodes the live agent rows and vizEmbed.openAgent(handle, app?) opens one, optionally on a local app (your role prompt has the pattern). A fragment without <html> is wrapped for you. Keep it self-contained and readable in light and dark. Returns the id. Update your own page in place rather than creating copies; never overwrite one the Operator did not ask you to change.",
             Schema(("id", "string", "update this existing visualization (omit to create)", false), ("title", "string", "the title shown in the tab's list (required for a new one)", false), ("content", "string", "the page's HTML/SVG/JS (required for a new one)", false))),
