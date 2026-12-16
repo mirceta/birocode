@@ -1,0 +1,130 @@
+{
+  "checks": [
+    {
+      "name": "logs in",
+      "ok": true
+    },
+    {
+      "name": "API: every conversation reports archived + lastActiveAt",
+      "ok": true
+    },
+    {
+      "name": "API: the default conversation refuses archive",
+      "ok": true
+    },
+    {
+      "name": "API: a goal conversation refuses conversation-archive",
+      "ok": true
+    },
+    {
+      "name": "API: an unknown conversation is 404",
+      "ok": true
+    },
+    {
+      "name": "toolbar: no ＋ button in the tab strip",
+      "ok": true
+    },
+    {
+      "name": "toolbar: no per-conversation tab",
+      "ok": true
+    },
+    {
+      "name": "Active lists the default and the fresh one only",
+      "ok": true,
+      "detail": "[\"@arch\",\"@arch:11b7c1b7\"]"
+    },
+    {
+      "name": "the default conversation is shown on the right first",
+      "ok": true
+    },
+    {
+      "name": "All button says \"· 2 more\"",
+      "ok": true
+    },
+    {
+      "name": "no Archived button while nothing is archived",
+      "ok": true
+    },
+    {
+      "name": "the goal conversation is not in the Arch list",
+      "ok": true
+    },
+    {
+      "name": "clicking a row opens it on the right",
+      "ok": true
+    },
+    {
+      "name": "the right side is that conversation's Arch view",
+      "ok": true
+    },
+    {
+      "name": "All lists four (default + three plain), default first",
+      "ok": true,
+      "detail": "[\"@arch\",\"@arch:11b7c1b7\",\"@arch:3cf4d98d\",\"@arch:d400095b\"]"
+    },
+    {
+      "name": "no archive button on the default row",
+      "ok": true
+    },
+    {
+      "name": "archive: the row leaves All",
+      "ok": true,
+      "detail": "[\"@arch\",\"@arch:11b7c1b7\",\"@arch:3cf4d98d\"]"
+    },
+    {
+      "name": "archive: stored on the server",
+      "ok": true
+    },
+    {
+      "name": "Archived button appears with \"· 1\"",
+      "ok": true
+    },
+    {
+      "name": "Archived lists only the archived one",
+      "ok": true,
+      "detail": "[\"@arch:d400095b\"]"
+    },
+    {
+      "name": "the filter is remembered across a reload",
+      "ok": true
+    },
+    {
+      "name": "unarchive: stored on the server",
+      "ok": true
+    },
+    {
+      "name": "unarchive: back under All",
+      "ok": true
+    },
+    {
+      "name": "＋ New creates a conversation",
+      "ok": true
+    },
+    {
+      "name": "＋ New selects it on the right",
+      "ok": true
+    },
+    {
+      "name": "a just-created conversation is Active",
+      "ok": true
+    },
+    {
+      "name": "Subagents lists the goal conversation and no plain one",
+      "ok": true,
+      "detail": "[\"@arch:41cac0bc\"]"
+    },
+    {
+      "name": "old key of a plain conversation → Arch tab, selected",
+      "ok": true
+    },
+    {
+      "name": "old key of a goal conversation → Subagents, selected",
+      "ok": true
+    },
+    {
+      "name": "no page errors",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

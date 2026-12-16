@@ -176,3 +176,8 @@
 .gp__send-status--ok { color: #3a8d5a; }
 .gp__send-status--bad { color: #d64545; }
 .gp__send-line { color: var(--color-text-muted, #9aa); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The Arch tab's conversation list (openspec arch-tab-conversation-list): the same selector, plus "＋ New" in its head. */
+.sa--archconv .sa__head { flex-wrap: wrap; row-gap: 6px; }
+.sa__act--new { margin-left: auto; color: var(--color-text, #eee); }
+.sa__badge--main { color: var(--color-accent, #5ea0ef); border-color: var(--color-accent, #5ea0ef); }

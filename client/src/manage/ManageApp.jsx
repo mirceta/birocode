@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apiGet, apiPost } from '../api/client';
+import { apiGet } from '../api/client';
 import { useT } from '../i18n/LanguageContext';
 import Arch from '../pages/Arch';
 import Tasks from '../pages/Tasks';
@@ -18,6 +18,8 @@ import VisualizationsTab from './VisualizationsTab';
 import FleetTopology from './FleetTopology';
 import OpenAgentNotice from '../components/shared/OpenAgentNotice';
 import SubagentsPanel from '../components/arch/SubagentsPanel';
+import ArchConversationsPanel from '../components/arch/ArchConversationsPanel';
+import { goalConversationList, tabOfConversation } from '../components/arch/archConversations';
 import FleetSubagents from './FleetSubagents';
 import { activeSubagentCount } from '../components/arch/subagents';
 import { OPEN_TAB_EVENT, OPEN_GOAL_EVENT, conversationOfGoal } from '../components/arch/goalRefs';
@@ -45,10 +47,12 @@ import './manage.css';
 // trick the events page uses, so the app works wherever the proxy mounts it.
 const TABS = ['arch', 'subagents', 'tasks', 'ideas', 'elaborate', 'graph', 'kanban', 'visualizations', 'recurring', 'events', 'status', 'topology', 'files', 'requests', 'examples', 'prompts', 'memory', 'settings'];
 // Exactly TWO arch tabs (openspec arch-subagents-tab, fleet task 592abffb): "Arch agent"
-// and "Subagents". Every non-default conversation — goal conversations above all — lives
-// INSIDE the Subagents tab's vertical selector, never as its own toolbar tab. The old
+// and "Subagents", each a vertical selector on the left with the selected conversation on
+// the right (openspec arch-tab-conversation-list): the Arch tab lists the conversations the
+// Operator talks in (the default one and every plain one), Subagents lists the goal
+// conversations. No conversation is ever its own toolbar tab. The old
 // "arch:<conversation id>" tab keys survive only as a migration: a saved or deep-linked
-// one lands on Subagents with that conversation selected.
+// one lands on the tab that lists that conversation, with it selected.
 const CONV_PREFIX = 'arch:';
 const isConvTab = (k) => typeof k === 'string' && k.startsWith(CONV_PREFIX);
 const convOf = (k) => (isConvTab(k) ? k.slice(CONV_PREFIX.length) : '@arch');
@@ -145,6 +149,8 @@ export default function ManageApp() {
   // Which conversation the Subagents tab should select (a freshly started goal, a
   // migrated arch:<id> tab key, the ＋ button's new conversation).
   const [subagentSel, setSubagentSel] = useState(null);
+  // Which conversation the Arch tab should select (a migrated arch:<id> key of a plain conversation).
+  const [archSel, setArchSel] = useState(null);
   const bodyRef = useRef(null);
   const allTabs = TABS;
 
@@ -290,7 +296,7 @@ export default function ManageApp() {
   const openHarness = () => { window.top.location.href = `${root}/studio`; };
   // Running + needs-human goals, on the Subagents tab label (openspec arch-subagents-tab).
   // The badge counts what the Subagents tab's Active filter shows (fleet task 64dcb229).
-  const subagentCount = activeSubagentCount(convs);
+  const subagentCount = activeSubagentCount(goalConversationList(convs));
   const labelOf = (k) => (
     k === 'subagents' ? `${t('manage.subagents')}${subagentCount ? ` ${subagentCount}` : ''}`
     : k === 'arch' ? t('nav.arch')
@@ -315,10 +321,11 @@ export default function ManageApp() {
   // key ("arch:<id>") from before this change lands on Subagents with that conversation
   // selected — the old tabs are gone for old goals too.
   useEffect(() => {
-    if (!isConvTab(tab)) return;
-    setSubagentSel(convOf(tab));
-    setTab('subagents');
-  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!isConvTab(tab) || convs === null) return; // route once the harness said what it is
+    const id = convOf(tab);
+    if (tabOfConversation(convs, id) === 'arch') { setArchSel(id); setTab('arch'); }
+    else { setSubagentSel(id); setTab('subagents'); }
+  }, [tab, convs]); // eslint-disable-line react-hooks/exhaustive-deps
   const visible = panes ? order.filter((k) => !hidden.includes(k)) : [isConvTab(tab) ? 'subagents' : tab];
 
   // Layout presets (fleet task d6e499cd, openspec manage-view-presets): the view on screen, and
@@ -366,20 +373,8 @@ export default function ManageApp() {
     else setTab('subagents');
   };
 
-  // "＋" in the tab strip: a new arch conversation, named up front, opened at once —
-  // inside Subagents, where every non-default conversation lives now.
-  const newConversation = async () => {
-    const name = window.prompt(t('manage.newConversationPrompt'), '');
-    if (name === null) return;
-    try {
-      const r = await apiPost('/arch/conversations', { name });
-      const id = r?.conversation?.id;
-      await loadConvs();
-      if (id) openSubagent(id);
-    } catch (e) {
-      window.alert(e?.message || String(e));
-    }
-  };
+  // A new arch conversation is started from the Arch tab's own list ("＋ New"), not from
+  // the toolbar (openspec arch-tab-conversation-list).
   // The Arch page tells us when a conversation was renamed, removed, or started by a goal.
   const onConversationChanged = ({ id, removed, created }) => {
     loadConvs();
@@ -393,7 +388,7 @@ export default function ManageApp() {
   // Managed-agents scope and the Fleet posture are Settings, the Home repo and the goal
   // conversations stay on Status.
   const renderPane = (k) => (
-    k === 'arch' ? <Arch popup view="chat" conv="@arch" onOpenDock={openHarness} onConversationChanged={onConversationChanged} />
+    k === 'arch' ? <ArchConversationsPanel select={archSel} onOpenDock={openHarness} onConversationChanged={onConversationChanged} />
       : k === 'subagents' ? <SubagentsPanel select={subagentSel} onOpenDock={openHarness} onConversationChanged={onConversationChanged} header={<FleetSubagents />} />
       : k === 'tasks' ? <Tasks popup />
       : k === 'ideas' ? <IdeasPanel view="ideas" />
@@ -445,16 +440,6 @@ export default function ManageApp() {
               </button>
             );
           })}
-          <button
-            type="button"
-            className="mg__tab mg__tab--new"
-            title={t('manage.newConversation')}
-            aria-label={t('manage.newConversation')}
-            onClick={newConversation}
-            data-new-conv
-          >
-            ＋
-          </button>
         </nav>
         <div className="mg__layout" role="group" aria-label={t('manage.layout')}>
           <button

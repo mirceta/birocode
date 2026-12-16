@@ -39,6 +39,13 @@ public class ArchStateStore
         public string? StandingLoopMode { get; set; }
         public int StandingLoopCap { get; set; }
         public long CreatedAt { get; set; }
+        // The Arch tab's conversation list (openspec arch-tab-conversation-list): when a turn last
+        // started here (0 = never, the list falls back to CreatedAt), and whether the Operator
+        // filed this conversation away. Archiving only hides it from the default list; the record
+        // and transcript stay. A new turn in an archived conversation brings it back.
+        public long LastActiveAt { get; set; }
+        public bool Archived { get; set; }
+        public long? ArchivedAt { get; set; }
         // The goal this conversation runs (openspec arch-goal-conversations): what it owns
         // for as long as the goal runs, and the outcome afterwards. Null GoalId = none.
         public string? GoalId { get; set; }
@@ -137,7 +144,8 @@ public class ArchStateStore
     public sealed record SendAttempt(long At, string Tool, string Target, string Status, string? SessionId, int? MessageIndex, string? Reason);
 
     /// <summary>A conversation as the API and the UI see it.</summary>
-    public sealed record Conversation(string Id, string Name, string? SessionId, int Watermark, long CreatedAt, bool IsDefault);
+    public sealed record Conversation(string Id, string Name, string? SessionId, int Watermark, long CreatedAt, bool IsDefault,
+        long LastActiveAt = 0, bool Archived = false, long? ArchivedAt = null);
 
     /// <summary>The managed-set key of an agent on a subscribed harness.</summary>
     public static string FleetKey(string sourceId, string repoId) => sourceId + "/" + repoId;
@@ -253,7 +261,8 @@ public class ArchStateStore
     // ---- conversations (openspec arch-conversations) ---------------------------------------
 
     private static Conversation View(ConversationData c) =>
-        new(c.Id, c.Name, c.SessionId, c.Watermark, c.CreatedAt, string.Equals(c.Id, DefaultConversationId, StringComparison.Ordinal));
+        new(c.Id, c.Name, c.SessionId, c.Watermark, c.CreatedAt, string.Equals(c.Id, DefaultConversationId, StringComparison.Ordinal),
+            c.LastActiveAt, c.Archived, c.ArchivedAt);
 
     // Caller holds _gate.
     private ConversationData? Find(string? id) =>
@@ -368,6 +377,41 @@ public class ArchStateStore
             if (removed == 0) return false;
             Save();
             return true;
+        }
+    }
+
+    /// <summary>Archive or unarchive a conversation (openspec arch-tab-conversation-list): hide it
+    /// from the Arch tab's default list, keep the record and transcript. Null for an unknown id or
+    /// the default conversation, which never archives.</summary>
+    public Conversation? SetConversationArchived(string? id, bool archived, long now)
+    {
+        lock (_gate)
+        {
+            Default();
+            if (string.Equals(id, DefaultConversationId, StringComparison.Ordinal)) return null;
+            if (Find(id) is not { } c) return null;
+            if (c.Archived != archived)
+            {
+                c.Archived = archived;
+                c.ArchivedAt = archived ? now : null;
+                Save();
+            }
+            return View(c);
+        }
+    }
+
+    /// <summary>A turn started in this conversation: stamp the activity the Arch tab's Active
+    /// filter reads, and bring an archived conversation back (it is in use again).</summary>
+    public void TouchConversation(string? id, long now)
+    {
+        lock (_gate)
+        {
+            Default();
+            if (Find(id) is not { } c) return;
+            c.LastActiveAt = now;
+            c.Archived = false;
+            c.ArchivedAt = null;
+            Save();
         }
     }
 
