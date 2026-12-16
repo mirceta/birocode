@@ -157,6 +157,35 @@ public sealed class VisualizationsTests : IDisposable
         Assert.Equal((0, 0), VisualizationPage.CountEmbeds(null));
     }
 
+    // ---- local-app badges (openspec viz-local-app-badges) -----------------------------------
+
+    [Fact]
+    public void App_embed_count_follows_agent_buttons_that_name_an_app()
+    {
+        var content = "<repo-agent handle=\"a\" app=\"admin\"></repo-agent> <REPO-AGENT app='Robo fleet' handle=\"b\"/> "
+            + "<repo-agent handle=\"c\"></repo-agent> <repo-agent handle=\"d\" app=\"\"></repo-agent> <p app=\"x\">not a button</p>";
+        Assert.Equal(2, VisualizationPage.CountAppEmbeds(content));
+        Assert.Equal(4, VisualizationPage.CountEmbeds(content).Agents);   // an app button is still an agent button
+        Assert.Equal(0, VisualizationPage.CountAppEmbeds(null));
+        Assert.Equal(0, VisualizationPage.CountAppEmbeds(VisualizationSeeds.DemoContent));
+    }
+
+    [Fact]
+    public void The_runtime_carries_the_app_on_the_open_and_marks_a_missing_one()
+    {
+        var js = VisualizationPage.EmbedScript;
+        Assert.Contains("getAttribute('app')", js);
+        Assert.Contains("type: 'viz:open-agent', handle: row.handle, app: app || null", js);   // the open names the app
+        Assert.Contains("'missing'", js);                                 // listed apps, this one absent
+        Assert.Contains("'unlisted'", js);                                // the machine does not report apps
+        Assert.Contains("'app'] });", js);                                // a changed app attribute repaints
+        Assert.Contains("openAgent: function(h, app)", js);
+        Assert.Contains(".viz-app[data-app-state=missing]", VisualizationPage.EmbedStyle);
+        var role = ArchAgentService.RolePrompt();
+        Assert.Contains("app=\"admin\"", role);
+        Assert.Contains("vizEmbed.openAgent(handle, app)", role);
+    }
+
     [Fact]
     public void The_seed_demo_composes_and_declares_nine_agents_and_three_cards()
     {
@@ -232,7 +261,7 @@ public sealed class VisualizationsTests : IDisposable
         Assert.Contains("<board-card card=", role);
         Assert.Contains("double-click", role);
         Assert.Contains(ArchAgentService.RoleVersionMarker, role);
-        Assert.Contains("v26", ArchAgentService.RoleVersionMarker);
+        Assert.Contains("v27", ArchAgentService.RoleVersionMarker);   // v27: app on an agent button (openspec viz-local-app-badges)
     }
 
     private static int CountOf(string haystack, string needle)

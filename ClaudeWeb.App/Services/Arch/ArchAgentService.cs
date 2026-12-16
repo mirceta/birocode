@@ -45,7 +45,7 @@ public partial class ArchAgentService : IArchWakeSource
     public const string AuditKind = "arch";
     public const string AuditOutcomeSend = "arch";
     public const string AuditOutcomeTool = "arch-tool";
-    public const string RoleVersionMarker = "<!-- arch-role v26 -->"; // v26: visualizations — list/read/write/delete_visualization author the Management Visualizations tab's pages, with the <repo-agent handle> live-button embed (fleet task 91029ef0, openspec visualizations-tab); v25: honest delivery — only `sent` (with proof) is delivered; undelivered / unconfirmed / no-session / empty-session / no-conversation (fleet task 221de90e, openspec honest-delivery); v24: read_goal_transcript — a goal conversation's own prompts, tool calls with statuses and replies, for running / held / ended / archived goals; read_transcript takes a goal or arch conversation id too (fleet task 0cfc51de); v23: resume_arch_goal — resume a goal in place instead of a continuation, only on the Operator's ask (openspec resume-goal-in-place);  v22: no conversation cap — only RUNNING goals are capped (Settings); finished goals auto-archive after N days (kept + mined); list_conversations (compact) + archive_goals (exports first) (fix/remove-goal-conversation-cap); v21: a goal template arriving in chat = propose, discuss, then start_arch_goal with its declared steps on the Operator's go (openspec arch-goal-templates); v20: memory is the hub's visible memory store — principles always loaded, remember needs kind + reason, never secrets, no delete (openspec arch-memory-store); v19: a tracking card names its app by id or name from list_agents' apps (openspec recurring-open-local-app)
+    public const string RoleVersionMarker = "<!-- arch-role v27 -->"; // v27: a visualization's agent button can name a local app — <repo-agent handle app> opens the agent ON that app, as the Recurring tab's Open harness does (openspec viz-local-app-badges); v26: visualizations — list/read/write/delete_visualization author the Management Visualizations tab's pages, with the <repo-agent handle> live-button embed (fleet task 91029ef0, openspec visualizations-tab); v25: honest delivery — only `sent` (with proof) is delivered; undelivered / unconfirmed / no-session / empty-session / no-conversation (fleet task 221de90e, openspec honest-delivery); v24: read_goal_transcript — a goal conversation's own prompts, tool calls with statuses and replies, for running / held / ended / archived goals; read_transcript takes a goal or arch conversation id too (fleet task 0cfc51de); v23: resume_arch_goal — resume a goal in place instead of a continuation, only on the Operator's ask (openspec resume-goal-in-place);  v22: no conversation cap — only RUNNING goals are capped (Settings); finished goals auto-archive after N days (kept + mined); list_conversations (compact) + archive_goals (exports first) (fix/remove-goal-conversation-cap); v21: a goal template arriving in chat = propose, discuss, then start_arch_goal with its declared steps on the Operator's go (openspec arch-goal-templates); v20: memory is the hub's visible memory store — principles always loaded, remember needs kind + reason, never secrets, no delete (openspec arch-memory-store); v19: a tracking card names its app by id or name from list_agents' apps (openspec recurring-open-local-app)
 
     /// <summary>Availability values (D4). <see cref="Unreachable"/> is the fleet
     /// addition (openspec add-fleet-arch-agent, D4): a remote agent whose harness
@@ -576,7 +576,14 @@ public partial class ArchAgentService : IArchWakeSource
         does not list renders as a dashed red `✖ unknown agent` button, so check handles
         against `list_agents` first. `<board-card card="f743bdac"></board-card>` (a card id
         or `#ref` from `list_tasks`) renders the card's title and column; a click shows it on
-        the Kanban. Example:
+        the Kanban. A button can also name one of the agent's **local apps**: add
+        `app="<id or name>"` (from `list_agents`' apps for that agent) — `<repo-agent
+        handle="MACHINE/repo" app="admin"></repo-agent>` — and the button shows the app
+        (`▣ admin`) and a double-click opens the agent **on that app**, exactly as the
+        Recurring tab's "Open harness" does for a tracking card. Use it whenever the picture
+        is about something that runs in an app (a recurring / tracking card: the card's
+        `appId`). An app the agent does not have shows dashed red (`✖ name`); the agent still
+        opens, without the app. Example:
 
             <h2>Bironext local</h2>
             <section class="lane"><h3>DESKTOP-POAPPP3 · development</h3>
@@ -594,7 +601,9 @@ public partial class ArchAgentService : IArchWakeSource
         on every fleet update (`agents[handle.toLowerCase()]` is `{ name, machine, branch,
         availability, running, machineHue, repoHue, … }` or `null` for an unknown handle —
         colour the node by it), and `vizEmbed.openAgent(handle)` on a node's `dbltap` opens the
-        agent exactly as a button's double-click does (`vizEmbed.openCard(id)` for cards).
+        agent exactly as a button's double-click does (`vizEmbed.openCard(id)` for cards);
+        `vizEmbed.openAgent(handle, app)` opens it on one of its local apps, and each row's
+        `apps` lists them (`null` when that machine does not report its apps).
 
         Rules of the sandbox: inline HTML, CSS, SVG and JS only — no external scripts,
         stylesheets or fetches (the page's CSP blocks them, and the page has no access to

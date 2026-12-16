@@ -3,154 +3,159 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Arch tab lists its conversations</title>
+<title>Visualization buttons that open a local app</title>
 <style>
-  :root { --bg:#faf8f4; --fg:#2b2b29; --mut:#6b6b66; --acc:#c96442; --bd:#e4ddd2; --card:#fff; --ok:#2f8a55; --bad:#d64545; --sel:#e8f0fb; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#1b1e25; --fg:#e8e8e6; --mut:#a9b0bb; --acc:#e08a6a; --bd:#3a3f4a; --card:#232733; --sel:#2a3447; } }
-  * { box-sizing:border-box; }
-  body { margin:0; font:15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
-  header { padding:18px 24px 4px; } h1 { margin:0; font-size:21px; } .sub { color:var(--mut); font-size:13.5px; }
-  nav { display:flex; gap:6px; flex-wrap:wrap; padding:10px 24px; position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--bd); z-index:2; }
-  nav button, .seg button { font:inherit; background:var(--card); color:var(--fg); border:1px solid var(--bd); border-radius:999px; padding:5px 14px; cursor:pointer; }
-  nav button.on, .seg button.on { background:var(--acc); border-color:var(--acc); color:#fff; }
-  main { padding:16px 24px 60px; max-width:1100px; }
-  section { display:none; } section.on { display:block; }
-  .card { background:var(--card); border:1px solid var(--bd); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
-  h2 { font-size:16px; margin:0 0 8px; }
-  table { border-collapse:collapse; width:100%; } th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--bd); vertical-align:top; } th { color:var(--mut); font-size:13px; font-weight:600; }
-  /* mock dashboard */
-  .mock { border:1px solid var(--bd); border-radius:10px; overflow:hidden; background:var(--card); }
-  .strip { display:flex; gap:4px; padding:8px; border-bottom:1px solid var(--bd); flex-wrap:wrap; align-items:center; }
-  .tab { border:1px solid transparent; border-radius:8px; padding:4px 10px; font-size:13px; color:var(--mut); }
-  .tab.on { border-color:var(--acc); color:var(--fg); font-weight:600; }
-  .tab.plus { border:1px dashed var(--bad); color:var(--bad); font-weight:700; }
-  .body { display:flex; min-height:250px; }
-  .list { width:250px; border-right:1px solid var(--bd); flex:none; }
-  .lhead { display:flex; gap:6px; align-items:center; padding:8px; border-bottom:1px solid var(--bd); font-size:12.5px; flex-wrap:wrap; }
-  .lhead b { font-size:13px; }
-  .seg { display:inline-flex; } .seg button { padding:1px 9px; font-size:12px; border-radius:0; }
-  .seg button:first-child { border-radius:999px 0 0 999px; } .seg button:last-child { border-radius:0 999px 999px 0; }
-  .newbtn { margin-left:auto; border:1px solid var(--bd); border-radius:6px; padding:1px 8px; font-size:12px; background:transparent; color:var(--fg); cursor:pointer; }
-  .row { display:flex; gap:8px; padding:8px; border-bottom:1px dashed var(--bd); cursor:pointer; align-items:flex-start; }
-  .row.on { background:var(--sel); box-shadow:inset 3px 0 0 var(--acc); }
-  .dot { width:8px; height:8px; border-radius:50%; background:#8a8f98; margin-top:6px; flex:none; }
-  .row .t { flex:1; min-width:0; font-size:13.5px; } .row .m { font-size:11.5px; color:var(--mut); }
-  .badge { border:1px solid var(--bd); border-radius:999px; padding:0 6px; font-size:10.5px; font-weight:700; text-transform:uppercase; }
-  .act { border:1px solid var(--bd); border-radius:6px; background:transparent; color:var(--mut); font-size:11px; padding:1px 7px; cursor:pointer; }
-  .conv { flex:1; padding:14px; min-width:0; } .conv h3 { margin:0 0 6px; font-size:15px; } .ghost { color:var(--mut); font-size:13px; }
-  .composer { margin-top:40px; border:1px solid var(--bd); border-radius:8px; padding:10px; color:var(--mut); font-size:13px; }
-  .note { font-size:13px; color:var(--mut); margin-top:8px; }
-  .shots { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:12px; }
-  .shots img { width:100%; border:1px solid var(--bd); border-radius:8px; } .shots figure { margin:0; } figcaption { font-size:12.5px; color:var(--mut); }
-  .ok { color:var(--ok); font-weight:700; }
-  @media (max-width:640px) { .body { flex-direction:column; } .list { width:auto; border-right:0; border-bottom:1px solid var(--bd); } }
+  :root { color-scheme: light dark; --bg:#f7f6f3; --card:#fff; --ink:#1f2328; --dim:#667085; --line:#d9d6cf; --accent:#c96442; --ok:#2f8a55; --bad:#d64545; --chip:#eef2f7; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#15171a; --card:#1d2024; --ink:#e6e8eb; --dim:#98a2b3; --line:#31363d; --chip:#262b31; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, Segoe UI, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width: 1080px; margin: 0 auto; padding: 22px 18px 60px; }
+  h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 30px 0 10px; }
+  .sub { color: var(--dim); margin: 0 0 18px; }
+  .card { background: var(--card); border:1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap: 14px; } @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+  .tag { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; padding:1px 8px; border-radius:99px; background:var(--chip); color:var(--dim); margin-bottom:8px; }
+  .tag.after { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+  table { width:100%; border-collapse: collapse; font-size: 14px; } th, td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--line); vertical-align: top; } th { color:var(--dim); font-weight:600; font-size:12px; }
+  code { font: 12.5px ui-monospace, Consolas, monospace; background: var(--chip); padding: 1px 5px; border-radius: 5px; }
+  pre { margin: 8px 0 0; padding: 10px 12px; background: var(--chip); border-radius: 8px; overflow:auto; font: 12.5px/1.45 ui-monospace, Consolas, monospace; }
+  .btn { display:inline-flex; align-items:center; gap:7px; border:1px solid var(--line); border-left: 4px solid hsl(212 60% 50%); border-radius: 9px; padding: 5px 10px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; user-select:none; max-width:100%; flex-wrap: wrap; }
+  .btn:hover { border-color: var(--accent); }
+  .btn .dot { width:8px; height:8px; border-radius:50%; background: var(--ok); flex:none; }
+  .btn .meta { color: var(--dim); font-size: 11px; }
+  .btn .app { font-size:11px; font-weight:600; padding:0 7px; border-radius:6px; border:1px solid currentColor; }
+  .btn .app.missing { border-style:dashed; color: var(--bad); }
+  .btn.dead { border: 1px dashed var(--bad); color: var(--bad); cursor: not-allowed; }
+  .demo-row { display:grid; grid-template-columns: 210px 1fr; gap: 10px; align-items:center; padding: 8px 0; border-bottom:1px solid var(--line); } .demo-row:last-child { border-bottom:0; }
+  @media (max-width: 760px) { .demo-row { grid-template-columns: 1fr; } }
+  .demo-row .what { color: var(--dim); font-size: 13px; }
+  #result { margin-top: 12px; min-height: 74px; border:1px dashed var(--line); border-radius: 10px; padding: 10px 12px; }
+  #result .url { font: 12.5px ui-monospace, Consolas, monospace; word-break: break-all; }
+  #result .toast { display:inline-block; margin-top:6px; padding:3px 9px; border-radius:7px; background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); font-size: 13px; }
+  .flow { display:flex; flex-wrap:wrap; gap: 8px; align-items: stretch; }
+  .step { flex: 1 1 170px; border:1px solid var(--line); border-radius: 10px; padding: 9px 11px; background: var(--card); transition: border-color .2s, box-shadow .2s; }
+  .step b { display:block; font-size: 13px; } .step span { color: var(--dim); font-size: 12.5px; }
+  .step.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+  .pass { color: var(--ok); font-weight: 700; }
+  img.shot { width:100%; border:1px solid var(--line); border-radius: 10px; display:block; }
+  figure { margin: 0; } figcaption { color: var(--dim); font-size: 12.5px; margin-top: 5px; }
+  ol { margin: 6px 0 0; padding-left: 20px; }
 </style>
 </head>
 <body>
-<header>
-  <h1>The Arch tab lists its conversations</h1>
-  <div class="sub">Management dashboard · openspec <code>arch-tab-conversation-list</code> · conversations on the left, the selected one on the right, with Active / All / Archived</div>
-</header>
-<nav id="nav">
-  <button data-s="try" class="on">1 · Try it</button>
-  <button data-s="before">2 · Before vs after</button>
-  <button data-s="rules">3 · The rules</button>
-  <button data-s="proof">4 · Evidence</button>
-</nav>
 <main>
+  <h1>Visualization buttons that open a local app</h1>
+  <p class="sub">Management dashboard → <b>Visualizations</b> tab. An agent button can now name one of the agent's local apps; double-click opens the agent <b>on that app</b> — the same thing “Open harness” does on the <b>Recurring</b> tab. Branch <code>feat/viz-local-app-badges</code>, openspec <code>viz-local-app-badges</code>.</p>
 
-<section id="try" class="on">
-  <div class="card">
-    <h2>A working model of the new Arch tab</h2>
-    <div class="mock">
-      <div class="strip"><span class="tab on">Arch</span><span class="tab">Subagents 1</span><span class="tab">Tasks</span><span class="tab">Ideas</span><span class="tab">Kanban</span><span class="tab">…</span></div>
-      <div class="body">
-        <div class="list">
-          <div class="lhead"><b>Conversations</b><span id="count"></span><span class="seg" id="seg"></span><button class="newbtn" id="new">＋ New</button></div>
-          <div id="rows"></div>
-        </div>
-        <div class="conv" id="conv"></div>
-      </div>
+  <h2>What changes on screen</h2>
+  <div class="grid2">
+    <div class="card">
+      <span class="tag">Before</span>
+      <p style="margin:0 0 8px">The button knows only the agent. Double-click opens the agent; you then find the app yourself.</p>
+      <span class="btn"><span class="dot"></span><b>busi-quest</b><span class="meta">· DESKTOP-POAPPP3 · ⎇ main · available</span></span>
+      <pre>&lt;repo-agent handle="DESKTOP-POAPPP3/busi-quest"&gt;&lt;/repo-agent&gt;</pre>
     </div>
-    <div class="note" id="hint"></div>
-  </div>
-</section>
-
-<section id="before">
-  <div class="card">
-    <h2>Before</h2>
-    <div class="mock">
-      <div class="strip"><span class="tab on">Arch</span><span class="tab">Subagents 1</span><span class="tab">Tasks</span><span class="tab">…</span><span class="tab plus">＋</span></div>
-      <div class="body"><div class="conv"><h3>Arch agent</h3><div class="ghost">The Arch tab showed one conversation and nothing else.</div><div class="composer">Tell the arch agent…</div></div></div>
+    <div class="card">
+      <span class="tag after">After</span>
+      <p style="margin:0 0 8px">The button shows the app as a chip. Double-click opens the agent with that app already selected.</p>
+      <span class="btn"><span class="dot"></span><b>busi-quest</b><span class="meta">· DESKTOP-POAPPP3 · ⎇ main · available</span><span class="app">▣ admin</span></span>
+      <pre>&lt;repo-agent handle="DESKTOP-POAPPP3/busi-quest" <b>app="admin"</b>&gt;&lt;/repo-agent&gt;</pre>
     </div>
-    <table style="margin-top:10px">
-      <tr><th>You wanted</th><th>What happened before</th><th>Now</th></tr>
-      <tr><td>A second arch conversation</td><td>The <b style="color:var(--bad)">＋</b> in the toolbar; it then appeared in <i>Subagents</i>, mixed in with goal conversations</td><td><b>＋ New</b> in the Arch tab's own list; it stays in the Arch tab</td></tr>
-      <tr><td>To switch between conversations</td><td>Go to Subagents and find it among the goals</td><td>Click its row on the left of the Arch tab</td></tr>
-      <tr><td>To put a finished one away</td><td>Only <i>remove</i> (the record is dropped)</td><td><b>archive</b> on its row; it moves under Archived and can come back</td></tr>
-      <tr><td>A short list</td><td>Every conversation always listed</td><td><b>Active</b> hides ones quiet for over an hour; <b>All · n more</b> shows them</td></tr>
-    </table>
   </div>
-</section>
 
-<section id="rules">
+  <h2>Try it — double-click a button</h2>
   <div class="card">
-    <h2>Which tab lists a conversation</h2>
+    <p class="sub" style="margin-bottom:6px">A mock of one agent (<code>M/shop</code>) whose apps are <code>admin</code> “Admin console” and <code>robo-fleet</code> “Robo Fleet”. The result box shows what the dashboard does.</p>
+    <div id="demo"></div>
+    <div id="result"><span class="sub">Double-click any button above.</span></div>
+    <div class="flow" id="flow" style="margin-top:12px">
+      <div class="step"><b>1 · Page (sandboxed iframe)</b><span>reads <code>handle</code> + <code>app</code>, posts <code>viz:open-agent { handle, app }</code></span></div>
+      <div class="step"><b>2 · Visualizations tab</b><span>finds the agent on the fleet, adds the app to the target</span></div>
+      <div class="step"><b>3 · Shared opener</b><span><code>openAgentHarness</code> — the one the Recurring tab calls; matches the app by id or name</span></div>
+      <div class="step"><b>4 · Agent's harness tab</b><span><code>/studio?agent=…&amp;app=…</code> → the dock selects that local app</span></div>
+    </div>
+  </div>
+
+  <h2>How a button reads</h2>
+  <div class="card">
     <table>
-      <tr><th>Conversation</th><th>Arch tab</th><th>Subagents tab</th></tr>
-      <tr><td>The default "Arch agent"</td><td class="ok">✓ always first</td><td>—</td></tr>
-      <tr><td>A plain conversation you started</td><td class="ok">✓</td><td>— (used to be here)</td></tr>
-      <tr><td>A goal conversation</td><td>—</td><td class="ok">✓ unchanged</td></tr>
+      <tr><th>You write</th><th>Button shows</th><th>Double-click</th></tr>
+      <tr><td><code>app="admin"</code> (an id the agent has)</td><td><code>▣ Admin console</code></td><td>agent opens on <b>admin</b></td></tr>
+      <tr><td><code>app="robo fleet"</code> (a name, any case)</td><td><code>▣ Robo Fleet</code></td><td>agent opens on <b>robo-fleet</b></td></tr>
+      <tr><td><code>app="ghost-app"</code> (not one of its apps)</td><td>dashed red <code>✖ ghost-app</code></td><td>agent opens without an app + “app not found” notice</td></tr>
+      <tr><td>no <code>app</code></td><td>no chip — as before</td><td>agent opens, as before</td></tr>
+      <tr><td>unknown handle</td><td>dead <code>✖ unknown agent</code>, no chip</td><td>nothing</td></tr>
+      <tr><td>agent on a machine that does not report apps (older build)</td><td>chip as written</td><td>app passed as given; the agent's dock checks it</td></tr>
     </table>
-    <div class="note">No conversation is in both lists. An old saved link to a conversation opens whichever tab lists it.</div>
+    <p class="sub" style="margin:10px 0 0">Scripted pages (Cytoscape graphs): <code>vizEmbed.openAgent(handle, app)</code>. The list row now reads e.g. “5 agents · 5 apps”.</p>
   </div>
-  <div class="card">
-    <h2>Which filter shows a plain conversation</h2>
-    <svg viewBox="0 0 820 190" width="100%" style="max-width:820px" font-family="system-ui, sans-serif" font-size="13">
-      <defs><marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="currentColor"/></marker></defs>
-      <g fill="none" stroke="currentColor" stroke-width="1.3">
-        <rect x="20" y="60" width="190" height="60" rx="10"/><rect x="315" y="60" width="190" height="60" rx="10"/><rect x="610" y="60" width="190" height="60" rx="10"/>
-        <line x1="210" y1="80" x2="313" y2="80" marker-end="url(#a)"/><line x1="315" y1="104" x2="212" y2="104" marker-end="url(#a)"/>
-        <line x1="505" y1="80" x2="608" y2="80" marker-end="url(#a)"/><line x1="610" y1="104" x2="507" y2="104" marker-end="url(#a)"/>
-        <path d="M705,60 C705,10 115,10 115,58" marker-end="url(#a)" stroke-dasharray="5 4"/>
-      </g>
-      <g fill="currentColor" text-anchor="middle">
-        <text x="115" y="86" font-weight="700">Active</text><text x="115" y="104" font-size="11.5">mid-turn, or used in the last hour</text>
-        <text x="410" y="86" font-weight="700">Under “All · n more”</text><text x="410" y="104" font-size="11.5">quiet for over an hour</text>
-        <text x="705" y="86" font-weight="700">Archived</text><text x="705" y="104" font-size="11.5">filed away, transcript kept</text>
-        <text x="262" y="73" font-size="11.5">an hour passes</text><text x="262" y="122" font-size="11.5">you send a message</text>
-        <text x="557" y="73" font-size="11.5">archive</text><text x="557" y="122" font-size="11.5">unarchive</text>
-        <text x="410" y="26" font-size="11.5">a new turn in an archived conversation brings it straight back</text>
-      </g>
-    </svg>
-    <table style="margin-top:8px">
-      <tr><th>Archive is refused for</th><th>Why</th></tr>
-      <tr><td>The default "Arch agent" conversation</td><td>It is the one the fleet reports into; it always stays listed</td></tr>
-      <tr><td>A conversation that is mid-turn or has a loop armed</td><td>Wait for it to finish or stop it first</td></tr>
-      <tr><td>A goal conversation</td><td>A goal is archived as a goal, in Subagents</td></tr>
-    </table>
-  </div>
-</section>
 
-<section id="proof">
+  <h2>The “Recurring tasks” visualization, corrected</h2>
   <div class="card">
-    <h2>Checked on an isolated harness, in a real browser</h2>
+    <p style="margin:0 0 8px">Each of its five buttons now names the app its tracking card tracks — the same value “Open harness” uses on the Recurring tab.</p>
     <table>
-      <tr><th>Check</th><th>Result</th></tr>
-      <tr><td>Browser lab: list, selection, three filters, archive / unarchive, ＋ New, Subagents, old links, narrow window</td><td class="ok">30 / 30</td></tr>
-      <tr><td>Backend tests (whole suite, 4 new)</td><td class="ok">1134 / 1134</td></tr>
-      <tr><td>Client unit tests (whole suite, 8 new)</td><td class="ok">402 / 402</td></tr>
-      <tr><td>A row while a turn is actually running</td><td>not covered — the lab runs no CLI turn</td></tr>
+      <tr><th>Card</th><th>Agent button</th><th>Opens on app</th></tr>
+      <tr><td>Parking places scrape (nepremicnine.net)</td><td><code>DESKTOP-POAPPP3/nepremicnine-scraper</code></td><td><code>nepremicnine-web</code></td></tr>
+      <tr><td>Interviewing system</td><td><code>DESKTOP-POAPPP3/busi-quest</code></td><td><code>admin</code></td></tr>
+      <tr><td>Reservations for Booking and Airbnb</td><td><code>DESKTOP-POAPPP3/msg-platform-agent</code></td><td><code>admin</code></td></tr>
+      <tr><td>Bironext sentry</td><td><code>spacex/birokrat-architecture</code></td><td><code>console-global</code></td></tr>
+      <tr><td>FIFI robo cleaning</td><td><code>DESKTOP-POAPPP3/pers-dec</code></td><td><code>robo-fleet</code></td></tr>
+    </table>
+    <p style="margin:12px 0 4px"><b>Not live yet.</b> The page is stored in the live harness's own store, not in git, and the new attribute only works once this branch is deployed. To apply:</p>
+    <ol>
+      <li>Deploy this branch (restarts the harness — the Operator's call).</li>
+      <li>Visualizations tab → <b>Recurring tasks</b> → <b>source</b> → paste <code>.claudeweb-preview/vizapplab/recurring-fixed.html</code> → save. (Or ask the arch to <code>write_visualization</code> with it.)</li>
+      <li>Double-click each of the five buttons.</li>
+    </ol>
+  </div>
+
+  <h2>Checked in an isolated lab harness (nothing live touched)</h2>
+  <div class="grid2">
+    <figure><img class="shot" src="./img/vizapp/1-app-badges.png" alt="Buttons with app chips in the lab"><figcaption>Lab page: by id, by name, missing app (dashed red), no app, unknown agent.</figcaption></figure>
+    <figure><img class="shot" src="./img/vizapp/4-recurring-fixed-in-lab.png" alt="The corrected Recurring tasks page in the lab"><figcaption>The corrected Recurring tasks page loaded in the lab. Its agents do not exist on the lab's fleet, so the buttons are honestly dead there — the check is that each carries its app.</figcaption></figure>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <table>
+      <tr><th>Suite</th><th>Result</th></tr>
+      <tr><td>.NET tests</td><td><span class="pass">1132 / 1132</span></td></tr>
+      <tr><td>Client tests</td><td><span class="pass">392 / 392</span></td></tr>
+      <tr><td>Lab browser check — chips, double-click links (<code>&amp;app=admin</code>, <code>&amp;app=robo-fleet</code>), missing-app notice, scripted open, Recurring page</td><td><span class="pass">20 / 20</span></td></tr>
     </table>
   </div>
-  <div class="card shots">
-    <figure><img src="./img/archconv/all.png" alt=""><figcaption>The Arch tab under “All”: four conversations on the left, the selected one on the right.</figcaption></figure>
-    <figure><img src="./img/archconv/archived.png" alt=""><figcaption>The Archived filter after archiving one conversation.</figcaption></figure>
-    <figure><img src="./img/archconv/subagents.png" alt=""><figcaption>Subagents now lists only the goal conversation.</figcaption></figure>
-  </div>
-</section>
-
 </main>
-<script src="./app.js"></script>
+<script>
+  const APPS = [{ id: 'admin', name: 'Admin console' }, { id: 'robo-fleet', name: 'Robo Fleet' }];
+  const CASES = [
+    { what: 'app="admin" — by id', handle: 'M/shop', app: 'admin' },
+    { what: 'app="robo fleet" — by name', handle: 'M/shop', app: 'robo fleet' },
+    { what: 'app="ghost-app" — not its app', handle: 'M/shop', app: 'ghost-app' },
+    { what: 'no app', handle: 'M/shop', app: '' },
+    { what: 'unknown agent', handle: 'nowhere/ghost', app: 'admin', dead: true },
+  ];
+  const find = (want) => { const w = want.trim().toLowerCase(); return APPS.find((a) => a.id.toLowerCase() === w) || APPS.find((a) => a.name.toLowerCase() === w) || null; };
+  const demo = document.getElementById('demo'), result = document.getElementById('result'), steps = [...document.querySelectorAll('#flow .step')];
+  let timer = null;
+  function light(upto) { clearInterval(timer); steps.forEach((s) => s.classList.remove('on')); let i = 0; timer = setInterval(() => { steps.forEach((s, k) => s.classList.toggle('on', k === i)); if (++i > upto) clearInterval(timer); }, 420); }
+  for (const c of CASES) {
+    const row = document.createElement('div'); row.className = 'demo-row';
+    const what = document.createElement('div'); what.className = 'what'; what.textContent = c.what;
+    const b = document.createElement('span'); b.className = 'btn' + (c.dead ? ' dead' : '');
+    const hit = c.app ? find(c.app) : null;
+    if (c.dead) b.textContent = '✖ unknown agent · ' + c.handle;
+    else {
+      b.innerHTML = '<span class="dot"></span><b>shop</b><span class="meta">· M · ⎇ main · available</span>';
+      if (c.app) { const chip = document.createElement('span'); chip.className = 'app' + (hit ? '' : ' missing'); chip.textContent = (hit ? '▣ ' + hit.name : '✖ ' + c.app); b.appendChild(chip); }
+    }
+    b.title = 'double-click';
+    b.addEventListener('dblclick', () => {
+      if (c.dead) { result.innerHTML = '<b>Nothing happens.</b> No fleet machine lists <code>' + c.handle + '</code>, so there is nothing to open.'; light(0); return; }
+      const url = '/studio?agent=&lt;shop id&gt;' + (hit ? '&amp;app=' + hit.id : '');
+      result.innerHTML = '<b>Opens the agent' + (hit ? ' on “' + hit.name + '”' : c.app ? ' — without an app' : '') + '.</b><div class="url">' + url + '</div>'
+        + (c.app && !hit ? '<span class="toast">app ' + c.app + ' not found on M/shop</span>' : '');
+      light(3);
+    });
+    row.append(what, b); demo.appendChild(row);
+  }
+</script>
 </body>
 </html>

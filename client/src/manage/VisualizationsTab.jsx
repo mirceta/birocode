@@ -81,7 +81,7 @@ export default function VisualizationsTab() {
         if (requestRef.current.cards.length > 0) { wantBoardRef.current = true; if (!board) loadBoard(); }
         answer();
       } else if (d.type === MSG.openAgent) {
-        const t = targetOfHandle(fleet, d.handle);
+        const t = targetOfHandle(fleet, d.handle, d.app);
         if (t) openAgentHarness(t, fleet);
       } else if (d.type === MSG.openCard) {
         const id = String(d.id || '');
@@ -148,6 +148,7 @@ export default function VisualizationsTab() {
                 <span className="viz__dim viz__meta">
                   edited {formatAgo(i.updatedAt, now)}
                   {i.embeds?.agents > 0 ? ` · ${i.embeds.agents} agent${i.embeds.agents === 1 ? '' : 's'}` : ''}
+                  {i.embeds?.apps > 0 ? ` · ${i.embeds.apps} app${i.embeds.apps === 1 ? '' : 's'}` : ''}
                   {i.embeds?.cards > 0 ? ` · ${i.embeds.cards} card${i.embeds.cards === 1 ? '' : 's'}` : ''}
                 </span>
               </button>
@@ -175,7 +176,7 @@ export default function VisualizationsTab() {
               <div className="viz__source" data-viz-source-editor>
                 <textarea className="viz__textarea" value={source.content} onChange={(e) => setSource({ ...source, content: e.target.value })} spellCheck={false} data-viz-source-text />
                 <div className="viz__source-actions">
-                  <span className="viz__dim">Inline HTML / CSS / SVG / JS. Live agent button: <code>&lt;repo-agent handle="MACHINE/repo#n"&gt;&lt;/repo-agent&gt;</code> · card chip: <code>&lt;board-card card="f743bdac"&gt;&lt;/board-card&gt;</code></span>
+                  <span className="viz__dim">Inline HTML / CSS / SVG / JS. Live agent button: <code>&lt;repo-agent handle="MACHINE/repo#n"&gt;&lt;/repo-agent&gt;</code> · opening it on a local app: add <code>app="id or name"</code> · card chip: <code>&lt;board-card card="f743bdac"&gt;&lt;/board-card&gt;</code></span>
                   <button type="button" className="viz__btn" onClick={() => setSource(null)}>cancel</button>
                   <button type="button" className="viz__btn viz__btn--primary" onClick={saveSource} disabled={busy === source.id} data-viz-source-save>Save</button>
                 </div>
