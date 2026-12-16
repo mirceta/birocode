@@ -3,159 +3,131 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Visualization buttons that open a local app</title>
+<title>The arch reads and edits large visualizations</title>
 <style>
   :root { color-scheme: light dark; --bg:#f7f6f3; --card:#fff; --ink:#1f2328; --dim:#667085; --line:#d9d6cf; --accent:#c96442; --ok:#2f8a55; --bad:#d64545; --chip:#eef2f7; }
   @media (prefers-color-scheme: dark) { :root { --bg:#15171a; --card:#1d2024; --ink:#e6e8eb; --dim:#98a2b3; --line:#31363d; --chip:#262b31; } }
   * { box-sizing: border-box; }
   body { margin:0; font:15px/1.5 system-ui, Segoe UI, sans-serif; background:var(--bg); color:var(--ink); }
-  main { max-width: 1080px; margin: 0 auto; padding: 22px 18px 60px; }
+  main { max-width: 1060px; margin: 0 auto; padding: 22px 18px 60px; }
   h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 30px 0 10px; }
-  .sub { color: var(--dim); margin: 0 0 18px; }
+  .sub { color: var(--dim); margin: 0 0 16px; }
   .card { background: var(--card); border:1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
   .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap: 14px; } @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
-  .tag { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; padding:1px 8px; border-radius:99px; background:var(--chip); color:var(--dim); margin-bottom:8px; }
+  .tag { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; padding:1px 8px; border-radius:99px; background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); margin-bottom:8px; }
   .tag.after { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
   table { width:100%; border-collapse: collapse; font-size: 14px; } th, td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--line); vertical-align: top; } th { color:var(--dim); font-weight:600; font-size:12px; }
   code { font: 12.5px ui-monospace, Consolas, monospace; background: var(--chip); padding: 1px 5px; border-radius: 5px; }
-  pre { margin: 8px 0 0; padding: 10px 12px; background: var(--chip); border-radius: 8px; overflow:auto; font: 12.5px/1.45 ui-monospace, Consolas, monospace; }
-  .btn { display:inline-flex; align-items:center; gap:7px; border:1px solid var(--line); border-left: 4px solid hsl(212 60% 50%); border-radius: 9px; padding: 5px 10px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; user-select:none; max-width:100%; flex-wrap: wrap; }
-  .btn:hover { border-color: var(--accent); }
-  .btn .dot { width:8px; height:8px; border-radius:50%; background: var(--ok); flex:none; }
-  .btn .meta { color: var(--dim); font-size: 11px; }
-  .btn .app { font-size:11px; font-weight:600; padding:0 7px; border-radius:6px; border:1px solid currentColor; }
-  .btn .app.missing { border-style:dashed; color: var(--bad); }
-  .btn.dead { border: 1px dashed var(--bad); color: var(--bad); cursor: not-allowed; }
-  .demo-row { display:grid; grid-template-columns: 210px 1fr; gap: 10px; align-items:center; padding: 8px 0; border-bottom:1px solid var(--line); } .demo-row:last-child { border-bottom:0; }
-  @media (max-width: 760px) { .demo-row { grid-template-columns: 1fr; } }
-  .demo-row .what { color: var(--dim); font-size: 13px; }
-  #result { margin-top: 12px; min-height: 74px; border:1px dashed var(--line); border-radius: 10px; padding: 10px 12px; }
-  #result .url { font: 12.5px ui-monospace, Consolas, monospace; word-break: break-all; }
-  #result .toast { display:inline-block; margin-top:6px; padding:3px 9px; border-radius:7px; background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); font-size: 13px; }
-  .flow { display:flex; flex-wrap:wrap; gap: 8px; align-items: stretch; }
-  .step { flex: 1 1 170px; border:1px solid var(--line); border-radius: 10px; padding: 9px 11px; background: var(--card); transition: border-color .2s, box-shadow .2s; }
-  .step b { display:block; font-size: 13px; } .step span { color: var(--dim); font-size: 12.5px; }
-  .step.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+  .bar { height: 26px; border-radius: 7px; background: var(--chip); position: relative; overflow: hidden; margin: 6px 0 2px; }
+  .bar i { position:absolute; top:0; bottom:0; left:0; display:block; }
+  .bar .limit { position:absolute; top:-3px; bottom:-3px; width:2px; background: var(--bad); }
+  .lbl { font-size: 12.5px; color: var(--dim); display:flex; justify-content: space-between; }
+  .page { display:flex; height: 44px; border-radius: 8px; overflow:hidden; border:1px solid var(--line); cursor: pointer; }
+  .page div { display:flex; align-items:center; justify-content:center; font-size:12px; color:#fff; transition: filter .15s, flex .25s; white-space: nowrap; overflow: hidden; }
+  .page div.off { filter: grayscale(1) opacity(.35); }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; margin: 10px 0; }
+  button { font: inherit; font-size: 13px; padding: 5px 11px; border-radius: 8px; border:1px solid var(--line); background: var(--card); color: var(--ink); cursor:pointer; }
+  button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  #say { min-height: 62px; border:1px dashed var(--line); border-radius: 10px; padding: 9px 12px; font-size: 14px; }
+  #say code { white-space: pre-wrap; }
   .pass { color: var(--ok); font-weight: 700; }
-  img.shot { width:100%; border:1px solid var(--line); border-radius: 10px; display:block; }
-  figure { margin: 0; } figcaption { color: var(--dim); font-size: 12.5px; margin-top: 5px; }
-  ol { margin: 6px 0 0; padding-left: 20px; }
+  .flow { display:flex; flex-wrap:wrap; gap:8px; } .step { flex:1 1 150px; border:1px solid var(--line); border-radius:10px; padding:8px 10px; background:var(--card); font-size: 13px; } .step b { display:block; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Visualization buttons that open a local app</h1>
-  <p class="sub">Management dashboard → <b>Visualizations</b> tab. An agent button can now name one of the agent's local apps; double-click opens the agent <b>on that app</b> — the same thing “Open harness” does on the <b>Recurring</b> tab. Branch <code>feat/viz-local-app-badges</code>, openspec <code>viz-local-app-badges</code>.</p>
+  <h1>The arch reads and edits large visualizations</h1>
+  <p class="sub">Fleet task d01668dc · openspec <code>arch-viz-paged-read-patch</code> · branch <code>feat/arch-viz-paged-read-patch</code>. Nothing changes on the dashboard itself — this is about what the arch agent can do with the pages on the <b>Visualizations</b> tab.</p>
 
-  <h2>What changes on screen</h2>
+  <h2>Before and after</h2>
   <div class="grid2">
-    <div class="card">
-      <span class="tag">Before</span>
-      <p style="margin:0 0 8px">The button knows only the agent. Double-click opens the agent; you then find the app yourself.</p>
-      <span class="btn"><span class="dot"></span><b>busi-quest</b><span class="meta">· DESKTOP-POAPPP3 · ⎇ main · available</span></span>
-      <pre>&lt;repo-agent handle="DESKTOP-POAPPP3/busi-quest"&gt;&lt;/repo-agent&gt;</pre>
+    <div class="card"><span class="tag">Before</span>
+      <table>
+        <tr><td>Read a 40 KB page</td><td>refused: “result exceeds maximum allowed tokens”; spilled to a file the arch cannot open</td></tr>
+        <tr><td>Change one line</td><td>resend the whole page — impossible without a read</td></tr>
+        <tr><td>An edit goes wrong</td><td>the old page is gone (no history)</td></tr>
+      </table>
     </div>
-    <div class="card">
-      <span class="tag after">After</span>
-      <p style="margin:0 0 8px">The button shows the app as a chip. Double-click opens the agent with that app already selected.</p>
-      <span class="btn"><span class="dot"></span><b>busi-quest</b><span class="meta">· DESKTOP-POAPPP3 · ⎇ main · available</span><span class="app">▣ admin</span></span>
-      <pre>&lt;repo-agent handle="DESKTOP-POAPPP3/busi-quest" <b>app="admin"</b>&gt;&lt;/repo-agent&gt;</pre>
+    <div class="card"><span class="tag after">After</span>
+      <table>
+        <tr><td>Read a page of any size</td><td>in parts that always fit; each reply says the total size and where the next part starts</td></tr>
+        <tr><td>Change one line</td><td><code>patch_visualization</code>: one exact text, or one element by id; the rest stays byte for byte</td></tr>
+        <tr><td>An edit goes wrong</td><td><code>restore_visualization</code>: the last 20 versions of each page are kept</td></tr>
+      </table>
     </div>
   </div>
 
-  <h2>Try it — double-click a button</h2>
+  <h2>Why the read failed — and what one reply holds now</h2>
   <div class="card">
-    <p class="sub" style="margin-bottom:6px">A mock of one agent (<code>M/shop</code>) whose apps are <code>admin</code> “Admin console” and <code>robo-fleet</code> “Robo Fleet”. The result box shows what the dashboard does.</p>
-    <div id="demo"></div>
-    <div id="result"><span class="sub">Double-click any button above.</span></div>
-    <div class="flow" id="flow" style="margin-top:12px">
-      <div class="step"><b>1 · Page (sandboxed iframe)</b><span>reads <code>handle</code> + <code>app</code>, posts <code>viz:open-agent { handle, app }</code></span></div>
-      <div class="step"><b>2 · Visualizations tab</b><span>finds the agent on the fleet, adds the app to the target</span></div>
-      <div class="step"><b>3 · Shared opener</b><span><code>openAgentHarness</code> — the one the Recurring tab calls; matches the app by id or name</span></div>
-      <div class="step"><b>4 · Agent's harness tab</b><span><code>/studio?agent=…&amp;app=…</code> → the dock selects that local app</span></div>
-    </div>
+    <div class="lbl"><span>Before: the whole page in one reply, inflated by <code>"</code>-style escapes</span><span>56,646 chars</span></div>
+    <div class="bar"><i style="width:100%; background: var(--bad)"></i></div>
+    <div class="lbl"><span>Same page, escapes removed</span><span>≈ 41,900 chars</span></div>
+    <div class="bar"><i style="width:74%; background: #d9a441"></i></div>
+    <div class="lbl"><span>After: one part (default)</span><span>≤ 24,000 chars</span></div>
+    <div class="bar"><i style="width:42.4%; background: var(--ok)"></i></div>
+    <p class="sub" style="margin:10px 0 0">Bars are to scale against the old 56,646-character reply. Two fixes: results are no longer inflated, and a page is never returned as more than one part at a time.</p>
   </div>
 
-  <h2>How a button reads</h2>
+  <h2>Try it — how the arch walks the 40,403-character page</h2>
+  <div class="card">
+    <div class="controls">
+      <button data-m="whole">read_visualization(id)</button>
+      <button data-m="next">…(offset = nextOffset)</button>
+      <button data-m="el">…(element = "node-spacex")</button>
+      <button data-m="patch">patch_visualization(find, replace)</button>
+    </div>
+    <div class="page" id="page"></div>
+    <div class="lbl" style="margin-top:4px"><span>0</span><span>the stored page — 40,403 chars</span><span>40,403</span></div>
+    <div id="say" style="margin-top:10px"><span class="sub">Pick a call above.</span></div>
+  </div>
+
+  <h2>The three tools</h2>
   <div class="card">
     <table>
-      <tr><th>You write</th><th>Button shows</th><th>Double-click</th></tr>
-      <tr><td><code>app="admin"</code> (an id the agent has)</td><td><code>▣ Admin console</code></td><td>agent opens on <b>admin</b></td></tr>
-      <tr><td><code>app="robo fleet"</code> (a name, any case)</td><td><code>▣ Robo Fleet</code></td><td>agent opens on <b>robo-fleet</b></td></tr>
-      <tr><td><code>app="ghost-app"</code> (not one of its apps)</td><td>dashed red <code>✖ ghost-app</code></td><td>agent opens without an app + “app not found” notice</td></tr>
-      <tr><td>no <code>app</code></td><td>no chip — as before</td><td>agent opens, as before</td></tr>
-      <tr><td>unknown handle</td><td>dead <code>✖ unknown agent</code>, no chip</td><td>nothing</td></tr>
-      <tr><td>agent on a machine that does not report apps (older build)</td><td>chip as written</td><td>app passed as given; the agent's dock checks it</td></tr>
+      <tr><th>Tool</th><th>Give it</th><th>It returns</th><th>Refuses when</th></tr>
+      <tr><td><code>read_visualization</code></td><td>id or title; optional <code>offset</code>, <code>length</code>, <code>element</code></td><td>the part, <code>size</code>, <code>nextOffset</code>, <code>complete</code>, an outline of elements with an id</td><td>the element id is missing or duplicated (it lists the ids the page has)</td></tr>
+      <tr><td><code>patch_visualization</code></td><td>id + <code>find</code>/<code>replace</code>, or <code>element</code>/<code>html</code></td><td>sizes before → after, the changed place as it now reads</td><td>the text is not there, occurs more than once (unless <code>all</code>), or the page changed since it was read</td></tr>
+      <tr><td><code>restore_visualization</code></td><td>id; optional <code>version</code></td><td>the kept versions, or the page put back</td><td>no such version</td></tr>
     </table>
-    <p class="sub" style="margin:10px 0 0">Scripted pages (Cytoscape graphs): <code>vizEmbed.openAgent(handle, app)</code>. The list row now reads e.g. “5 agents · 5 apps”.</p>
+    <p class="sub" style="margin:10px 0 0">Kept versions are plain files on the hub: <code>visualizations.history/&lt;id&gt;/&lt;stamp&gt;.html</code> — written for dashboard edits and deletes too, so a deleted page can still be recovered from disk.</p>
   </div>
 
-  <h2>The “Recurring tasks” visualization, corrected</h2>
+  <h2>Checked with a real arch turn (isolated lab, live untouched)</h2>
   <div class="card">
-    <p style="margin:0 0 8px">Each of its five buttons now names the app its tracking card tracks — the same value “Open harness” uses on the Recurring tab.</p>
-    <table>
-      <tr><th>Card</th><th>Agent button</th><th>Opens on app</th></tr>
-      <tr><td>Parking places scrape (nepremicnine.net)</td><td><code>DESKTOP-POAPPP3/nepremicnine-scraper</code></td><td><code>nepremicnine-web</code></td></tr>
-      <tr><td>Interviewing system</td><td><code>DESKTOP-POAPPP3/busi-quest</code></td><td><code>admin</code></td></tr>
-      <tr><td>Reservations for Booking and Airbnb</td><td><code>DESKTOP-POAPPP3/msg-platform-agent</code></td><td><code>admin</code></td></tr>
-      <tr><td>Bironext sentry</td><td><code>spacex/birokrat-architecture</code></td><td><code>console-global</code></td></tr>
-      <tr><td>FIFI robo cleaning</td><td><code>DESKTOP-POAPPP3/pers-dec</code></td><td><code>robo-fleet</code></td></tr>
-    </table>
-    <p style="margin:12px 0 4px"><b>Not live yet.</b> The page is stored in the live harness's own store, not in git, and the new attribute only works once this branch is deployed. To apply:</p>
-    <ol>
-      <li>Deploy this branch (restarts the harness — the Operator's call).</li>
-      <li>Visualizations tab → <b>Recurring tasks</b> → <b>source</b> → paste <code>.claudeweb-preview/vizapplab/recurring-fixed.html</code> → save. (Or ask the arch to <code>write_visualization</code> with it.)</li>
-      <li>Double-click each of the five buttons.</li>
-    </ol>
-  </div>
-
-  <h2>Checked in an isolated lab harness (nothing live touched)</h2>
-  <div class="grid2">
-    <figure><img class="shot" src="./img/vizapp/1-app-badges.png" alt="Buttons with app chips in the lab"><figcaption>Lab page: by id, by name, missing app (dashed red), no app, unknown agent.</figcaption></figure>
-    <figure><img class="shot" src="./img/vizapp/4-recurring-fixed-in-lab.png" alt="The corrected Recurring tasks page in the lab"><figcaption>The corrected Recurring tasks page loaded in the lab. Its agents do not exist on the lab's fleet, so the buttons are honestly dead there — the check is that each carries its app.</figcaption></figure>
-  </div>
-  <div class="card" style="margin-top:14px">
-    <table>
+    <div class="flow">
+      <div class="step"><b>1 · Seed</b>the real 40,403-char page, copied from a backup of the live store</div>
+      <div class="step"><b>2 · “Read it all”</b>2 parts, no tool error, it quoted the page's last characters</div>
+      <div class="step"><b>3 · “Change node-spacex”</b>read the element, then two patches — no whole-page write</div>
+      <div class="step"><b>4 · Compare</b>stored page = expected, byte for byte (40,403 → 40,441); original kept on disk</div>
+    </div>
+    <table style="margin-top:12px">
       <tr><th>Suite</th><th>Result</th></tr>
-      <tr><td>.NET tests</td><td><span class="pass">1132 / 1132</span></td></tr>
-      <tr><td>Client tests</td><td><span class="pass">392 / 392</span></td></tr>
-      <tr><td>Lab browser check — chips, double-click links (<code>&amp;app=admin</code>, <code>&amp;app=robo-fleet</code>), missing-app notice, scripted open, Recurring page</td><td><span class="pass">20 / 20</span></td></tr>
+      <tr><td>.NET tests</td><td><span class="pass">1145 / 1145</span></td></tr>
+      <tr><td>Lab with real arch turns (<code>.claudeweb-preview/vizreadlab/result.json</code>)</td><td><span class="pass">11 / 11</span></td></tr>
+      <tr><td>On the live harness</td><td>not yet — needs merge + deploy</td></tr>
     </table>
   </div>
 </main>
 <script>
-  const APPS = [{ id: 'admin', name: 'Admin console' }, { id: 'robo-fleet', name: 'Robo Fleet' }];
-  const CASES = [
-    { what: 'app="admin" — by id', handle: 'M/shop', app: 'admin' },
-    { what: 'app="robo fleet" — by name', handle: 'M/shop', app: 'robo fleet' },
-    { what: 'app="ghost-app" — not its app', handle: 'M/shop', app: 'ghost-app' },
-    { what: 'no app', handle: 'M/shop', app: '' },
-    { what: 'unknown agent', handle: 'nowhere/ghost', app: 'admin', dead: true },
+  const SIZE = 40403, PART = 24000, EL = [32620, 7783];
+  const page = document.getElementById('page'), say = document.getElementById('say');
+  const segs = [
+    { from: 0, to: PART, c: '#3b7dd8', t: 'part 1' },
+    { from: PART, to: EL[0], c: '#7a5bd0', t: 'part 2' },
+    { from: EL[0], to: SIZE, c: '#c96442', t: '#node-spacex' },
   ];
-  const find = (want) => { const w = want.trim().toLowerCase(); return APPS.find((a) => a.id.toLowerCase() === w) || APPS.find((a) => a.name.toLowerCase() === w) || null; };
-  const demo = document.getElementById('demo'), result = document.getElementById('result'), steps = [...document.querySelectorAll('#flow .step')];
-  let timer = null;
-  function light(upto) { clearInterval(timer); steps.forEach((s) => s.classList.remove('on')); let i = 0; timer = setInterval(() => { steps.forEach((s, k) => s.classList.toggle('on', k === i)); if (++i > upto) clearInterval(timer); }, 420); }
-  for (const c of CASES) {
-    const row = document.createElement('div'); row.className = 'demo-row';
-    const what = document.createElement('div'); what.className = 'what'; what.textContent = c.what;
-    const b = document.createElement('span'); b.className = 'btn' + (c.dead ? ' dead' : '');
-    const hit = c.app ? find(c.app) : null;
-    if (c.dead) b.textContent = '✖ unknown agent · ' + c.handle;
-    else {
-      b.innerHTML = '<span class="dot"></span><b>shop</b><span class="meta">· M · ⎇ main · available</span>';
-      if (c.app) { const chip = document.createElement('span'); chip.className = 'app' + (hit ? '' : ' missing'); chip.textContent = (hit ? '▣ ' + hit.name : '✖ ' + c.app); b.appendChild(chip); }
-    }
-    b.title = 'double-click';
-    b.addEventListener('dblclick', () => {
-      if (c.dead) { result.innerHTML = '<b>Nothing happens.</b> No fleet machine lists <code>' + c.handle + '</code>, so there is nothing to open.'; light(0); return; }
-      const url = '/studio?agent=&lt;shop id&gt;' + (hit ? '&amp;app=' + hit.id : '');
-      result.innerHTML = '<b>Opens the agent' + (hit ? ' on “' + hit.name + '”' : c.app ? ' — without an app' : '') + '.</b><div class="url">' + url + '</div>'
-        + (c.app && !hit ? '<span class="toast">app ' + c.app + ' not found on M/shop</span>' : '');
-      light(3);
-    });
-    row.append(what, b); demo.appendChild(row);
-  }
+  for (const s of segs) { const d = document.createElement('div'); d.style.flex = String(s.to - s.from); d.style.background = s.c; d.textContent = s.t; page.appendChild(d); }
+  const show = (on) => [...page.children].forEach((d, i) => d.classList.toggle('off', !on.includes(i)));
+  const MODES = {
+    whole: { on: [0], html: '<b>First call.</b> The page is larger than one part, so the reply is the first 24,000 characters plus the map:<br><code>size: 40403 · offset: 0 · length: 24000 · nextOffset: 24000 · complete: false · outline: [ … { id: "node-spacex", offset: 32620, … } ]</code>' },
+    next: { on: [1, 2], html: '<b>Second call.</b> The rest of the page:<br><code>offset: 24000 · length: 16403 · nextOffset: null</code> — null means the arch has now seen every character.' },
+    el: { on: [2], html: '<b>One element.</b> Only <code>&lt;section id="node-spacex"&gt; … &lt;/section&gt;</code>, with its position in the page — enough to copy a text exactly before patching it.' },
+    patch: { on: [2], html: '<b>One edit.</b> <code>find: "That agent is not here yet."</code> → <code>replace: "The agent is here and its lab app runs (port 47319)…"</code><br>The text must occur exactly once. Reply: <code>sizeBefore: 40403 · size: 40441 · around: "…the changed place…" · previousVersion kept</code>. Parts 1 and 2 are untouched.' },
+  };
+  document.querySelectorAll('button[data-m]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('button[data-m]').forEach((x) => x.classList.toggle('on', x === b));
+    const m = MODES[b.dataset.m]; show(m.on); say.innerHTML = m.html;
+  }));
 </script>
 </body>
 </html>

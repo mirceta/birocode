@@ -168,7 +168,7 @@ public sealed class ArchCachedPromptsTests : IDisposable
         Assert.Contains("{machine}", byName["cache_prompt"]["description"]!.GetValue<string>());
         Assert.Equal(new[] { "id" }, byName["remove_cached_prompt"]["inputSchema"]!["required"]!.AsArray().Select(n => n!.GetValue<string>()).ToArray());
         var role = ArchAgentService.RolePrompt();
-        Assert.Equal("<!-- arch-role v27 -->", ArchAgentService.RoleVersionMarker); // v27: an agent button can name a local app (openspec viz-local-app-badges); v26: visualization tools + the <repo-agent> embed (openspec visualizations-tab, fleet task 91029ef0); v24: read_goal_transcript (fleet task 0cfc51de); v23: resume_arch_goal (openspec resume-goal-in-place); v21: goal templates (openspec arch-goal-templates); v20: the memory store (openspec arch-memory-store); v19: tracking cards name their app (openspec recurring-open-local-app);
+        Assert.Equal("<!-- arch-role v28 -->", ArchAgentService.RoleVersionMarker); // v28: visualizations read in parts + patch + restore (openspec arch-viz-paged-read-patch); v27: an agent button can name a local app (openspec viz-local-app-badges); v26: visualization tools + the <repo-agent> embed (openspec visualizations-tab, fleet task 91029ef0); v24: read_goal_transcript (fleet task 0cfc51de); v23: resume_arch_goal (openspec resume-goal-in-place); v21: goal templates (openspec arch-goal-templates); v20: the memory store (openspec arch-memory-store); v19: tracking cards name their app (openspec recurring-open-local-app);
         Assert.Contains("## Cached prompts", role);
         Assert.Contains("cache_prompt(label, text, category, hint)", role);
         Assert.Contains("Never cache or remove on your own initiative", role);
