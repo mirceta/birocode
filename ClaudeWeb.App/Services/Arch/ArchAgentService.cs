@@ -245,6 +245,26 @@ public partial class ArchAgentService : IArchWakeSource
 
     public ArchStateStore.Conversation? RenameConversation(string? id, string? name) => _state.RenameConversation(KeyOrDefault(id), name);
 
+    /// <summary>Archive / unarchive a plain arch conversation (openspec arch-tab-conversation-list):
+    /// it leaves (or rejoins) the Arch tab's default list; the record and transcript are kept.
+    /// Refused for the default conversation, for one that is mid-turn or runs a goal (busy), and
+    /// for a goal conversation — a goal is archived as a goal, in Subagents.</summary>
+    public ToolOutcome SetConversationArchived(string? id, bool archived)
+    {
+        if (!IsArchKey(id) || !_state.HasConversation(id)) return new ToolOutcome(false, "not-found", $"no arch conversation \"{id}\"");
+        if (string.Equals(id, ReservedId, StringComparison.Ordinal)) return new ToolOutcome(false, "default", "the default arch conversation cannot be archived");
+        if (archived)
+        {
+            if (_state.GoalOf(id) is not null) return new ToolOutcome(false, "goal", "this conversation runs a goal — archive the goal in the Subagents tab instead");
+            if (_runs.Get(id!)?.Status == "running" || IsBusy(id)) return new ToolOutcome(false, "running", "this conversation is mid-turn — wait for it to finish (or stop it), then archive");
+        }
+        var c = _state.SetConversationArchived(id, archived, Now());
+        if (c is null) return new ToolOutcome(false, "not-found", $"no arch conversation \"{id}\"");
+        _logger.Info($"[ARCH] conversation {(archived ? "archived" : "unarchived")}: {c.Id} \"{c.Name}\"");
+        return new ToolOutcome(true, archived ? "archived" : "unarchived",
+            archived ? $"\"{c.Name}\" archived — hidden from the default list; its transcript is kept" : $"\"{c.Name}\" is back in the list", c);
+    }
+
     /// <summary>Removes a non-default conversation: its loop slot is cleared, its
     /// running turn (if any) stopped, its record dropped. The transcript stays on disk.</summary>
     public bool DeleteConversation(string? id)
@@ -3258,6 +3278,7 @@ public partial class ArchAgentService : IArchWakeSource
             return (false, "the arch agent is mid-turn; wait for it to finish", null);
         var sessionId = ResolveArchSessionId(key);
         var sendText = text.Trim();
+        _state.TouchConversation(key, Now()); // the Arch tab's list: active now, and no longer archived
         _loops.SetPending(key, null);
         // Only the Operator's own message resumes a stopped loop (openspec arch-standing-loop);
         // a goal summary (actor goal) is the harness talking, not them.

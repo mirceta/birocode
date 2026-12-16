@@ -1,65 +1,71 @@
-// Understanding app for openspec visualizations-tab (fleet task 91029ef0). Build-less, relative URLs only.
-(function () {
-  // ---- nav ----
-  const nav = document.getElementById('nav');
-  nav.addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-view]'); if (!b) return;
-    nav.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
-    document.querySelectorAll('main > section').forEach((s) => s.classList.toggle('on', s.id === b.dataset.view));
-  });
+// The Arch tab's conversation list (openspec arch-tab-conversation-list) — a small working model.
+const $ = (id) => document.getElementById(id);
+document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('#nav button').forEach((x) => x.classList.toggle('on', x === b));
+  document.querySelectorAll('main section').forEach((s) => s.classList.toggle('on', s.id === b.dataset.s));
+}));
 
-  // ---- protocol flow ----
-  const steps = [
-    { say: { page: 'runtime scans: 3 <repo-agent>, 1 <board-card>' }, lit: ['n-page'], text: '1 · The page loads. The injected runtime finds every <repo-agent handle> and <board-card> and renders each as a "resolving…" button.' },
-    { say: { page: 'postMessage viz:resolve { handles: [3], cards: [1] }', tab: 'message from MY iframe? type known? → yes' }, lit: ['n-page', 'a1', 'n-tab'], text: '2 · page → tab: viz:resolve with the handles and card refs. The tab checks the source is its own iframe\'s window and the type is one of the three it knows.' },
-    { say: { tab: 'resolveHandles(fleet) · resolveCards(board)', fleet: 'the fleet status the tab polls anyway (5 s) + the board (15 s, only while cards are asked)' }, lit: ['n-tab', 'a2', 'n-fleet'], text: '3 · The tab answers from what it already has: the fleet status (handle → machine + agent: name, branch, availability, running, hue, mark) and the board (ref → title, column). An unknown handle → null.' },
-    { say: { tab: 'postMessage viz:state { agents, cards }', page: 'paints: dot · name · machine · ⎇ branch · availability; null → ✖ unknown agent' }, lit: ['n-tab', 'a1', 'n-page'], text: '4 · tab → page: viz:state. The runtime paints every button — the Kanban legs\' facts, the shared machine/repo hues — and the dead state for every null. This message is re-sent on every fleet poll, so the dot and branch stay live.' },
-    { say: { page: 'dblclick → postMessage viz:open-agent { handle }', tab: 'targetOfHandle → { sourceId, repoId, label }' }, lit: ['n-page', 'a1', 'n-tab'], text: '5 · The Operator double-clicks a live button. page → tab: viz:open-agent with the handle. The tab resolves it to the opener\'s { sourceId, repoId, label }.' },
-    { say: { open: 'openAgentHarness(target, fleet) → the agent\'s own tab (this machine or a peer), or an announced reason' }, lit: ['n-tab', 'a3', 'n-open'], good: ['n-open'], text: '6 · The SAME function the Kanban legs and Fleet Status chips call opens the agent\'s harness tab at its dock deep link — cross-machine too — or announces why it could not. Nothing in the page ever touched the harness.' },
-  ];
-  const stepsEl = document.getElementById('steps');
-  steps.forEach((s, i) => { const d = document.createElement('div'); d.textContent = s.text; d.dataset.i = i; stepsEl.appendChild(d); });
-  const defaults = { page: 'loads; the injected runtime scans for <repo-agent> and <board-card>', tab: 'waiting', fleet: 'polled every 5 s / 15 s', open: 'idle' };
-  let cur = -1, timer = null;
-  function paint() {
-    ['n-page', 'n-tab', 'n-fleet', 'n-open'].forEach((id) => document.getElementById(id).classList.remove('lit', 'good'));
-    ['a1', 'a2', 'a3'].forEach((id) => document.getElementById(id).classList.remove('lit'));
-    Object.keys(defaults).forEach((k) => { document.getElementById('s-' + k).textContent = defaults[k]; });
-    stepsEl.querySelectorAll('div').forEach((d) => d.classList.toggle('on', Number(d.dataset.i) === cur));
-    if (cur < 0) return;
-    const s = steps[cur];
-    (s.lit || []).forEach((id) => document.getElementById(id).classList.add('lit'));
-    (s.good || []).forEach((id) => document.getElementById(id).classList.add('good'));
-    Object.entries(s.say).forEach(([k, v]) => { document.getElementById('s-' + k).textContent = v; });
+const HOUR = 60;
+let convs = [
+  { id: 'main', name: 'Arch agent', isDefault: true, quietMin: 0, archived: false },
+  { id: 'a', name: 'Release notes draft', quietMin: 4, archived: false },
+  { id: 'b', name: 'Fleet naming', quietMin: 5 * HOUR, archived: false },
+  { id: 'c', name: 'Pricing ideas', quietMin: 26 * HOUR, archived: false },
+];
+let filter = 'active';
+let sel = 'main';
+let n = 0;
+
+const isActive = (c) => !c.archived && (c.isDefault || c.quietMin < HOUR);
+const shownRows = () => convs.filter((c) => (filter === 'archived' ? c.archived : filter === 'all' ? !c.archived : isActive(c)));
+const ago = (m) => (m < 1 ? 'now' : m < HOUR ? `${m} min ago` : m < 48 * HOUR ? `${Math.floor(m / HOUR)} h ago` : `${Math.floor(m / HOUR / 24)} d ago`);
+
+function render(hint) {
+  const more = convs.filter((c) => !c.archived).length - convs.filter(isActive).length;
+  const archived = convs.filter((c) => c.archived).length;
+  const seg = [['active', 'Active'], ['all', `All${more ? ` · ${more} more` : ''}`]];
+  if (archived || filter === 'archived') seg.push(['archived', `Archived${archived ? ` · ${archived}` : ''}`]);
+  $('seg').innerHTML = seg.map(([k, l]) => `<button data-f="${k}" class="${filter === k ? 'on' : ''}">${l}</button>`).join('');
+  const rows = shownRows();
+  $('count').textContent = rows.length;
+  $('rows').innerHTML = rows.map((c) => `
+    <div class="row ${sel === c.id ? 'on' : ''}" data-row="${c.id}">
+      <span class="dot"></span>
+      <span class="t">${c.name}<div class="m"><span class="badge">${c.isDefault ? 'main' : c.archived ? 'archived' : 'idle'}</span>${c.isDefault ? '' : ' ' + ago(c.quietMin)}</div></span>
+      ${c.isDefault ? '' : `<button class="act" data-arch="${c.id}">${c.archived ? 'unarchive' : 'archive'}</button>`}
+    </div>`).join('') || '<div class="ghost" style="padding:10px">Nothing here.</div>';
+  const cur = convs.find((c) => c.id === sel) || convs[0];
+  $('conv').innerHTML = `<h3>${cur.name}</h3>
+    <div class="ghost">${cur.isDefault ? 'The default conversation: always first, never archived.' : cur.archived ? 'Archived. It stays open here until you pick another; sending a message brings it back.' : 'The same Arch view as before: chat, tools, history, loops.'}</div>
+    <div class="composer">Tell the arch agent… <button class="act" data-send="${cur.id}" style="float:right">Send a message</button></div>`;
+  $('hint').textContent = hint || 'Click a row to open it. Try: archive “Release notes draft”, look under Archived, then send a message to it.';
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  if (t.dataset.f) { filter = t.dataset.f; render(); return; }
+  if (t.dataset.arch) {
+    const c = convs.find((x) => x.id === t.dataset.arch);
+    c.archived = !c.archived;
+    render(c.archived ? `“${c.name}” is archived: it left Active and All and shows only under Archived. Nothing was deleted.` : `“${c.name}” is back in the list.`);
+    return;
   }
-  function step() { cur = (cur + 1) % steps.length; paint(); }
-  document.getElementById('step').onclick = () => { clearInterval(timer); timer = null; step(); };
-  document.getElementById('reset').onclick = () => { clearInterval(timer); timer = null; cur = -1; paint(); };
-  document.getElementById('play').onclick = () => { if (timer) { clearInterval(timer); timer = null; return; } cur = -1; step(); timer = setInterval(() => { step(); if (cur === steps.length - 1) { clearInterval(timer); timer = null; } }, 2600); };
-  paint();
-
-  // ---- safety fences ----
-  const fs = document.getElementById('f-sandbox'), fc = document.getElementById('f-csp');
-  function fences() {
-    const on = { sandbox: fs.checked, csp: fc.checked };
-    document.querySelectorAll('#attempts li').forEach((li) => {
-      const needs = li.dataset.needs.split(' ');
-      li.classList.remove('blocked', 'open', 'allowed');
-      if (needs[0] === 'none') { li.classList.add('allowed'); return; }
-      const stopped = needs.some((n) => on[n]);
-      li.classList.add(stopped ? 'blocked' : 'open');
-    });
+  if (t.dataset.send) {
+    const c = convs.find((x) => x.id === t.dataset.send);
+    const was = c.archived;
+    c.quietMin = 0; c.archived = false;
+    if (filter === 'archived') filter = 'active';
+    render(was ? `A new turn in an archived conversation brings it back: “${c.name}” is Active again.` : `“${c.name}” was just used, so it counts as Active for the next hour.`);
+    return;
   }
-  fs.onchange = fences; fc.onchange = fences; fences();
-
-  // ---- try the states ----
-  const sent = document.getElementById('sent');
-  document.querySelectorAll('#try .vb').forEach((b) => {
-    b.addEventListener('dblclick', () => {
-      if (b.classList.contains('dead')) { sent.textContent = 'dead button: nothing is sent — there is no agent to open.'; return; }
-      if (b.classList.contains('pending')) { sent.textContent = 'still resolving: nothing is sent until the tab has answered.'; return; }
-      const h = b.getAttribute('title').split(' · ')[0];
-      sent.textContent = `page → tab: postMessage({ type: 'viz:open-agent', handle: '${h}' }) → the tab calls openAgentHarness({ sourceId, repoId, label }) — the Kanban legs' call.`;
-    });
-  });
-})();
+  if (t.id === 'new') {
+    const c = { id: 'n' + (++n), name: `New conversation ${n}`, quietMin: 0, archived: false };
+    convs = [convs[0], c, ...convs.slice(1)];
+    sel = c.id; filter = filter === 'archived' ? 'active' : filter;
+    render('＋ New creates the conversation and opens it on the right. It used to be a ＋ in the toolbar.');
+    return;
+  }
+  const row = t.closest('[data-row]');
+  if (row) { sel = row.dataset.row; render(); }
+});
+render();

@@ -5,14 +5,15 @@
 
 const enc = encodeURIComponent;
 
-/** The arch: rows are /api/arch/conversations' conversations (goal inside). The default. */
+/** The arch: rows are /api/arch/conversations' GOAL conversations (goal inside). The default.
+ * Plain conversations are listed by the Arch tab instead (openspec arch-tab-conversation-list). */
 export const archOwner = {
   kind: 'arch',
   // Archiving (fix/remove-goal-conversation-cap) is an arch-goal concept: a finished goal is
   // filed away via /arch/goals/<id>/archive. Repo-agent subagents have no archive.
   canArchive: true,
   listPath: '/arch/conversations',
-  rowsOf: (r) => (Array.isArray(r?.conversations) ? r.conversations : null),
+  rowsOf: (r) => (Array.isArray(r?.conversations) ? r.conversations.filter((c) => c && c.goal) : null),
   goalPath: (goalId, what) => `/arch/goals/${enc(goalId)}/${what}`,
   stepPath: (goalId, index) => `/arch/goals/${enc(goalId)}/steps/${index}`,
   storageKey: (k) => `manageapp.${k}`,
