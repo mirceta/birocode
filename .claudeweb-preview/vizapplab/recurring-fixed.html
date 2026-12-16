@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Recurring tasks</title>
+<style>
+  :root { color-scheme: light dark; --bd: #c9c2b6; --mut: #6b6b66; --acc: #c96442; --card: rgba(255,255,255,.55); --track: #0b8f8a; --ok: #1f9d55; }
+  @media (prefers-color-scheme: dark) { :root { --bd: #3a3f4a; --mut: #a9b0bb; --acc: #e08a6a; --card: rgba(255,255,255,.04); --track: #0fa39d; --ok: #3ecf7a; } }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; padding: 18px 22px 28px; font: 14px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; overflow-x: hidden; }
+  h1 { margin: 0 0 2px; font-size: 20px; } .sub { color: var(--mut); margin: 0 0 12px; max-width: 1050px; }
+  .summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+  .pill { border: 1px solid var(--bd); border-radius: 999px; padding: 2px 12px; font-size: 12px; background: var(--card); }
+  .pill b { color: var(--acc); }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 1200px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .job { display: grid; grid-template-rows: subgrid; grid-row: span 5; row-gap: 6px; border: 1px solid var(--bd); border-left: 6px solid var(--track); border-radius: 10px; padding: 10px 12px; background: var(--card); min-width: 0; overflow: hidden; }
+  .job > * { min-width: 0; max-width: 100%; }
+  .job h2 { margin: 0; font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+  .tags { display: flex; flex-wrap: wrap; gap: 5px; align-self: start; }
+  .tag { display: inline-block; border-radius: 6px; padding: 1px 8px; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: #fff; }
+  .tag.track { background: var(--track); } .tag.on { background: var(--ok); }
+  .tag.who { background: transparent; color: var(--mut); border: 1px solid var(--bd); font-weight: 700; }
+  .desc { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+  .desc.thin { color: var(--mut); font-style: italic; }
+  .rows { font-size: 12.5px; align-self: end; }
+  .row { display: grid; grid-template-columns: 74px minmax(0, 1fr); column-gap: 8px; padding: 1px 0; }
+  .row .k { color: var(--mut); white-space: nowrap; } .row .v { min-width: 0; overflow-wrap: anywhere; }
+  .row code { font-size: 11.5px; }
+  repo-agent { display: block; min-width: 0; max-width: 100%; overflow: hidden; }
+  .note { color: var(--mut); font-size: 12px; margin-top: 16px; max-width: 1050px; }
+</style>
+</head>
+<body>
+<h1>Recurring tasks</h1>
+<p class="sub">Everything on the Recurring tab, as read on 2026-12-16. All five are tracking-only: each job already runs by itself inside one of the agent's apps, nothing is scheduled and nothing is ever sent to the agent. Buttons are live — double-click one to open that agent straight on the app the job runs in, exactly like “Open harness” on the Recurring tab.</p>
+
+<div class="summary">
+  <span class="pill"><b>5</b> recurring cards</span>
+  <span class="pill"><b>5</b> tracking-only</span>
+  <span class="pill"><b>0</b> scheduled prompts</span>
+  <span class="pill"><b>5</b> enabled</span>
+  <span class="pill"><b>0</b> need attention</span>
+  <span class="pill">hub <b>4</b> · spacex <b>1</b></span>
+</div>
+
+<div class="grid">
+  <section class="job">
+    <h2>Parking places scrape (nepremicnine.net)</h2>
+    <div class="tags"><span class="tag track">Tracking</span><span class="tag on">Enabled</span><span class="tag who">added by arch</span></div>
+    <p class="desc">The nepremicnine_scraper app scrapes parking places from nepremicnine.net on its own, inside the app.</p>
+    <repo-agent handle="DESKTOP-POAPPP3/nepremicnine-scraper" app="nepremicnine-web"></repo-agent>
+    <div class="rows">
+      <div class="row"><span class="k">Computer</span><span class="v">hub (DESKTOP-POAPPP3)</span></div>
+      <div class="row"><span class="k">Runs in app</span><span class="v"><code>nepremicnine-web</code></span></div>
+      <div class="row"><span class="k">Runs</span><span class="v">none recorded — not run from here</span></div>
+    </div>
+  </section>
+
+  <section class="job">
+    <h2>Interviewing system</h2>
+    <div class="tags"><span class="tag track">Tracking</span><span class="tag on">Enabled</span><span class="tag who">added by arch</span></div>
+    <p class="desc">Distributes questions to people and collects their answers; runs by itself inside the busi-quest agent's own app.</p>
+    <repo-agent handle="DESKTOP-POAPPP3/busi-quest" app="admin"></repo-agent>
+    <div class="rows">
+      <div class="row"><span class="k">Computer</span><span class="v">hub (DESKTOP-POAPPP3)</span></div>
+      <div class="row"><span class="k">Runs in app</span><span class="v"><code>admin</code></span></div>
+      <div class="row"><span class="k">Runs</span><span class="v">none recorded — not run from here</span></div>
+    </div>
+  </section>
+
+  <section class="job">
+    <h2>Reservations for Booking and Airbnb</h2>
+    <div class="tags"><span class="tag track">Tracking</span><span class="tag on">Enabled</span><span class="tag who">added by arch</span></div>
+    <p class="desc">Reservation handling for Booking.com and Airbnb; runs by itself inside msg-platform-agent's admin app.</p>
+    <repo-agent handle="DESKTOP-POAPPP3/msg-platform-agent" app="admin"></repo-agent>
+    <div class="rows">
+      <div class="row"><span class="k">Computer</span><span class="v">hub (DESKTOP-POAPPP3)</span></div>
+      <div class="row"><span class="k">Runs in app</span><span class="v"><code>admin</code></span></div>
+      <div class="row"><span class="k">Runs</span><span class="v">none recorded — not run from here</span></div>
+    </div>
+  </section>
+
+  <section class="job">
+    <h2>Bironext sentry</h2>
+    <div class="tags"><span class="tag track">Tracking</span><span class="tag on">Enabled</span><span class="tag who">added by Operator</span></div>
+    <p class="desc thin">"The command center" — the card says no more than this.</p>
+    <repo-agent handle="spacex/birokrat-architecture" app="console-global"></repo-agent>
+    <div class="rows">
+      <div class="row"><span class="k">Computer</span><span class="v">spacex</span></div>
+      <div class="row"><span class="k">Runs in app</span><span class="v"><code>console-global</code></span></div>
+      <div class="row"><span class="k">Runs</span><span class="v">none recorded — not run from here</span></div>
+    </div>
+  </section>
+
+  <section class="job">
+    <h2>FIFI robo cleaning</h2>
+    <div class="tags"><span class="tag track">Tracking</span><span class="tag on">Enabled</span><span class="tag who">added by Operator</span></div>
+    <p class="desc thin">"Fifi clean" — the card says no more than this.</p>
+    <repo-agent handle="DESKTOP-POAPPP3/pers-dec" app="robo-fleet"></repo-agent>
+    <div class="rows">
+      <div class="row"><span class="k">Computer</span><span class="v">hub (DESKTOP-POAPPP3)</span></div>
+      <div class="row"><span class="k">Runs in app</span><span class="v"><code>robo-fleet</code></span></div>
+      <div class="row"><span class="k">Runs</span><span class="v">none recorded — not run from here</span></div>
+    </div>
+  </section>
+</div>
+
+<p class="note">A snapshot, not live: this page does not update when a card on the Recurring tab changes — ask the arch to refresh it. Whether each job is actually working inside its app is not shown here; the harness records no runs for tracking cards. The cards on the Recurring tab are untouched. Authored by the arch with <code>write_visualization</code>.</p>
+</body>
+</html>

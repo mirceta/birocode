@@ -1,0 +1,171 @@
+{
+ "checks": [
+  {
+   "name": "logs in",
+   "ok": true
+  },
+  {
+   "name": "the self repo is registered",
+   "ok": true,
+   "detail": "Claude Web (this app)"
+  },
+  {
+   "name": "the fleet status lists the agent's two apps",
+   "ok": true,
+   "detail": "[{\"id\":\"admin\",\"name\":\"Admin console\"},{\"id\":\"robo-fleet\",\"name\":\"Robo Fleet\"},{\"id\":\"understanding\",\"name\":\"Understanding\"},{\"id\":\"goal\",\"name\":\"Goal\"},{\"id\":\"lab\",\"name\":\"Agentic Engineering Lab\"},{\"id\":\"events-feed\",\"name\":\"Harness Event Feed\"}]"
+  },
+  {
+   "name": "embeds count the app buttons",
+   "ok": true,
+   "detail": "{\"agents\":5,\"cards\":0,\"apps\":4}"
+  },
+  {
+   "name": "the corrected Recurring tasks page declares 5 agents, 5 apps",
+   "ok": true,
+   "detail": "{\"agents\":5,\"cards\":0,\"apps\":5}"
+  },
+  {
+   "name": "the list row says \"5 agents · 4 apps\"",
+   "ok": true,
+   "detail": "Lab app badgesedited just now · 5 agents · 4 appsrenamesourcedelete"
+  },
+  {
+   "name": "app by id: chip shows the app's name",
+   "ok": true,
+   "detail": "{\"state\":\"idle\",\"app\":\"admin\",\"appState\":\"ok\",\"chip\":\"▣ Admin console\",\"title\":\"DESKTOP-POAPPP3/claude-web-this-app (Claude Web (this app)) · on feat/viz-local-app-badges · unmanaged · double-click: open this agent on its app \\\"Admin console\\\"\"}"
+  },
+  {
+   "name": "app by name (case-insensitive): chip shows the app's name",
+   "ok": true,
+   "detail": "{\"state\":\"idle\",\"app\":\"robo fleet\",\"appState\":\"ok\",\"chip\":\"▣ Robo Fleet\",\"title\":\"DESKTOP-POAPPP3/claude-web-this-app (Claude Web (this app)) · on feat/viz-local-app-badges · unmanaged · double-click: open this agent on its app \\\"Robo Fleet\\\"\"}"
+  },
+  {
+   "name": "an app the agent does not have: dashed-red \"✖\" chip, agent still live",
+   "ok": true,
+   "detail": "{\"state\":\"idle\",\"app\":\"ghost-app\",\"appState\":\"missing\",\"chip\":\"✖ ghost-app\",\"title\":\"DESKTOP-POAPPP3/claude-web-this-app (Claude Web (this app)) · on feat/viz-local-app-badges · unmanaged · app \\\"ghost-app\\\" is not one of this agent's local apps — double-click opens the agent without it\"}"
+  },
+  {
+   "name": "no app attribute: no chip (unchanged button)",
+   "ok": true,
+   "detail": "{\"state\":\"idle\",\"app\":null,\"appState\":null,\"chip\":null,\"title\":\"DESKTOP-POAPPP3/claude-web-this-app (Claude Web (this app)) · on feat/viz-local-app-badges · unmanaged · double-click: open this agent\"}"
+  },
+  {
+   "name": "unknown agent stays dead, no app chip",
+   "ok": true,
+   "detail": "{\"state\":\"dead\",\"app\":\"admin\",\"appState\":null,\"chip\":null,\"title\":\"unknown agent: no fleet machine lists \\\"nowhere/ghost\\\"\"}"
+  },
+  {
+   "name": "the tooltip says where a double-click lands",
+   "ok": true,
+   "detail": "DESKTOP-POAPPP3/claude-web-this-app (Claude Web (this app)) · on feat/viz-local-app-badges · unmanaged · double-click: open this agent on its app \"Admin console\""
+  },
+  {
+   "name": "double-click (app by id) opens the agent ON the app: …&app=admin",
+   "ok": true,
+   "detail": "{\"urls\":[\"about:blank\",\"http://127.0.0.1:5313/studio?agent=52322eee44404a3bb20aed917e500a7c&app=admin\",\"http://127.0.0.1:5313/studio?agent=52322eee44404a3bb20aed917e500a7c&app=admin\"],\"announced\":[{\"key\":\"|52322eee44404a3bb20aed917e500a7c\",\"label\":\"DESKTOP-POAPPP3/claude-web-this-app\",\"name\":\"birocode-agent-_52322eee44404a3bb20aed917e500a7c\",\"url\":\"/studio?agent=52322eee44404a3bb20aed917e500a7c&app=admin\",\"result\":\"opened\"}]}"
+  },
+  {
+   "name": "double-click (app by name) resolves to its id: …&app=robo-fleet",
+   "ok": true,
+   "detail": "{\"urls\":[\"about:blank\",\"http://127.0.0.1:5313/studio?agent=52322eee44404a3bb20aed917e500a7c&app=robo-fleet\",\"http://127.0.0.1:5313/studio?agent=52322eee44404a3bb20aed917e500a7c&app=robo-fleet\"],\"announced\":[{\"key\":\"|52322eee44404a3bb20aed917e500a7c\",\"label\":\"DESKTOP-POAPPP3/claude-web-this-app\",\"name\":\"birocode-agent-_52322eee44404a3bb20aed917e500a7c\",\"url\":\"/studio?agent=52322eee44404a3bb20aed917e500a7c&app=robo-fleet\",\"result\":\"opened\"}]}"
+  },
+  {
+   "name": "missing app: the agent still opens, without an app, and the dashboard says \"app-missing\"",
+   "ok": true,
+   "detail": "{\"urls\":[\"about:blank\",\"http://127.0.0.1:5313/studio?agent=52322eee44404a3bb20aed917e500a7c\",\"http://127.0.0.1:5313/studio?agent=52322eee44404a3bb20aed917e500a7c\"],\"announced\":[{\"key\":\"|52322eee44404a3bb20aed917e500a7c\",\"label\":\"DESKTOP-POAPPP3/claude-web-this-app\",\"url\":\"/studio?agent=52322eee44404a3bb20aed917e500a7c\",\"result\":\"app-missing\",\"app\":\"ghost-app\",\"machine\":\"DESKTOP-POAPPP3\"},{\"key\":\"|52322eee44404a3bb20aed917e500a7c\",\"label\":\"DESKTOP-POAPPP3/claude-web-this-app\",\"name\":\"birocode-age"
+  },
+  {
+   "name": "no app: opens the agent as before (no app in the link)",
+   "ok": true,
+   "detail": "{\"urls\":[\"about:blank\",\"http://127.0.0.1:5313/studio?agent=52322eee44404a3bb20aed917e500a7c\",\"http://127.0.0.1:5313/studio?agent=52322eee44404a3bb20aed917e500a7c\"],\"announced\":[{\"key\":\"|52322eee44404a3bb20aed917e500a7c\",\"label\":\"DESKTOP-POAPPP3/claude-web-this-app\",\"name\":\"birocode-agent-_52322eee44404a3bb20aed917e500a7c\",\"url\":\"/studio?agent=52322eee44404a3bb20aed917e500a7c\",\"result\":\"opened\"}]}"
+  },
+  {
+   "name": "unknown agent: double-click does nothing",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "vizEmbed.openAgent(handle, app) opens on the app too",
+   "ok": true,
+   "detail": "{\"urls\":[\"about:blank\",\"http://127.0.0.1:5313/studio?agent=52322eee44404a3bb20aed917e500a7c&app=admin\",\"http://127.0.0.1:5313/studio?agent=52322eee44404a3bb20aed917e500a7c&app=admin\"],\"announced\":[{\"key\":\"|52322eee44404a3bb20aed917e500a7c\",\"label\":\"DESKTOP-POAPPP3/claude-web-this-app\",\"name\":\"birocode-agent-_52322eee44404a3bb20aed917e500a7c\",\"url\":\"/studio?agent=52322eee44404a3bb20aed917e500a7c&app=admin\",\"result\":\"opened\"}]}"
+  },
+  {
+   "name": "Recurring tasks page: each of the 5 buttons names the app its card tracks",
+   "ok": true,
+   "detail": "[{\"handle\":\"DESKTOP-POAPPP3/nepremicnine-scraper\",\"app\":\"nepremicnine-web\",\"state\":\"dead\"},{\"handle\":\"DESKTOP-POAPPP3/busi-quest\",\"app\":\"admin\",\"state\":\"dead\"},{\"handle\":\"DESKTOP-POAPPP3/msg-platform-agent\",\"app\":\"admin\",\"state\":\"dead\"},{\"handle\":\"spacex/birokrat-architecture\",\"app\":\"console-global\",\"state\":\"dead\"},{\"handle\":\"DESKTOP-POAPPP3/pers-dec\",\"app\":\"robo-fleet\",\"state\":\"dead\"}]"
+  },
+  {
+   "name": "no page errors",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "dock": 200,
+ "buttons": {
+  "a1": {
+   "state": "idle",
+   "app": "admin",
+   "appState": "ok",
+   "chip": "▣ Admin console",
+   "title": "DESKTOP-POAPPP3/claude-web-this-app (Claude Web (this app)) · on feat/viz-local-app-badges · unmanaged · double-click: open this agent on its app \"Admin console\""
+  },
+  "a2": {
+   "state": "idle",
+   "app": "robo fleet",
+   "appState": "ok",
+   "chip": "▣ Robo Fleet",
+   "title": "DESKTOP-POAPPP3/claude-web-this-app (Claude Web (this app)) · on feat/viz-local-app-badges · unmanaged · double-click: open this agent on its app \"Robo Fleet\""
+  },
+  "a3": {
+   "state": "idle",
+   "app": "ghost-app",
+   "appState": "missing",
+   "chip": "✖ ghost-app",
+   "title": "DESKTOP-POAPPP3/claude-web-this-app (Claude Web (this app)) · on feat/viz-local-app-badges · unmanaged · app \"ghost-app\" is not one of this agent's local apps — double-click opens the agent without it"
+  },
+  "a4": {
+   "state": "idle",
+   "app": null,
+   "appState": null,
+   "chip": null,
+   "title": "DESKTOP-POAPPP3/claude-web-this-app (Claude Web (this app)) · on feat/viz-local-app-badges · unmanaged · double-click: open this agent"
+  },
+  "a5": {
+   "state": "dead",
+   "app": "admin",
+   "appState": null,
+   "chip": null,
+   "title": "unknown agent: no fleet machine lists \"nowhere/ghost\""
+  }
+ },
+ "openedUrl": "http://127.0.0.1:5313/studio/agent",
+ "recurring": [
+  {
+   "handle": "DESKTOP-POAPPP3/nepremicnine-scraper",
+   "app": "nepremicnine-web",
+   "state": "dead"
+  },
+  {
+   "handle": "DESKTOP-POAPPP3/busi-quest",
+   "app": "admin",
+   "state": "dead"
+  },
+  {
+   "handle": "DESKTOP-POAPPP3/msg-platform-agent",
+   "app": "admin",
+   "state": "dead"
+  },
+  {
+   "handle": "spacex/birokrat-architecture",
+   "app": "console-global",
+   "state": "dead"
+  },
+  {
+   "handle": "DESKTOP-POAPPP3/pers-dec",
+   "app": "robo-fleet",
+   "state": "dead"
+  }
+ ],
+ "passed": 20,
+ "total": 20
+}

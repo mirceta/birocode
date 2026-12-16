@@ -8,7 +8,7 @@ import { repoKey } from '../components/taskgraph/graphColors.js';
 export const MSG = Object.freeze({
   resolve: 'viz:resolve',      // page → tab: { handles: [...], cards: [...] }
   state: 'viz:state',          // tab → page: { agents: { [handle]: row|null }, cards: { [ref]: row|null } }
-  openAgent: 'viz:open-agent', // page → tab: { handle }
+  openAgent: 'viz:open-agent', // page → tab: { handle, app? } — app = one of the agent's local apps (id or name)
   openCard: 'viz:open-card',   // page → tab: { id }
 });
 
@@ -68,6 +68,9 @@ export function agentRowOf(machine, agent, colors = null) {
     repoHue: colors?.repoHue ? colors.repoHue(rk) : null,
     glyph: mark?.glyph || null,
     monogram: mark?.monogram || null,
+    // The agent's local apps, so a button that names one can show it (openspec viz-local-app-badges).
+    // null = this machine's build does not report apps — the page then shows the app as written.
+    apps: Array.isArray(agent.apps) ? agent.apps.filter((x) => x && x.id).map((x) => ({ id: String(x.id), name: String(x.name || x.id) })) : null,
   };
 }
 
@@ -89,10 +92,19 @@ export function resolveHandles(fleet, handles, colors = null) {
   return out;
 }
 
-/** The fleet agent a handle names (for the opener): `{ sourceId, repoId, label }` or null. */
-export function targetOfHandle(fleet, handle) {
+/**
+ * The fleet agent a handle names (for the opener): `{ sourceId, repoId, label }` or null. With an
+ * `app` (a local app's id or name) the target carries it, so the shared opener lands the agent ON
+ * that app — the Recurring tab's "Open harness" (openspec viz-local-app-badges). The opener does
+ * the matching and the "app is missing" notice; an empty app is simply no app.
+ */
+export function targetOfHandle(fleet, handle, app = null) {
   const row = resolveHandles(fleet, [handle])[normHandle(handle)];
-  return row ? { sourceId: row.sourceId, repoId: row.repoId, label: row.handle } : null;
+  if (!row) return null;
+  const target = { sourceId: row.sourceId, repoId: row.repoId, label: row.handle };
+  const want = typeof app === 'string' ? app.trim().slice(0, 200) : '';
+  if (want) target.app = want;
+  return target;
 }
 
 /** A card's column label from its status, the Kanban's own names. */

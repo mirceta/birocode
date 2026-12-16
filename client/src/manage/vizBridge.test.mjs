@@ -55,6 +55,22 @@ test('the opener target is { sourceId, repoId, label } — the Kanban legs\' cal
   assert.deepEqual(targetOfHandle(fleet, 'laptop_pisarna/prg'), { sourceId: 'src-lap', repoId: 'r9', label: 'laptop_pisarna/prg' });
 });
 
+test('an app on the open request rides the target; none means none', () => {
+  assert.deepEqual(targetOfHandle(fleet, 'laptop_pisarna/prg', ' admin '), { sourceId: 'src-lap', repoId: 'r9', label: 'laptop_pisarna/prg', app: 'admin' });
+  assert.equal('app' in targetOfHandle(fleet, 'laptop_pisarna/prg', ''), false);
+  assert.equal('app' in targetOfHandle(fleet, 'laptop_pisarna/prg', null), false);
+  assert.equal('app' in targetOfHandle(fleet, 'laptop_pisarna/prg', { evil: 1 }), false, 'only a string names an app');
+  assert.equal(targetOfHandle(fleet, 'nobody/none', 'admin'), null, 'an unknown agent stays unopenable');
+});
+
+test('a row lists the agent\'s local apps, or null when its machine does not report them', () => {
+  const m = fleet.machines[0];
+  assert.equal(agentRowOf(m, m.agents[0]).apps, null);
+  const withApps = { ...m.agents[0], apps: [{ id: 'admin', name: 'Admin' }, { id: 'web' }, null, { name: 'no id' }] };
+  assert.deepEqual(agentRowOf(m, withApps).apps, [{ id: 'admin', name: 'Admin' }, { id: 'web', name: 'web' }]);
+  assert.deepEqual(agentRowOf(m, { ...m.agents[0], apps: [] }).apps, []);
+});
+
 test('colours and the mark come from the shared palette when it is given', () => {
   const colors = { machineHue: (mk) => (mk === 'self' ? 212 : 28), repoHue: () => 140, mark: () => ({ glyph: '●', monogram: 'DQ·wfa' }) };
   const row = agentRowOf(fleet.machines[0], fleet.machines[0].agents[0], colors);
