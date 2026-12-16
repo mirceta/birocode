@@ -797,3 +797,55 @@ code {
   color: var(--ink); font-weight: 600;
   box-shadow: inset 0 0 0 1px var(--edge);
 }
+
+/* ---- "Past 5 agents" topic (scaling-topic.js) ---- */
+.ge-seg { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 10px; }
+.ge-seg__btn {
+  background: var(--panel); color: var(--ink); border: 1px solid var(--edge);
+  border-radius: var(--radius-sm); padding: 8px 14px; cursor: pointer; font: inherit; text-align: left;
+}
+.ge-seg__btn b { display: block; font-size: 14px; }
+.ge-seg__btn span { font-size: 12px; color: var(--ink-dim); }
+.ge-seg__btn.is-active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+.ge-stage { background: var(--panel); border: 1px solid var(--edge); border-radius: var(--radius); padding: 8px; }
+.ge-svg { display: block; width: 100%; height: auto; max-height: 340px; }
+.ge-node { fill: var(--panel-2); stroke: var(--edge); stroke-width: 1.5; }
+.ge-node.is-you { fill: color-mix(in srgb, var(--accent) 30%, var(--panel-2)); stroke: var(--accent); }
+.ge-node.is-lead { stroke: var(--req); }
+.ge-node.is-job { stroke: var(--res); }
+.ge-nodelabel { fill: var(--ink); font-size: 13px; font-family: var(--font); pointer-events: none; }
+.ge-link { stroke: var(--edge); stroke-width: 1.5; }
+.ge-link.is-hot { stroke: var(--accent); stroke-width: 2; }
+.ge-link.is-dash { stroke: var(--res); stroke-dasharray: 5 5; }
+.ge-cap { fill: var(--ink-dim); font-size: 13px; font-family: var(--font); }
+.ge-meter { display: flex; align-items: center; gap: 6px; margin: 10px 0 4px; font-size: 13px; color: var(--ink-dim); }
+.ge-meter__label { margin-right: 4px; }
+.ge-meter__val { margin-left: 6px; color: var(--ink); font-weight: 600; }
+.ge-pip {
+  width: 26px; height: 12px; border-radius: 4px; border: 1px solid var(--edge);
+  background: linear-gradient(90deg, var(--accent) var(--fill, 0%), transparent var(--fill, 0%));
+}
+.ge-note { margin: 6px 0 0; font-size: 13.5px; color: var(--ink-dim); max-width: 90ch; }
+.ge-nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.ge-num { background: var(--panel); border: 1px solid var(--edge); border-radius: var(--radius-sm); padding: 12px 14px; }
+.ge-num__big { font-size: 26px; font-weight: 700; color: var(--ink); }
+.ge-num__what { font-size: 13px; color: var(--ink); margin-top: 2px; }
+.ge-num__src { font-size: 11.5px; color: var(--ink-dim); margin-top: 6px; }
+.ge-fleet { display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-start; }
+.ge-grid { display: grid; grid-template-columns: repeat(10, 18px); gap: 4px; flex: none; }
+.ge-cell { width: 18px; height: 18px; border-radius: 4px; background: var(--panel-2); border: 1px solid var(--edge); }
+.ge-cell.is-on { background: var(--res); border-color: var(--res); }
+.ge-cell.is-over { background: var(--warn); border-color: var(--warn); }
+.ge-fleet__side { flex: 1 1 280px; }
+.ge-fleet__readout { font-size: 15px; }
+.ge-fleet__readout b { font-size: 24px; }
+.ge-slider { width: 100%; max-width: 360px; margin: 8px 0 4px; accent-color: var(--accent); }
+.ge-fleet__axes { font-size: 12px; color: var(--ink-dim); }
+.ge-chip { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.ge-chip--have { background: color-mix(in srgb, var(--res) 18%, transparent); color: var(--res); }
+.ge-chip--part { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.ge-chip--gap { background: color-mix(in srgb, #f87171 20%, transparent); color: #fca5a5; }
+.ge > .ge-seg, .ge > .ge-stage, .ge > .ge-meter, .ge > .ge-note, .ge > .ge-nums, .ge > .ge-fleet {
+  margin-left: clamp(18px, 4vw, 44px); margin-right: clamp(18px, 4vw, 44px);
+}
+.ge > .ge-seg, .ge > .ge-nums, .ge > .ge-fleet { margin-top: 12px; }
