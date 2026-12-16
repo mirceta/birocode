@@ -10,7 +10,8 @@ test('the arch owner keeps every path the Management tab used', () => {
   assert.equal(archOwner.goalPath('g1', 'stop'), '/arch/goals/g1/stop');
   assert.equal(archOwner.stepPath('g1', 2), '/arch/goals/g1/steps/2');
   assert.equal(archOwner.storageKey('subagent'), 'manageapp.subagent');
-  assert.deepEqual(archOwner.rowsOf({ conversations: [{ id: 'a' }] }), [{ id: 'a' }]);
+  // Only goal conversations: plain ones are the Arch tab's rows (openspec arch-tab-conversation-list).
+  assert.deepEqual(archOwner.rowsOf({ conversations: [{ id: 'a', goal: { id: 'g' } }, { id: 'plain', goal: null }] }), [{ id: 'a', goal: { id: 'g' } }]);
   assert.equal(archOwner.rowsOf({}), null);
 });
 

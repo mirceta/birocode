@@ -87,7 +87,7 @@ public class ArchController : ControllerBase
     }
 
     private static object ConversationView(ArchStateStore.Conversation c) =>
-        new { id = c.Id, name = c.Name, isDefault = c.IsDefault, createdAt = c.CreatedAt, sessionId = c.SessionId };
+        new { id = c.Id, name = c.Name, isDefault = c.IsDefault, createdAt = c.CreatedAt, sessionId = c.SessionId, lastActiveAt = c.LastActiveAt, archived = c.Archived, archivedAt = c.ArchivedAt };
 
     // ---- conversations (openspec arch-conversations) --------------------------------------
 
@@ -105,6 +105,8 @@ public class ArchController : ControllerBase
             conversations = _arch.Conversations().Select(c => new
             {
                 id = c.Id, name = c.Name, isDefault = c.IsDefault, createdAt = c.CreatedAt, sessionId = c.SessionId,
+                // The Arch tab's list (openspec arch-tab-conversation-list): last turn, filed away or not.
+                lastActiveAt = c.LastActiveAt, archived = c.Archived, archivedAt = c.ArchivedAt,
                 loop = loops.TryGetValue(c.Id, out var l) ? new { kind = l.Kind, active = l.Active, status = l.Status } : null,
                 running = _runs.Get(c.Id)?.Status == "running",
                 // The goal it runs (openspec arch-goal-conversations) and whether that makes it busy.
@@ -375,6 +377,21 @@ public class ArchController : ControllerBase
         if (req is null || string.IsNullOrWhiteSpace(req.Name)) return BadRequest(new { error = "name is required" });
         var c = _arch.RenameConversation(id, req.Name);
         return c is null ? NotFound(new { error = $"no arch conversation \"{id}\"" }) : Ok(new { conversation = ConversationView(c) });
+    }
+
+    /// <summary>Archive a plain arch conversation (hide it from the Arch tab's default list; keep everything).</summary>
+    [HttpPost("conversations/{id}/archive")]
+    public IActionResult ArchiveConversation(string id) => ArchiveConversationResult(_arch.SetConversationArchived(id, true));
+
+    /// <summary>Unarchive an arch conversation (back into the list).</summary>
+    [HttpPost("conversations/{id}/unarchive")]
+    public IActionResult UnarchiveConversation(string id) => ArchiveConversationResult(_arch.SetConversationArchived(id, false));
+
+    private IActionResult ArchiveConversationResult(ArchAgentService.ToolOutcome o)
+    {
+        _logger.CountRequest();
+        if (o.Ok) return Ok(new { ok = true, status = o.Status, detail = o.Detail, conversation = ConversationView((ArchStateStore.Conversation)o.Data!) });
+        return o.Status == "not-found" ? NotFound(new { error = o.Detail, status = o.Status }) : BadRequest(new { error = o.Detail, status = o.Status });
     }
 
     [HttpDelete("conversations/{id}")]
