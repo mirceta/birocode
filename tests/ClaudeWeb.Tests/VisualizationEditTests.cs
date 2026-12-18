@@ -206,6 +206,6 @@ public sealed class VisualizationEditTests : IDisposable
 
         var role = ArchAgentService.RolePrompt();
         foreach (var s in new[] { "patch_visualization", "restore_visualization", "nextOffset", "element=\"<id>\"", "complete: true" }) Assert.Contains(s, role);
-        Assert.Contains("v28", ArchAgentService.RoleVersionMarker);
+        Assert.Contains("v29", ArchAgentService.RoleVersionMarker);
     }
 }

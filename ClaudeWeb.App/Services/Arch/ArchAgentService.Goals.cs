@@ -273,6 +273,9 @@ public partial class ArchAgentService
         var now = Now();
         var goal = _state.StartGoal(conv.Id, text, keys, tasks, by, now, plan, planDerived, continuesGoalId);
         started = goal;
+        // Associate each named card with this goal (fleet task d59a8068): a navigation link only,
+        // and ONLY when the card has no association yet — never overwrite a human's choice.
+        foreach (var taskId in tasks) _graph.AssociateGoalIfUnset(taskId, conv.Id, goal.Id, now);
         var loopGoal = ArchGoals.LoopGoalText(text, goal.Id, labels, taskLabels);
         var cap = Math.Clamp(maxIterations ?? DefaultGoalCap, 1, 100);
         var loopMode = string.Equals(mode, LoopConfigStore.ModeSuggest, StringComparison.OrdinalIgnoreCase) ? LoopConfigStore.ModeSuggest : LoopConfigStore.ModeDrive;

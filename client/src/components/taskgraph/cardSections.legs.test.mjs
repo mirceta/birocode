@@ -89,3 +89,17 @@ test('flagsOf: partially merged is a filter flag of its own', () => {
   const row = FLAGS.find(([k]) => k === 'partial-merge');
   assert.ok(row && /partially merged/.test(row[1]) && /NOT done/.test(row[2]));
 });
+
+test('the boss flag flows through each leg (fleet task d59a8068): a label, independent of role', () => {
+  const r = legsOf({ assignees: [
+    { sourceId: null, repoId: 'r1', status: 'doing', role: 'driver', boss: true },
+    { sourceId: 's2', repoId: 'r2', status: 'doing', role: 'driven' },
+  ] });
+  const a = r.legs.find((l) => l.key === '|r1');
+  const b = r.legs.find((l) => l.key === 's2|r2');
+  assert.equal(a.boss, true);
+  assert.equal(a.role, 'driver');   // boss is independent of role
+  assert.equal(b.boss, false);
+  // Absent flag reads false, never undefined.
+  assert.equal(legsOf({ assignees: [{ repoId: 'r1', status: 'doing', role: 'driven' }] }).legs[0].boss, false);
+});

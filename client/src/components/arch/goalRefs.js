@@ -8,6 +8,9 @@ export const MENTION_KEY = 'arch.pendingMention';
 export const MENTION_EVENT = 'arch:mention';
 export const OPEN_GOAL_EVENT = 'arch:open-goal';
 export const OPEN_TAB_EVENT = 'manage:open-tab';
+// Open a specific arch conversation (by id) in the Arch tab (fleet task d59a8068): the
+// counterpart of OPEN_GOAL_EVENT, which opens a goal in the Subagents tab.
+export const OPEN_ARCH_CONV_EVENT = 'arch:open-conversation';
 
 /** "goal 4ccefa45" anywhere in text, case-insensitive; the id is 8 hex chars, a whole word. */
 const GOAL_RE = /\bgoal\s+([0-9a-f]{8})\b/gi;
@@ -104,6 +107,18 @@ export function openGoal(goalId, w) {
   const win = winOf(w);
   try { win?.dispatchEvent(new win.CustomEvent(OPEN_GOAL_EVENT, { detail: { goalId: String(goalId || '').toLowerCase() } })); return true; } catch { return false; }
 }
+
+/** Ask the Management App to open an arch conversation by id in the Arch tab (ignored elsewhere). */
+export function openArchConversation(convId, w) {
+  const win = winOf(w);
+  const id = String(convId || '').trim();
+  if (!id) return false;
+  try { win?.dispatchEvent(new win.CustomEvent(OPEN_ARCH_CONV_EVENT, { detail: { id } })); return true; } catch { return false; }
+}
+
+/** The conversation row for an id, from /api/arch/conversations; null when unknown. */
+export const conversationById = (convs, id) =>
+  (convs || []).find((c) => c?.id && String(c.id) === String(id || '')) || null;
 
 /** The conversation running a goal, from /api/arch/conversations rows; null when unknown. */
 export const conversationOfGoal = (convs, goalId) =>
