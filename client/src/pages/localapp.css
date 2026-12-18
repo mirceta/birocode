@@ -204,6 +204,8 @@
 }
 .localapp__app--on .localapp__app-pick { color: var(--color-accent); }
 .localapp__app-port { font-weight: 500; opacity: 0.7; }
+/* An app a repo agent registered itself (openspec agent-local-apps-self-service). */
+.localapp__app-agent { font-size: 11px; margin-right: 4px; opacity: 0.85; }
 .localapp__app-x {
   border: 0;
   border-left: 1px solid var(--color-border);

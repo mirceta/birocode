@@ -66,6 +66,7 @@ public sealed class RepoAgentToolsService : IHostedService
             // discovery cache, the Local Apps panel's runner with its guards, the Event Console.
             RegisteredApps = id => repos.GetAll().FirstOrDefault(r => r.Id == id)?.LocalApps ?? Array.Empty<RepositoryRegistry.LocalAppInfo>(),
             Discovery = discovery,
+            AppRegistry = repos,
             LocalAppOps = runner is null ? null : new RunnerOps(runner),
             Events = events is null ? null : (repoId, op, phase, title, detail) => events.Emit(repoId, op, phase, title, detail),
             HarnessPort = appConfig.Port,
@@ -101,7 +102,7 @@ public sealed class RepoAgentToolsService : IHostedService
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        _logger.Info("[AGENT-TOOLS] repo-agent tool server ready: my_effort, report_leg, harness_help, stash_prompt, arm_my_loop, hub_upload, hub_download, hub_files, my_local_apps, request_arch, my_peers, my_requests, start_goal_conversation, list_goal_conversations, stop_goal_conversation, message_goal_conversation, mark_step, edit_goal_plan at POST /api/agents/mcp");
+        _logger.Info("[AGENT-TOOLS] repo-agent tool server ready: my_effort, report_leg, harness_help, stash_prompt, arm_my_loop, hub_upload, hub_download, hub_files, my_local_apps, register_local_app, update_local_app, remove_local_app, export_local_apps, import_local_apps, request_arch, my_peers, my_requests, start_goal_conversation, list_goal_conversations, stop_goal_conversation, message_goal_conversation, mark_step, edit_goal_plan at POST /api/agents/mcp");
         return Task.CompletedTask;
     }
 

@@ -355,6 +355,11 @@ export function ChatProvider({ children }) {
           if (evt.contextTokens > 0) updateConvo(key, { contextTokens: evt.contextTokens });
           break;
         case 'done':
+          // The turn may have changed the repo's own records — a repo agent registers /
+          // removes its local apps through its harness tools (openspec
+          // agent-local-apps-self-service) — so the dock's app tiles and the Local tab
+          // re-read /repos the moment it ends, with no step from the Operator.
+          reloadRepos();
           if (evt.sessionId) {
             updateConvo(key, { sessionId: evt.sessionId });
             if (tabId) updateTab(tabId, { sessionId: evt.sessionId, status: 'done' });

@@ -68,10 +68,10 @@ public sealed partial class RepoAgentToolbox
             var shown = one is null ? apps : new[] { one };
             var live = shown.Count(a => a.Running == true);
             var detail = apps.Count == 0
-                ? $"{repo.Name} has no local apps: nothing registered on the Local tab and no discovery cached. The Operator registers a port (Local setup form) or runs the Local Apps panel's Discover; you can also document the app and ask them to."
+                ? $"{repo.Name} has no local apps: nothing registered on the Local tab and no discovery cached. register_local_app (name, port, folder, startCommand) registers one yourself; import_local_apps reads a committed {LocalAppExport.DefaultPath}; the Operator's Local setup form and the Local Apps panel's Discover work too."
                 : one is not null
                     ? $"{one.Name} ({one.Id}): {(one.Running == true ? "listening" : one.Running == false ? "not listening" : "liveness unknown")}{(one.Port > 0 ? $" on :{one.Port}" : "")} — {one.HowToRun}"
-                    : $"{apps.Count} local app{(apps.Count == 1 ? "" : "s")} for {repo.Name} ({live} listening): {string.Join(", ", apps.Select(a => $"{a.Name}{(a.Port > 0 ? $" :{a.Port}" : "")}{(a.Registered ? "" : " (unregistered)")}"))}. Each row says its folder, how to run it and its URLs; my_local_apps action start | stop | restart with app = its id, name or port.";
+                    : $"{apps.Count} local app{(apps.Count == 1 ? "" : "s")} for {repo.Name} ({live} listening): {string.Join(", ", apps.Select(a => $"{a.Name}{(a.Port > 0 ? $" :{a.Port}" : "")}{(a.Registered ? "" : " (unregistered)")}"))}. Each row says its folder, how to run it and its URLs; my_local_apps action start | stop | restart with app = its id, name or port; register_local_app / update_local_app / remove_local_app change the list, export_local_apps / import_local_apps carry it as a file.";
             return new ToolOutcome(true, one is null ? "ok" : (one.Running == true ? "listening" : "not-listening"), detail,
                 new { repo = repo.Name, repoId, path = repo.Path, localTab = $"http://127.0.0.1:{env.HarnessPort}/api/localview/{repoId}/", registered = apps.Count(a => a.Registered), discovered = apps.Count(a => a.Discovered), apps = shown.Select(View).ToList() });
         }
@@ -127,5 +127,6 @@ public sealed partial class RepoAgentToolbox
         id = a.Id, name = a.Name, kind = a.Kind, registered = a.Registered, discovered = a.Discovered,
         port = a.Port > 0 ? a.Port : (int?)null, folder = a.Folder, startCommand = a.StartCommand, buildCommand = a.BuildCommand, evidence = a.Evidence,
         url = a.Url, servedAt = a.ServedAt, running = a.Running, howToRun = a.HowToRun, howToStop = a.HowToStop, discoveredAt = a.DiscoveredAt,
+        updatedBy = a.UpdatedBy, updatedAt = a.UpdatedAt,
     };
 }

@@ -108,4 +108,13 @@ public class LocalAppConfig
     /// harness-provided, always-on app (e.g. the future Understanding app).
     /// </summary>
     public string Kind { get; set; } = "repo";
+
+    /// <summary>Who last registered or changed this app (openspec
+    /// agent-local-apps-self-service): <c>operator</c> for the Local tab's form, the
+    /// agent's handle (e.g. <c>agent:prg</c>) for a repo agent's tool call. Null on
+    /// entries written before attribution existed.</summary>
+    public string? UpdatedBy { get; set; }
+
+    /// <summary>When <see cref="UpdatedBy"/> made the change. Null on legacy entries.</summary>
+    public DateTimeOffset? UpdatedAt { get; set; }
 }

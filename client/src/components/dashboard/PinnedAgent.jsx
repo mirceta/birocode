@@ -14,6 +14,7 @@ import DockIdentityRows from './DockIdentityRows';
 import { LANE_EVENT, LAYOUT_EVENT, PUSH_APP_EVENT, DOCK_LAYOUT_EVENT, sofaLayout, pickApp } from '../remote/remoteDispatch.js';
 import { deriveGitActions, pullMainPath } from '../git/gitActions';
 import ProductFrame from '../app/ProductFrame';
+import { appTooltip, isAgentSet } from '../app/localAppMeta';
 import FilesBrowser from '../files/FilesBrowser';
 import EventConsole from './EventConsole';
 import Cockpit from '../../pages/Cockpit';
@@ -622,8 +623,11 @@ export default function PinnedAgent({
             setShowSubagents(false);
                 setOpenAppId((cur) => (cur === a.id ? null : a.id));
               }}
-              title={`:${a.port}${a.kind === 'harness' ? ' · harness' : ''}`}
+              title={appTooltip(a)}
+              data-set-by={a.updatedBy || undefined}
             >
+              {/* An agent registered this app itself (openspec agent-local-apps-self-service). */}
+              {isAgentSet(a) && <span className="phone__app-agent" aria-label={t('localapp.setByAgent')}>🤖</span>}
               {a.name}{a.kind === 'repo' && <span className="phone__app-port"> :{a.port}</span>}
             </button>
           ))}

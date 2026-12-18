@@ -1379,6 +1379,14 @@
   font-weight: 400;
 }
 
+/* An app the repo agent registered itself (openspec agent-local-apps-self-service):
+   the tile wears a small robot so the Operator can tell it from their own. */
+.phone__app-agent {
+  font-size: 10px;
+  margin-right: 3px;
+  opacity: 0.85;
+}
+
 /* Split toggle (openspec dock-app-split-view): rides the app-pill styling but
    sits apart at the row's right edge — it changes HOW the open app shows, not
    WHICH app is open. */
