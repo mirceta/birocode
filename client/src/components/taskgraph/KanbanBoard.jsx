@@ -65,6 +65,10 @@ export default function KanbanBoard() {
   const [error, setError] = useState('');
   const [draft, setDraft] = useState('');
   const [open, setOpen] = useState(null);
+  // Compact cards (openspec kanban-compact-cards): a card shows only its top part until it
+  // is opened; "expand all" is a per-browser choice.
+  const [expandAll, setExpandAll] = useState(() => { try { return localStorage.getItem('kb.expandAll') === '1'; } catch { return false; } });
+  const toggleExpandAll = () => setExpandAll((v) => { try { localStorage.setItem('kb.expandAll', v ? '0' : '1'); } catch { /* private mode */ } return !v; });
   const [busy, setBusy] = useState(null);
   const [note, setNote] = useState({});
   const [dragOver, setDragOver] = useState(null);
@@ -653,6 +657,16 @@ export default function KanbanBoard() {
           ↺ Restore layout
         </button>
         {layoutNote && <span className="kb__dim" data-layout-note>{layoutNote}</span>}
+        <button
+          type="button"
+          className="kb__btn"
+          onClick={toggleExpandAll}
+          aria-pressed={expandAll}
+          title={expandAll ? 'Show only the top part of every card (click one card to open just that one)' : 'Show every section of every card: Progress, Legs, Board check, Owner, Agent, Links'}
+          data-expand-all={expandAll ? 'on' : 'off'}
+        >
+          {expandAll ? '▸ Compact cards' : '▾ Expand all cards'}
+        </button>
       </div>
       {!board && !error && <div className="kb__note" data-loading>Loading the board…</div>}
       {error && <div className="kb__note kb__note--err">{error}</div>}
@@ -693,10 +707,11 @@ export default function KanbanBoard() {
                 const blocked = isBlocked(n);
                 const prereqs = prereqsOf(n.id);
                 const isOpen = open === n.id;
+                const full = isOpen || expandAll;
                 return (
                   <article
                     key={n.id}
-                    className={`kb__card${blocked ? ' kb__card--blocked' : ''}${isOpen ? ' kb__card--open' : ''}${n.manual ? ' kb__card--manual' : ''}${n.externalOwner ? ' kb__card--external' : ''}${n.needsHuman ? ' kb__card--human' : ''}${integrityOf.get(n.id)?.state === 'dishonest' ? ' kb__card--dishonest' : ''}${agentOver && agentOver.cardId === n.id ? (agentOver.plan.kind === 'refuse' ? ' kb__card--agent-refuse' : ' kb__card--agent-over') : ''}`}
+                    className={`kb__card${blocked ? ' kb__card--blocked' : ''}${isOpen ? ' kb__card--open' : ''}${full ? '' : ' kb__card--compact'}${n.manual ? ' kb__card--manual' : ''}${n.externalOwner ? ' kb__card--external' : ''}${n.needsHuman ? ' kb__card--human' : ''}${integrityOf.get(n.id)?.state === 'dishonest' ? ' kb__card--dishonest' : ''}${agentOver && agentOver.cardId === n.id ? (agentOver.plan.kind === 'refuse' ? ' kb__card--agent-refuse' : ' kb__card--agent-over') : ''}`}
                     draggable={editTitle !== n.id && editNote !== n.id}
                     onDragStart={(e) => { e.dataTransfer.setData('text/task-id', n.id); e.dataTransfer.effectAllowed = 'move'; }}
                     onDragOver={(e) => { agentHover(e, n, c.key); }}
@@ -705,6 +720,7 @@ export default function KanbanBoard() {
                     onClick={() => setOpen(isOpen ? null : n.id)}
                     data-task={n.id}
                     data-column={c.key}
+                    data-card-view={full ? 'full' : 'compact'}
                     data-agent-over={agentOver && agentOver.cardId === n.id ? agentOver.plan.kind : undefined}
                     title={agentOver && agentOver.cardId === n.id ? (agentOver.plan.message || agentOver.plan.reason) : undefined}
                   >
@@ -816,6 +832,26 @@ export default function KanbanBoard() {
                       const obs = observationOf(n);
                       const owner = ownerOf(n);
                       const legs = legsOf(n, { label: assigneeLabelOf });
+                      // Compact: one line — where it is, what the board check says, and
+                      // whether the agent reading wants attention. Everything else on open.
+                      if (!full) {
+                        const step = progress.steps.find((s) => s.state === 'current' || s.state === 'current-unverified');
+                        return (
+                          <div className="kb__brief" data-card-brief title={`${progress.currentLabel} · Board check: ${check.word} — ${check.text}${obs ? ` · Agent: ${obs.word} — ${obs.text}` : ''} · click the card for everything`}>
+                            <span className={`kb__step kb__step--${step ? step.state : 'current'}`} data-brief-step={progress.current}>{progress.currentLabel}</span>
+                            {/* The Board check itself belongs to the opened card; compact only flags a problem. */}
+                            {check.key !== 'honest' && <span className={`kb__brief-check kb__check--${check.key}`} data-brief-check={check.key}><span className="kb__check-word">{check.icon} {check.word}</span></span>}
+                            {check.resolvable && (
+                              <button type="button" className="kb__btn kb__btn--primary kb__check-resolve" draggable={false} onMouseDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); resolveHuman(n); }} title={`Clear the request — you handled it: ${check.text}`} data-resolve-human>✓ Resolve</button>
+                            )}
+                            {legs.show && <span className="kb__dim" data-brief-legs>{legs.partiallyMerged ? '⛓ ' : ''}{legs.summary}</span>}
+                            {owner && <span className="kb__dim" data-brief-owner>{owner.icon} {owner.name}</span>}
+                            {obs && obs.attention && <span className="kb__brief-agent" data-brief-agent={obs.key}>{obs.icon} {obs.word}</span>}
+                            {blockedBy.length > 0 && <span className="kb__progress-note--blocked" data-brief-blocked>⏸ waits</span>}
+                            <span className="kb__brief-more" aria-hidden="true">▾</span>
+                          </div>
+                        );
+                      }
                       return (
                         <>
                           <div className="kb__sec kb__progress" data-card-progress={progress.current}>

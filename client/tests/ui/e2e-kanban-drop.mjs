@@ -53,24 +53,42 @@ page.on('pageerror', (e) => (result.pageErrors ||= []).push(String(e?.message ||
 
 // A real HTML5 drag: press on the source, move in steps, hover (so the board's dragover feedback
 // renders), optionally screenshot, release on the target.
-async function dragChipTo(source, target, { beforeDrop, offset } = {}) {
-  await target.scrollIntoViewIfNeeded();
-  await source.scrollIntoViewIfNeeded();
-  await sleep(150);
-  const s = await source.boundingBox(); const t = await target.boundingBox();
-  if (!s || !t) throw new Error('drag: source or target has no box');
-  const sx = s.x + s.width / 2, sy = s.y + s.height / 2;
-  const tx = t.x + (offset?.x ?? t.width / 2), ty = t.y + (offset?.y ?? t.height / 2);
-  await page.mouse.move(sx, sy);
-  await page.mouse.down();
-  await page.mouse.move(sx + 12, sy + 6, { steps: 3 });
-  await page.mouse.move((sx + tx) / 2, (sy + ty) / 2, { steps: 8 });
-  await page.mouse.move(tx, ty, { steps: 8 });
-  await page.mouse.move(tx + 1, ty + 1, { steps: 2 });
-  await sleep(250);
-  if (beforeDrop) await beforeDrop();
-  await page.mouse.up();
-  await sleep(300);
+// `expectHandle`: the Status grid regroups chips on its poll (free / occupied), so the chip under
+// the pointer can change between reading its box and pressing — when the hover banner names
+// another agent, the drag is released over the Status pane title (no drop target) and retried.
+async function dragChipTo(source, target, { beforeDrop, offset, expectHandle } = {}) {
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    await target.scrollIntoViewIfNeeded();
+    await source.scrollIntoViewIfNeeded();
+    await sleep(150);
+    const s = await source.boundingBox(); const t = await target.boundingBox();
+    if (!s || !t) throw new Error('drag: source or target has no box');
+    const sx = s.x + s.width / 2, sy = s.y + s.height / 2;
+    const tx = t.x + (offset?.x ?? t.width / 2), ty = t.y + (offset?.y ?? t.height / 2);
+    await page.mouse.move(sx, sy);
+    await page.mouse.down();
+    await page.mouse.move(sx + 12, sy + 6, { steps: 3 });
+    await page.mouse.move((sx + tx) / 2, (sy + ty) / 2, { steps: 8 });
+    await page.mouse.move(tx, ty, { steps: 8 });
+    await page.mouse.move(tx + 1, ty + 1, { steps: 2 });
+    await sleep(250);
+    if (expectHandle) {
+      const hint = await page.locator('[data-drop-hint]').first().innerText().catch(() => '');
+      if (!hint.includes(expectHandle)) {
+        (result.regrabs ||= []).push({ attempt, hint });
+        const neutral = await page.locator('.mg__pane-title, .fs__title, h2').first().boundingBox().catch(() => null);
+        await page.mouse.move(neutral ? neutral.x + 4 : 8, neutral ? neutral.y + 4 : 8, { steps: 6 });
+        await page.mouse.up();
+        await sleep(400);
+        continue;
+      }
+    }
+    if (beforeDrop) await beforeDrop();
+    await page.mouse.up();
+    await sleep(300);
+    return;
+  }
+  throw new Error(`drag: could not grab ${expectHandle} after 4 attempts`);
 }
 const bannerResult = async (kind, ms = 8000) => {
   const sel = `[data-drop-result="${kind}"]`;
@@ -119,6 +137,7 @@ try {
   // ---- 1. onto the plain card → add leg ----
   log('drop onto the plain card…');
   await dragChipTo(chip, page.locator(`.kb__card[data-task="${plain.id}"]`), {
+    expectHandle: live.handle,
     beforeDrop: async () => {
       const hint = await page.locator('[data-drop-hint]').first().getAttribute('data-drop-hint').catch(() => null);
       const hintText = hint ? await page.locator('[data-drop-hint]').first().innerText() : '';
@@ -139,7 +158,7 @@ try {
 
   // ---- 2. the same drop again → noop ----
   log('drop again (already a leg)…');
-  await dragChipTo(chip, page.locator(`.kb__card[data-task="${plain.id}"]`));
+  await dragChipTo(chip, page.locator(`.kb__card[data-task="${plain.id}"]`), { expectHandle: live.handle });
   result.noopText = await bannerResult('noop');
   result.checks.alreadyLegSaysSo = /already a leg/.test(result.noopText) && /nothing changed/.test(result.noopText);
   const after2 = await node(plain.id);
@@ -150,6 +169,7 @@ try {
   log('drop onto the In progress column…');
   const col = page.locator('.kb__col[data-column="doing"]');
   await dragChipTo(chip, col.locator('.kb__col-head'), {
+    expectHandle: live.handle,
     beforeDrop: async () => {
       const hint = await page.locator('[data-drop-hint]').first().getAttribute('data-drop-hint').catch(() => null);
       const hintText = hint ? await page.locator('[data-drop-hint]').first().innerText() : '';

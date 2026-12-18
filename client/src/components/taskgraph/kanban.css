@@ -265,6 +265,13 @@
 /* A card another surface pointed at (openspec visualizations-tab, D8): a two-second flash. */
 .kb__card--flash { animation: kb-flash 2.2s ease-out; }
 @keyframes kb-flash { 0%, 60% { box-shadow: 0 0 0 3px var(--color-accent, #5ea0ef); } 100% { box-shadow: none; } }
+/* Compact card (openspec kanban-compact-cards): top part + one brief line. */
+.kb__card--compact { gap: 3px; }
+.kb__brief { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 11px; line-height: 1.3; }
+.kb__brief-check { border: 0 !important; background: none !important; }
+.kb__brief-agent { color: #d29922; font-weight: 700; white-space: nowrap; }
+.kb__brief-more { margin-left: auto; color: var(--color-text-muted, #9aa); font-size: 10px; }
+.kb__brief .kb__check-resolve { margin-left: 0; }
 
 /* A repo agent dragged in from Fleet Status (fleet task ac87c895, kanbanDrop.js): the card or
    column that will receive it is outlined while hovering; a refusing card (manual / external)
