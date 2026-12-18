@@ -10,6 +10,7 @@ import { FLEET_TABS, FLEET_TAB_KEY, readFleetTab } from './fleetStatusTabs';
 import { useTaskColors, repoKey } from '../components/taskgraph/useTaskColors';
 import AgentMark from '../components/taskgraph/AgentMark';
 import AgentStatusDot, { agentDotState, workingBadgeClass } from '../components/shared/AgentStatusDot';
+import { AGENT_MIME, agentDragPayload, beginAgentDrag, endAgentDrag } from '../components/taskgraph/kanbanDrop';
 import { repoAgentLabel } from './agentLabel';
 import StatusBadge, { StatusBadges } from './StatusBadge';
 import { machineFacts, branchBadges, agentDetailBadges } from './statusBadges';
@@ -242,6 +243,21 @@ function AgentChip({ a, self, root, open, onToggle, color, mark, machine, machin
   // title's click-vs-dblclick idiom — no delay timer), so nothing is left toggled.
   const harness = harnessTargetOf(machineInfo, a);
   const openHarness = harness.url ? () => openAgentHarness({ sourceId: machineInfo?.self ? null : machineInfo?.sourceId, repoId: a.repoId, label: a.name }) : undefined;
+  // Drag the chip onto the Kanban (fleet task ac87c895, kanbanDrop.js): the payload names the
+  // leg (machine source + repo) plus labels; the in-page register feeds the board's hover
+  // feedback (Chrome hides getData during dragover), the dataTransfer item the drop itself —
+  // so the drag also works from a Status window into a Kanban window.
+  const [dragging, setDragging] = useState(false);
+  const payload = agentDragPayload(machineInfo, a);
+  const onDragStart = payload ? (e) => {
+    e.dataTransfer.setData(AGENT_MIME, JSON.stringify(payload));
+    e.dataTransfer.setData('text/plain', payload.handle);
+    e.dataTransfer.effectAllowed = 'copy';
+    beginAgentDrag(payload);
+    setDragging(true);
+  } : undefined;
+  const onDragEnd = () => { endAgentDrag(); setDragging(false); };
+  if (dragging) cls.push('fs__chip--dragging');
   const title = [
     a.handle && a.handle !== a.name ? `${a.handle} (${a.name})` : a.name,
     occ.title,
@@ -251,9 +267,10 @@ function AgentChip({ a, self, root, open, onToggle, color, mark, machine, machin
     a.goal ? `driven by arch goal ${a.goal.id}` : null,
     a.subagents?.total ? `${subagentBadgeWord(a.subagents)} (repo-agent goal conversations)` : null,
     openHarness ? 'double-click: open harness' : null,
+    payload ? 'drag onto the Kanban: add as a leg (onto a card) or a DEFAULT card (onto a column)' : null,
   ].filter(Boolean).join(' · ');
   return (
-    <button type="button" className={cls.join(' ')} style={color?.style} title={`${mark ? `${mark.glyph} ${mark.monogram} · ` : ''}${title}`} onClick={onToggle} onDoubleClick={openHarness} data-agent={a.key} data-dblclick-harness={openHarness ? harness.key : undefined} data-on-default={a.onDefault} data-occupied={occ.occupied} data-occupancy-source={occ.source} data-running={running} data-finished-unchecked={finished || undefined} data-goal={a.goal?.id || undefined} data-subagents={a.subagents?.running || undefined}>
+    <button type="button" className={cls.join(' ')} style={color?.style} title={`${mark ? `${mark.glyph} ${mark.monogram} · ` : ''}${title}`} onClick={onToggle} onDoubleClick={openHarness} draggable={!!payload} onDragStart={onDragStart} onDragEnd={onDragEnd} data-agent={a.key} data-drag-agent={payload ? payload.repoId : undefined} data-drag-source={payload ? (payload.sourceId || 'self') : undefined} data-dblclick-harness={openHarness ? harness.key : undefined} data-on-default={a.onDefault} data-occupied={occ.occupied} data-occupancy-source={occ.source} data-running={running} data-finished-unchecked={finished || undefined} data-goal={a.goal?.id || undefined} data-subagents={a.subagents?.running || undefined}>
       {finished ? <span className="fs__chip-bang" aria-label="finished, result not checked yet" title="finished — result not checked yet">!</span> : <AgentStatusDot state={state} />}
       <span className="fs__chip-text">
         {/* The colour-independent identity (fleet task 4ddcfce3): the same glyph + monogram

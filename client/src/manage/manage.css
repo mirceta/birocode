@@ -125,6 +125,10 @@ html, body, #root { height: 100%; margin: 0; }
 .fs__strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr)); gap: 4px; align-items: stretch; }
 .fs__chip { flex: 1 1 auto; width: 100%; min-width: 0; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border: 1px solid var(--color-border, #444); border-radius: 9px; background: var(--color-surface, #14161d); color: var(--color-text-soft, #bbb); font-size: 12px; font-weight: 500; line-height: 1.45; cursor: pointer; text-align: left; box-sizing: border-box; }
 .fs__chip:hover, .fs__chip--open { color: var(--color-text, #eee); border-color: var(--color-accent, #5ea0ef); }
+/* The chip is a drag source for the Kanban (fleet task ac87c895): grab cursor, dimmed while in flight. */
+.fs__chip[draggable="true"] { cursor: grab; }
+.fs__chip[draggable="true"]:active { cursor: grabbing; }
+.fs__chip--dragging { opacity: 0.55; outline: 1px dashed var(--color-accent, #5ea0ef); }
 .fs__chip--free { border-color: rgba(63, 185, 80, 0.6); }
 .fs__chip--running { color: var(--color-text, #eee); border-color: var(--color-text, #eee); }
 /* Working-agent emphasis (task 3546287b): larger type than the 12px idle chip (14.5px name
