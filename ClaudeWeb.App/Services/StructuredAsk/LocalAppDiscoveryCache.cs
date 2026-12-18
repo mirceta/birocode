@@ -135,6 +135,28 @@ public class LocalAppDiscoveryCache
         return record;
     }
 
+    /// <summary>
+    /// Write ONE finding by port without a scan (openspec agent-local-apps-self-service): a
+    /// repo agent registering or updating its own app names its folder and commands directly,
+    /// so the cache — the only place folders and commands live — takes the row as given. The
+    /// port's existing finding (if any) is replaced whole; every other finding, its discovery
+    /// time and <see cref="CachedDiscovery.CachedAt"/> stay untouched. A repo with no cache
+    /// gets one holding just this finding. NOT best-effort: the agent asked for exactly this
+    /// write, so a failure throws and the tool answers with it.
+    /// </summary>
+    public CachedDiscovery Upsert(string repoId, LocalAppFinding finding, DateTimeOffset at)
+    {
+        var record = Load(repoId) ?? new CachedDiscovery { Report = new LocalAppExposureReport(), CachedAt = at, DiscoveredAtByPort = new Dictionary<int, DateTimeOffset>() };
+        record.DiscoveredAtByPort ??= new Dictionary<int, DateTimeOffset>();
+        var apps = record.Report.Apps.Where(a => a.Port != finding.Port).ToList();
+        apps.Insert(0, finding);
+        record.Report.Apps = apps;
+        record.DiscoveredAtByPort[finding.Port] = at;
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(PathFor(repoId), JsonSerializer.Serialize(record, JsonOpts));
+        return record;
+    }
+
     // The union itself. First occurrence wins within one scan (duplicate ports in a
     // single report would be an agent mistake; we keep the list stable). New-scan
     // findings come first in the merged list, retained older ones after.

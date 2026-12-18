@@ -96,7 +96,18 @@ commands, and makes its commits — the harness's unit of work.
   Operator registered for its repo on the Local tab and every app discovery found in the repo,
   joined by port — name, folder, port, loopback and Local-tab URLs, how to run and stop it,
   whether it is listening now — and start / stop / restart of a discovered app through the
-  Local Apps panel's own runner and guards; `request_arch` — a request UP to the agent's
+  Local Apps panel's own runner and guards; `register_local_app` / `update_local_app` /
+  `remove_local_app` / `export_local_apps` / `import_local_apps` — the agent manages that
+  list **itself** (openspec agent-local-apps-self-service), no Operator and no password: a
+  registration is the same two records the Local tab's form writes (the registry's id / name /
+  port, the discovery cache's folder / start / build commands), stamped `agent:<handle>` + when,
+  so the Local tab and the dock's app tiles show it at once with a 🤖 badge; the export is a
+  committable `local-apps.json` at the repo root (`claude-web/local-apps@1`) and the import
+  registers the same apps on a fresh checkout or another machine. Scope is structural: the repo
+  comes from the MCP URL the harness wrote, folders and files must sit under the agent's own
+  checkout, the harness's own port and the harness apps (Understanding, Goal) are refused, and
+  a start command runs exactly as the Local Apps panel runs one (detached, in the app's folder);
+  `request_arch` — a request UP to the agent's
   managing arch (openspec repo-agent-requests): the call only RECORDS it on the agent's own
   harness (never wakes the arch); the hub pulls managed peers' requests over the fleet channel,
   the Operator approves or dismisses on the Management dashboard's Repo Agent Requests tab, and

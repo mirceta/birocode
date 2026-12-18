@@ -29,7 +29,8 @@ public static class LocalAppCatalog
     public sealed record App(
         string Id, string Name, string Kind, bool Registered, bool Discovered, int Port,
         string? Folder, string? StartCommand, string? BuildCommand, string? Evidence,
-        string? Url, string? ServedAt, bool? Running, string HowToRun, string? HowToStop, DateTimeOffset? DiscoveredAt);
+        string? Url, string? ServedAt, bool? Running, string HowToRun, string? HowToStop, DateTimeOffset? DiscoveredAt,
+        string? UpdatedBy = null, DateTimeOffset? UpdatedAt = null);
 
     /// <summary>Build the list. <paramref name="isListening"/> answers "is anything on this port
     /// right now" (null = unknown on this harness).</summary>
@@ -55,7 +56,8 @@ public static class LocalAppCatalog
             var abs = f is null ? null : FolderOf(repo, f.Folder);
             var running = isListening?.Invoke(r.Port);
             apps.Add(new App(r.Id, r.Name, KindRepo, true, f is not null, r.Port, abs, Blank(f?.StartCommand), Blank(f?.BuildCommand), Blank(f?.Evidence),
-                $"http://127.0.0.1:{r.Port}/", Served(r.Id), running, HowToRun(f, abs, r.Port), f is null ? null : HowToStop(r.Port), f is null ? null : DiscoveredAt(f)));
+                $"http://127.0.0.1:{r.Port}/", Served(r.Id), running, HowToRun(f, abs, r.Port), f is null ? null : HowToStop(r.Port), f is null ? null : DiscoveredAt(f),
+                r.UpdatedBy, r.UpdatedAt));
         }
         foreach (var f in findings)
         {
@@ -104,9 +106,9 @@ public static class LocalAppCatalog
 
     private static string HowToRun(LocalAppFinding? f, string? folder, int port)
     {
-        if (f is null) return $"registered on the Local tab at :{port} but never discovered — no folder or start command is known; run the Local Apps panel's Discover (or import findings), or start it yourself the way the project documents";
+        if (f is null) return $"registered on the Local tab at :{port} but never discovered — no folder or start command is known; update_local_app app={port} folder=… startCommand=… records them, or run the Local Apps panel's Discover";
         if (folder is null) return $"the discovery cache points outside this repo ({f.Folder}) — fix the cache before running it";
-        if (string.IsNullOrWhiteSpace(f.StartCommand)) return $"in {folder}: no start command is known (the discovery found it by \"{f.Evidence}\") — run the Local Apps panel's Discover again, or start it the way the project documents";
+        if (string.IsNullOrWhiteSpace(f.StartCommand)) return $"in {folder}: no start command is known (the discovery found it by \"{f.Evidence}\") — update_local_app app={port} startCommand=… records one, or run the Local Apps panel's Discover again";
         var build = string.IsNullOrWhiteSpace(f.BuildCommand) ? "" : $"; build first with: {f.BuildCommand.Trim()}";
         return $"in {folder}: {f.StartCommand.Trim()}{build} — or call my_local_apps action start (the harness launches it detached in that folder)";
     }

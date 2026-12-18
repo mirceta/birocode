@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiPost, apiDelete } from '../api/client';
 import ProductFrame from '../components/app/ProductFrame';
+import { appTooltip, isAgentSet } from '../components/app/localAppMeta';
 import ExposeCheck from '../components/expose/ExposeCheck';
 import { useLocalAppFrames } from '../context/LocalAppFramesContext';
 import { useRepo } from '../context/RepoContext';
@@ -126,8 +127,11 @@ export default function LocalApp() {
                   type="button"
                   className="localapp__app-pick"
                   onClick={() => { setSelectedId(a.id); setChecking(false); }}
-                  title={`:${a.port}${a.kind === 'harness' ? ' · harness' : ''}`}
+                  title={appTooltip(a)}
+                  data-set-by={a.updatedBy || undefined}
                 >
+                  {/* Registered by a repo agent's own tool call (openspec agent-local-apps-self-service). */}
+                  {isAgentSet(a) && <span className="localapp__app-agent" aria-label={t('localapp.setByAgent')}>🤖</span>}
                   {a.name}{a.kind === 'repo' && <span className="localapp__app-port"> :{a.port}</span>}
                 </button>
                 {canAuthor && a.kind === 'repo' && (

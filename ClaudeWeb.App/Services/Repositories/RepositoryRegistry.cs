@@ -42,7 +42,10 @@ public class RepositoryRegistry
     public sealed record RepositoryInfo(string Id, string Name, string Path, bool Exists, bool IsGitRepo, bool IsSelf, string Visibility, int? LocalPort, IReadOnlyList<LocalAppInfo> LocalApps, string Handle = "", string Provider = "claude", string? Model = null);
 
     /// <summary>One local app exposed by a repo (plans/multiple-local-apps.md).</summary>
-    public sealed record LocalAppInfo(string Id, string Name, int Port, string Kind);
+    public sealed record LocalAppInfo(string Id, string Name, int Port, string Kind, string? UpdatedBy = null, DateTimeOffset? UpdatedAt = null);
+
+    /// <summary>The attribution a Local-tab (Operator) edit carries in <see cref="LocalAppConfig.UpdatedBy"/>.</summary>
+    public const string OperatorActor = "operator";
 
     /// <summary>
     /// The normalized local-app list for a repo: the explicit <c>LocalApps</c> if
@@ -294,7 +297,7 @@ public class RepositoryRegistry
     /// Adds a local app (plans/multiple-local-apps.md) with a generated id.
     /// Returns the new app, or null if the id is unknown / port out of range.
     /// </summary>
-    public LocalAppInfo? AddLocalApp(string id, string? name, int port, string? kind)
+    public LocalAppInfo? AddLocalApp(string id, string? name, int port, string? kind, string? by = null, string? appId = null)
     {
         if (port is < 1 or > 65535) return null;
         lock (_gate)
@@ -303,19 +306,52 @@ public class RepositoryRegistry
             if (repo is null) return null;
             EnsureMigrated(repo);
             var label = string.IsNullOrWhiteSpace(name) ? $"App :{port}" : name.Trim();
+            // A caller-chosen id (an import keeps the exported id so the Local-tab URL survives a
+            // fresh checkout — openspec agent-local-apps-self-service) is sanitized the same way a
+            // derived one is, and de-duplicated the same way.
             var app = new LocalAppConfig
             {
-                Id = MakeAppId(label, repo.LocalApps),
+                Id = MakeAppId(string.IsNullOrWhiteSpace(appId) ? label : appId, repo.LocalApps),
                 Name = label,
                 Port = port,
                 Kind = string.Equals(kind, "harness", StringComparison.OrdinalIgnoreCase) ? "harness" : "repo",
+                UpdatedBy = string.IsNullOrWhiteSpace(by) ? OperatorActor : by.Trim(),
+                UpdatedAt = DateTimeOffset.UtcNow,
             };
             repo.LocalApps.Add(app);
             Save();
-            _logger.Info($"[REPO] Added local app \"{app.Name}\" (:{port}, {app.Kind}) to \"{repo.Name}\"");
-            return new LocalAppInfo(app.Id, app.Name, app.Port, app.Kind);
+            _logger.Info($"[REPO] Added local app \"{app.Name}\" (:{port}, {app.Kind}) to \"{repo.Name}\" by {app.UpdatedBy}");
+            return Info(app);
         }
     }
+
+    /// <summary>
+    /// Changes a local app's name and / or port in place — the id (and so its Local-tab URL)
+    /// stays (openspec agent-local-apps-self-service). Null fields are left alone. Returns the
+    /// updated app, or null when the repo or app is unknown, the port is out of range, or the
+    /// app is a kind-harness one (those are the harness's, never edited here).
+    /// </summary>
+    public LocalAppInfo? UpdateLocalApp(string id, string appId, string? name, int? port, string? by)
+    {
+        if (port is < 1 or > 65535) return null;
+        lock (_gate)
+        {
+            var repo = _repos.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.Ordinal));
+            if (repo is null) return null;
+            EnsureMigrated(repo);
+            var app = repo.LocalApps.FirstOrDefault(a => string.Equals(a.Id, appId, StringComparison.Ordinal));
+            if (app is null || string.Equals(app.Kind, "harness", StringComparison.OrdinalIgnoreCase)) return null;
+            if (!string.IsNullOrWhiteSpace(name)) app.Name = name.Trim();
+            if (port is int p) app.Port = p;
+            app.UpdatedBy = string.IsNullOrWhiteSpace(by) ? OperatorActor : by.Trim();
+            app.UpdatedAt = DateTimeOffset.UtcNow;
+            Save();
+            _logger.Info($"[REPO] Updated local app \"{app.Id}\" of \"{repo.Name}\" -> \"{app.Name}\" :{app.Port} by {app.UpdatedBy}");
+            return Info(app);
+        }
+    }
+
+    private static LocalAppInfo Info(LocalAppConfig a) => new(a.Id, a.Name, a.Port, a.Kind, a.UpdatedBy, a.UpdatedAt);
 
     /// <summary>Removes a local app by its id. No-op if either id is unknown.</summary>
     public bool RemoveLocalApp(string id, string appId)
@@ -464,7 +500,7 @@ public class RepositoryRegistry
         var exists = Directory.Exists(r.Path);
         var isGit = exists && Directory.Exists(System.IO.Path.Combine(r.Path, ".git"));
         var apps = EffectiveApps(r); // the repo's own (kind:repo) apps
-        var infos = apps.Select(a => new LocalAppInfo(a.Id, a.Name, a.Port, a.Kind)).ToList();
+        var infos = apps.Select(Info).ToList();
         // Back-compat default is a real app only — never the synthetic harness app.
         int? defaultPort = apps.Count > 0 ? apps[0].Port : null;
         // Append the synthetic, always-on Understanding app. Not persisted (it's not
@@ -506,7 +542,7 @@ public class RepositoryRegistry
             // (found by the real-binary run, openspec codex-real-run).
             Handle = r.Handle, Provider = r.Provider, Model = r.Model,
             LocalPort = apps.Count > 0 ? apps[0].Port : null,
-            LocalApps = apps.Select(a => new LocalAppConfig { Id = a.Id, Name = a.Name, Port = a.Port, Kind = a.Kind }).ToList(),
+            LocalApps = apps.Select(a => new LocalAppConfig { Id = a.Id, Name = a.Name, Port = a.Port, Kind = a.Kind, UpdatedBy = a.UpdatedBy, UpdatedAt = a.UpdatedAt }).ToList(),
         };
     }
 }

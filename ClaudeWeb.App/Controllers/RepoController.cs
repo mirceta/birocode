@@ -229,7 +229,7 @@ public class RepoController : ControllerBase
         _logger.CountRequest();
         if (request is null || request.Port is < 1 or > 65535)
             return BadRequest(new { error = "Port must be 1..65535" });
-        var app = _registry.AddLocalApp(id, request.Name, request.Port, request.Kind);
+        var app = _registry.AddLocalApp(id, request.Name, request.Port, request.Kind, RepositoryRegistry.OperatorActor);
         if (app is null)
             return NotFound(new { error = "Unknown repository id" });
         var r = _registry.GetAll().First(x => x.Id == id);
@@ -249,7 +249,7 @@ public class RepoController : ControllerBase
 
     // Projects the registry's app records to stable camelCase JSON shapes.
     private static IEnumerable<object> AppsJson(IReadOnlyList<RepositoryRegistry.LocalAppInfo> apps) =>
-        apps.Select(a => new { id = a.Id, name = a.Name, port = a.Port, kind = a.Kind });
+        apps.Select(a => new { id = a.Id, name = a.Name, port = a.Port, kind = a.Kind, updatedBy = a.UpdatedBy, updatedAt = a.UpdatedAt });
 
     /// <summary>
     /// The folder new projects live in: the parent of the pinned self repo

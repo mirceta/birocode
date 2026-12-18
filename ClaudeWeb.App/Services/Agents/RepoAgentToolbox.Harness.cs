@@ -39,6 +39,9 @@ public sealed record RepoAgentEnvironment
     public Func<string, IReadOnlyList<Repositories.RepositoryRegistry.LocalAppInfo>> RegisteredApps { get; init; } = _ => Array.Empty<Repositories.RepositoryRegistry.LocalAppInfo>();
     /// <summary>The repo's discovery cache: folders, ports, start and build commands.</summary>
     public StructuredAsk.LocalAppDiscoveryCache? Discovery { get; init; }
+    /// <summary>The registry the agent's own registrations are written to (openspec
+    /// agent-local-apps-self-service): register / update / remove / import. Null = read-only apps.</summary>
+    public Repositories.RepositoryRegistry? AppRegistry { get; init; }
     /// <summary>Port liveness, launch and stop; null = discovery only, no start / stop.</summary>
     public ILocalAppOps? LocalAppOps { get; init; }
     /// <summary>(repoId, op, phase, title, detail) → the dock's Event Console.</summary>

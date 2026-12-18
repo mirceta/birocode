@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The arch reads and edits large visualizations</title>
+<title>A repo agent manages its own local apps</title>
 <style>
-  :root { color-scheme: light dark; --bg:#f7f6f3; --card:#fff; --ink:#1f2328; --dim:#667085; --line:#d9d6cf; --accent:#c96442; --ok:#2f8a55; --bad:#d64545; --chip:#eef2f7; }
+  :root { color-scheme: light dark; --bg:#f7f6f3; --card:#fff; --ink:#1f2328; --dim:#667085; --line:#d9d6cf; --accent:#c96442; --ok:#2f8a55; --bad:#d64545; --warn:#b7791f; --chip:#eef2f7; }
   @media (prefers-color-scheme: dark) { :root { --bg:#15171a; --card:#1d2024; --ink:#e6e8eb; --dim:#98a2b3; --line:#31363d; --chip:#262b31; } }
   * { box-sizing: border-box; }
   body { margin:0; font:15px/1.5 system-ui, Segoe UI, sans-serif; background:var(--bg); color:var(--ink); }
-  main { max-width: 1060px; margin: 0 auto; padding: 22px 18px 60px; }
+  main { max-width: 1080px; margin: 0 auto; padding: 22px 18px 60px; }
   h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 30px 0 10px; }
   .sub { color: var(--dim); margin: 0 0 16px; }
   .card { background: var(--card); border:1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
@@ -18,116 +18,78 @@
   .tag.after { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
   table { width:100%; border-collapse: collapse; font-size: 14px; } th, td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--line); vertical-align: top; } th { color:var(--dim); font-weight:600; font-size:12px; }
   code { font: 12.5px ui-monospace, Consolas, monospace; background: var(--chip); padding: 1px 5px; border-radius: 5px; }
-  .bar { height: 26px; border-radius: 7px; background: var(--chip); position: relative; overflow: hidden; margin: 6px 0 2px; }
-  .bar i { position:absolute; top:0; bottom:0; left:0; display:block; }
-  .bar .limit { position:absolute; top:-3px; bottom:-3px; width:2px; background: var(--bad); }
-  .lbl { font-size: 12.5px; color: var(--dim); display:flex; justify-content: space-between; }
-  .page { display:flex; height: 44px; border-radius: 8px; overflow:hidden; border:1px solid var(--line); cursor: pointer; }
-  .page div { display:flex; align-items:center; justify-content:center; font-size:12px; color:#fff; transition: filter .15s, flex .25s; white-space: nowrap; overflow: hidden; }
-  .page div.off { filter: grayscale(1) opacity(.35); }
+  pre { font: 12.5px/1.45 ui-monospace, Consolas, monospace; background: var(--chip); padding: 10px 12px; border-radius: 8px; overflow:auto; margin: 8px 0 0; }
   .controls { display:flex; flex-wrap:wrap; gap:8px; margin: 10px 0; }
   button { font: inherit; font-size: 13px; padding: 5px 11px; border-radius: 8px; border:1px solid var(--line); background: var(--card); color: var(--ink); cursor:pointer; }
   button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
-  #say { min-height: 62px; border:1px dashed var(--line); border-radius: 10px; padding: 9px 12px; font-size: 14px; }
-  #say code { white-space: pre-wrap; }
-  .pass { color: var(--ok); font-weight: 700; }
-  .flow { display:flex; flex-wrap:wrap; gap:8px; } .step { flex:1 1 150px; border:1px solid var(--line); border-radius:10px; padding:8px 10px; background:var(--card); font-size: 13px; } .step b { display:block; }
+  button:disabled { opacity: .45; cursor: default; }
+  #say { min-height: 58px; border:1px dashed var(--line); border-radius: 10px; padding: 9px 12px; font-size: 14px; }
+  .ok { color: var(--ok); font-weight: 700; } .bad { color: var(--bad); font-weight: 700; } .warn { color: var(--warn); font-weight: 700; }
+  .flow { display:flex; flex-wrap:wrap; gap:8px; align-items: stretch; }
+  .step { flex:1 1 150px; border:1px solid var(--line); border-radius:10px; padding:8px 10px; background:var(--card); font-size: 13px; position: relative; }
+  .step b { display:block; } .step.hot { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+  .arrow { align-self:center; color: var(--dim); font-size: 18px; }
+  .surface { border:1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--card); min-height: 92px; }
+  .surface h3 { margin: 0 0 6px; font-size: 13px; color: var(--dim); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .tiles { display:flex; flex-wrap:wrap; gap:6px; }
+  .tile { font-size: 12.5px; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); background: var(--chip); white-space: nowrap; }
+  .tile.harness { opacity: .75; } .tile .port { opacity: .7; } .tile.agent { border-color: var(--accent); }
+  .kv { font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre; overflow:auto; }
+  .muted { color: var(--dim); font-size: 13px; }
+  .guard { display:flex; gap:10px; align-items:flex-start; padding:8px 0; border-bottom:1px solid var(--line); }
+  .guard:last-child { border-bottom: 0; } .guard .ic { font-size: 18px; width: 26px; text-align:center; flex: none; }
 </style>
 </head>
 <body>
 <main>
-  <h1>The arch reads and edits large visualizations</h1>
-  <p class="sub">Fleet task d01668dc · openspec <code>arch-viz-paged-read-patch</code> · branch <code>feat/arch-viz-paged-read-patch</code>. Nothing changes on the dashboard itself — this is about what the arch agent can do with the pages on the <b>Visualizations</b> tab.</p>
+  <h1>A repo agent manages its own local apps</h1>
+  <p class="sub">Fleet task 7094be3e · openspec <code>agent-local-apps-self-service</code> · branch <code>feat/agent-local-apps</code>. Five harness tools beside <code>my_local_apps</code>: <code>register_local_app</code>, <code>update_local_app</code>, <code>remove_local_app</code>, <code>export_local_apps</code>, <code>import_local_apps</code>.</p>
 
-  <h2>Before and after</h2>
   <div class="grid2">
-    <div class="card"><span class="tag">Before</span>
-      <table>
-        <tr><td>Read a 40 KB page</td><td>refused: “result exceeds maximum allowed tokens”; spilled to a file the arch cannot open</td></tr>
-        <tr><td>Change one line</td><td>resend the whole page — impossible without a read</td></tr>
-        <tr><td>An edit goes wrong</td><td>the old page is gone (no history)</td></tr>
-      </table>
-    </div>
-    <div class="card"><span class="tag after">After</span>
-      <table>
-        <tr><td>Read a page of any size</td><td>in parts that always fit; each reply says the total size and where the next part starts</td></tr>
-        <tr><td>Change one line</td><td><code>patch_visualization</code>: one exact text, or one element by id; the rest stays byte for byte</td></tr>
-        <tr><td>An edit goes wrong</td><td><code>restore_visualization</code>: the last 20 versions of each page are kept</td></tr>
-      </table>
-    </div>
+    <div class="card"><span class="tag">before · 2026-12-17</span>
+      <b>biro-accounts built an app and could not register it.</b> Registering a local app was <code>POST /api/repos/{id}/localapps</code> behind the Operator's login. The agent could only describe the app and wait; the Operator typed the port on the Local tab by hand.</div>
+    <div class="card"><span class="tag after">after</span>
+      <b>The agent registers it itself, in its own turn.</b> The tools write the same two records the Local tab's form writes, stamped <code>agent:&lt;handle&gt;</code>, so the Local tab and the dock tiles show the app at once with a 🤖 badge — and <code>my_local_apps start</code> can launch it, because the folder and start command were recorded too.</div>
   </div>
 
-  <h2>Why the read failed — and what one reply holds now</h2>
+  <h2>Two records, one list — try it</h2>
+  <p class="muted">Every reader of local apps (Local tab, dock tiles, proxy, <code>my_local_apps</code>) joins the <b>registry</b> (id · name · port) with the <b>discovery cache</b> (folder · commands) by port. The tools write both, so nothing can disagree. Click a tool call and watch the three surfaces.</p>
   <div class="card">
-    <div class="lbl"><span>Before: the whole page in one reply, inflated by <code>"</code>-style escapes</span><span>56,646 chars</span></div>
-    <div class="bar"><i style="width:100%; background: var(--bad)"></i></div>
-    <div class="lbl"><span>Same page, escapes removed</span><span>≈ 41,900 chars</span></div>
-    <div class="bar"><i style="width:74%; background: #d9a441"></i></div>
-    <div class="lbl"><span>After: one part (default)</span><span>≤ 24,000 chars</span></div>
-    <div class="bar"><i style="width:42.4%; background: var(--ok)"></i></div>
-    <p class="sub" style="margin:10px 0 0">Bars are to scale against the old 56,646-character reply. Two fixes: results are no longer inflated, and a page is never returned as more than one part at a time.</p>
-  </div>
-
-  <h2>Try it — how the arch walks the 40,403-character page</h2>
-  <div class="card">
-    <div class="controls">
-      <button data-m="whole">read_visualization(id)</button>
-      <button data-m="next">…(offset = nextOffset)</button>
-      <button data-m="el">…(element = "node-spacex")</button>
-      <button data-m="patch">patch_visualization(find, replace)</button>
+    <div class="controls" id="calls"></div>
+    <div id="say"></div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="surface"><h3>registry · repositories.json (prg)</h3><div class="kv" id="reg"></div></div>
+      <div class="surface"><h3>discovery cache · local-app-cache/prg.json</h3><div class="kv" id="cache"></div></div>
     </div>
-    <div class="page" id="page"></div>
-    <div class="lbl" style="margin-top:4px"><span>0</span><span>the stored page — 40,403 chars</span><span>40,403</span></div>
-    <div id="say" style="margin-top:10px"><span class="sub">Pick a call above.</span></div>
+    <div class="surface" style="margin-top:12px"><h3>what the Operator sees · dock tiles / Local tab chips</h3><div class="tiles" id="tiles"></div><div class="muted" id="console" style="margin-top:8px"></div></div>
   </div>
 
-  <h2>The three tools</h2>
-  <div class="card">
-    <table>
-      <tr><th>Tool</th><th>Give it</th><th>It returns</th><th>Refuses when</th></tr>
-      <tr><td><code>read_visualization</code></td><td>id or title; optional <code>offset</code>, <code>length</code>, <code>element</code></td><td>the part, <code>size</code>, <code>nextOffset</code>, <code>complete</code>, an outline of elements with an id</td><td>the element id is missing or duplicated (it lists the ids the page has)</td></tr>
-      <tr><td><code>patch_visualization</code></td><td>id + <code>find</code>/<code>replace</code>, or <code>element</code>/<code>html</code></td><td>sizes before → after, the changed place as it now reads</td><td>the text is not there, occurs more than once (unless <code>all</code>), or the page changed since it was read</td></tr>
-      <tr><td><code>restore_visualization</code></td><td>id; optional <code>version</code></td><td>the kept versions, or the page put back</td><td>no such version</td></tr>
-    </table>
-    <p class="sub" style="margin:10px 0 0">Kept versions are plain files on the hub: <code>visualizations.history/&lt;id&gt;/&lt;stamp&gt;.html</code> — written for dashboard edits and deletes too, so a deleted page can still be recovered from disk.</p>
+  <h2>Where the scope comes from</h2>
+  <div class="flow">
+    <div class="step hot"><b>harness writes the MCP config</b><code>…/api/agents/mcp?repo=&lt;id&gt;</code> — the repo is in the URL, never in the call</div><div class="arrow">→</div>
+    <div class="step"><b>agent calls a tool</b>no <code>repo</code> argument exists; <code>app</code> is resolved over this repo's list only</div><div class="arrow">→</div>
+    <div class="step"><b>paths resolved under the checkout</b>a folder / file leaving the repo is refused</div><div class="arrow">→</div>
+    <div class="step"><b>registry + cache written</b>stamped <code>agent:&lt;handle&gt;</code> + time; Event Console + audit line</div><div class="arrow">→</div>
+    <div class="step"><b>turn ends → dashboard re-reads /repos</b>tile and chip appear with 🤖; tooltip "set by agent prg · just now"</div>
   </div>
 
-  <h2>Checked with a real arch turn (isolated lab, live untouched)</h2>
-  <div class="card">
-    <div class="flow">
-      <div class="step"><b>1 · Seed</b>the real 40,403-char page, copied from a backup of the live store</div>
-      <div class="step"><b>2 · “Read it all”</b>2 parts, no tool error, it quoted the page's last characters</div>
-      <div class="step"><b>3 · “Change node-spacex”</b>read the element, then two patches — no whole-page write</div>
-      <div class="step"><b>4 · Compare</b>stored page = expected, byte for byte (40,403 → 40,441); original kept on disk</div>
-    </div>
-    <table style="margin-top:12px">
-      <tr><th>Suite</th><th>Result</th></tr>
-      <tr><td>.NET tests</td><td><span class="pass">1145 / 1145</span></td></tr>
-      <tr><td>Lab with real arch turns (<code>.claudeweb-preview/vizreadlab/result.json</code>)</td><td><span class="pass">11 / 11</span></td></tr>
-      <tr><td>On the live harness</td><td>not yet — needs merge + deploy</td></tr>
-    </table>
+  <h2>Guards (each one is a test)</h2>
+  <div class="card" id="guards"></div>
+
+  <h2>The committable file</h2>
+  <div class="grid2">
+    <div class="card"><b><code>export_local_apps</code></b> → <code>local-apps.json</code> at the repo root (or a <code>path</code> under the repo). Registered kind-<code>repo</code> apps only — the harness apps are on every repo anyway. Folders are repo-relative so the file is identical on every checkout.<pre id="file"></pre></div>
+    <div class="card"><b><code>import_local_apps</code></b> matches each entry by <b>id</b>, then by <b>port</b>:
+      <table><tr><th>entry</th><th>outcome</th></tr>
+        <tr><td>no match</td><td><span class="ok">added</span> (the exported id is kept)</td></tr>
+        <tr><td>same id, different name / port / folder / command</td><td><span class="warn">updated</span></td></tr>
+        <tr><td>identical</td><td>unchanged — a second import writes nothing, no console line</td></tr>
+        <tr><td>harness port, folder outside the repo</td><td><span class="bad">skipped</span>, reason named</td></tr>
+        <tr><td>registered here, not in the file</td><td>kept — or <span class="bad">removed</span> with <code>replace: true</code></td></tr>
+        <tr><td colspan="2"><code>dryRun: true</code> runs the whole plan and writes nothing.</td></tr>
+      </table></div>
   </div>
 </main>
-<script>
-  const SIZE = 40403, PART = 24000, EL = [32620, 7783];
-  const page = document.getElementById('page'), say = document.getElementById('say');
-  const segs = [
-    { from: 0, to: PART, c: '#3b7dd8', t: 'part 1' },
-    { from: PART, to: EL[0], c: '#7a5bd0', t: 'part 2' },
-    { from: EL[0], to: SIZE, c: '#c96442', t: '#node-spacex' },
-  ];
-  for (const s of segs) { const d = document.createElement('div'); d.style.flex = String(s.to - s.from); d.style.background = s.c; d.textContent = s.t; page.appendChild(d); }
-  const show = (on) => [...page.children].forEach((d, i) => d.classList.toggle('off', !on.includes(i)));
-  const MODES = {
-    whole: { on: [0], html: '<b>First call.</b> The page is larger than one part, so the reply is the first 24,000 characters plus the map:<br><code>size: 40403 · offset: 0 · length: 24000 · nextOffset: 24000 · complete: false · outline: [ … { id: "node-spacex", offset: 32620, … } ]</code>' },
-    next: { on: [1, 2], html: '<b>Second call.</b> The rest of the page:<br><code>offset: 24000 · length: 16403 · nextOffset: null</code> — null means the arch has now seen every character.' },
-    el: { on: [2], html: '<b>One element.</b> Only <code>&lt;section id="node-spacex"&gt; … &lt;/section&gt;</code>, with its position in the page — enough to copy a text exactly before patching it.' },
-    patch: { on: [2], html: '<b>One edit.</b> <code>find: "That agent is not here yet."</code> → <code>replace: "The agent is here and its lab app runs (port 47319)…"</code><br>The text must occur exactly once. Reply: <code>sizeBefore: 40403 · size: 40441 · around: "…the changed place…" · previousVersion kept</code>. Parts 1 and 2 are untouched.' },
-  };
-  document.querySelectorAll('button[data-m]').forEach((b) => b.addEventListener('click', () => {
-    document.querySelectorAll('button[data-m]').forEach((x) => x.classList.toggle('on', x === b));
-    const m = MODES[b.dataset.m]; show(m.on); say.innerHTML = m.html;
-  }));
-</script>
+<script src="./app.js"></script>
 </body>
 </html>
