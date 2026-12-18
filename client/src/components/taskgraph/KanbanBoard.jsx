@@ -749,7 +749,8 @@ export default function KanbanBoard() {
                         return (
                           <div className="kb__brief" data-card-brief title={`${progress.currentLabel} · Board check: ${check.word} — ${check.text}${obs ? ` · Agent: ${obs.word} — ${obs.text}` : ''} · click the card for everything`}>
                             <span className={`kb__step kb__step--${step ? step.state : 'current'}`} data-brief-step={progress.current}>{progress.currentLabel}</span>
-                            <span className={`kb__brief-check kb__check--${check.key}`} data-brief-check={check.key}><span className="kb__check-word">{check.icon} {check.word}</span></span>
+                            {/* The Board check itself belongs to the opened card; compact only flags a problem. */}
+                            {check.key !== 'honest' && <span className={`kb__brief-check kb__check--${check.key}`} data-brief-check={check.key}><span className="kb__check-word">{check.icon} {check.word}</span></span>}
                             {check.resolvable && (
                               <button type="button" className="kb__btn kb__btn--primary kb__check-resolve" draggable={false} onMouseDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); resolveHuman(n); }} title={`Clear the request — you handled it: ${check.text}`} data-resolve-human>✓ Resolve</button>
                             )}
