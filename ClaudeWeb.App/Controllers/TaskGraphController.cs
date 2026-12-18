@@ -70,6 +70,10 @@ public class TaskGraphController : ControllerBase
     /// OR an agentless checkout (path), its role (driver | driven), optional branch / PR.</summary>
     public record LegRequest(string? SourceId, string? RepoId, string? Path, string? Role, string? Branch, string? PrUrl, string? By);
     public record LegRoleRequest(string? Key, string? Role);
+    /// <summary>Mark one leg (by key "sourceId|repoId") the boss, or clear it (fleet task d59a8068).</summary>
+    public record LegBossRequest(string? Key, bool Boss = true);
+    /// <summary>Associate a card with an arch conversation + goal (fleet task d59a8068); null clears a side.</summary>
+    public record AssociationRequest(string? ArchConversationId, string? GoalId);
     /// <summary>Legacy single assignee (sourceId + repoId, blank = unassign), or several
     /// (openspec task-multi-assignee): <c>assignees</c> with <c>mode</c> replace | add | remove.</summary>
     public record AssignRequest(string? SourceId, string? RepoId, string? By, List<AssigneeRequest>? Assignees = null, string? Mode = null);
@@ -279,6 +283,42 @@ public class TaskGraphController : ControllerBase
         id = _graph.ResolveTaskRef(id).Id ?? id;
         var node = _graph.SetLegRole(id, request.Key, request.Role, Now());
         if (node is null) return NotFound(new { error = "Unknown node id or leg." });
+        return Ok(node);
+    }
+
+    /// <summary>Mark one leg the ★ boss, or clear it (fleet task d59a8068): a label only, at most
+    /// one per card. The leg by its key ("sourceId|repoId").</summary>
+    [HttpPost("nodes/{id}/legs/boss")]
+    public IActionResult SetBoss(string id, [FromBody] LegBossRequest? request)
+    {
+        _logger.CountRequest();
+        if (string.IsNullOrWhiteSpace(request?.Key)) return BadRequest(new { error = "key is required." });
+        id = _graph.ResolveTaskRef(id).Id ?? id;
+        var node = _graph.SetBoss(id, request.Key, request.Boss, Now());
+        if (node is null) return NotFound(new { error = "Unknown node id or leg." });
+        return Ok(node);
+    }
+
+    /// <summary>Set (or change) a card's associated arch conversation and/or goal (fleet task
+    /// d59a8068): a navigation link only. A null/blank field clears that side.</summary>
+    [HttpPost("nodes/{id}/association")]
+    public IActionResult SetAssociation(string id, [FromBody] AssociationRequest? request)
+    {
+        _logger.CountRequest();
+        id = _graph.ResolveTaskRef(id).Id ?? id;
+        var node = _graph.SetGoalAssociation(id, request?.ArchConversationId, request?.GoalId, Now());
+        if (node is null) return NotFound(new { error = "Unknown node id." });
+        return Ok(node);
+    }
+
+    /// <summary>Clear both sides of a card's association (fleet task d59a8068).</summary>
+    [HttpDelete("nodes/{id}/association")]
+    public IActionResult ClearAssociation(string id)
+    {
+        _logger.CountRequest();
+        id = _graph.ResolveTaskRef(id).Id ?? id;
+        var node = _graph.SetGoalAssociation(id, null, null, Now());
+        if (node is null) return NotFound(new { error = "Unknown node id." });
         return Ok(node);
     }
 

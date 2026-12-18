@@ -13,6 +13,7 @@ import AgentMark from './AgentMark';
 import AgentStatusDot, { agentDotState, workingBadgeClass } from '../shared/AgentStatusDot';
 import { agentWorkerHref, harnessRootFromLocation } from '../../manage/harnessLink';
 import { openAgentHarness, rememberFleet } from '../shared/openAgent';
+import { openGoal, openArchConversation, conversationById, conversationOfGoal, shortTitle } from '../arch/goalRefs';
 import './kanban.css';
 
 // The Kanban view of the task board (openspec task-board-kanban, columns per
@@ -61,6 +62,7 @@ function ago(ms) {
 export default function KanbanBoard() {
   const [board, setBoard] = useState(null);
   const [fleet, setFleet] = useState(null);
+  const [archConvs, setArchConvs] = useState([]); // /api/arch/conversations rows (name, goal, state) for the card chips
   const [ideaNumbers, setIdeaNumbers] = useState({});
   const [error, setError] = useState('');
   const [draft, setDraft] = useState('');
@@ -188,6 +190,9 @@ export default function KanbanBoard() {
       // that long although /taskgraph had answered in milliseconds. The machine labels and
       // the idea numbers fill in when their own calls land.
       apiGet('/arch/fleet/status').then((f) => { if (f) { setFleet(f); rememberFleet(f); } }).catch(() => {});
+      // The arch conversations (fleet task d59a8068): resolve a card's associated arch conversation
+      // / goal to a name + state for the chips, and the picker's options. Non-blocking.
+      apiGet('/arch/conversations').then((r) => setArchConvs(Array.isArray(r?.conversations) ? r.conversations : [])).catch(() => {});
       apiGet('/notes?includeConsumed=true').then((ideas) => {
         if (Array.isArray(ideas)) setIdeaNumbers(Object.fromEntries(ideas.filter((i) => i.number > 0).map((i) => [i.id, i.number])));
       }).catch(() => {});
@@ -371,6 +376,15 @@ export default function KanbanBoard() {
   };
   const setLegRole = async (n, key, role) => {
     try { await apiPost(`/taskgraph/nodes/${n.id}/legs/role`, { key, role: role || null }); await load(); }
+    catch (e) { setError(e?.message || String(e)); }
+  };
+  // The boss leg + the card's associations (fleet task d59a8068): a label and two navigation links.
+  const setBoss = async (n, key, boss) => {
+    try { await apiPost(`/taskgraph/nodes/${n.id}/legs/boss`, { key, boss }); await load(); }
+    catch (e) { setError(e?.message || String(e)); }
+  };
+  const setAssociation = async (n, patch) => {
+    try { await apiPost(`/taskgraph/nodes/${n.id}/association`, { archConversationId: n.archConversationId || null, goalId: n.goalId || null, ...patch }); await load(); }
     catch (e) { setError(e?.message || String(e)); }
   };
   const requestHuman = async (n) => {
@@ -817,6 +831,7 @@ export default function KanbanBoard() {
                             data-open-worker={workerHrefOf(a) ? keyOf(a) : undefined}
                           >
                             <AgentStatusDot state={st} /><AgentMark mark={markOf(a)} compact /> {assigneeLabelOf(a)}{multi ? <span className="kb__who-status"> · {a.status}</span> : null}
+                            {a.boss && <span className="kb__boss" title="the boss of this effort (a label only)" data-boss={keyOf(a)}>★ Boss</span>}
                             {!isAgentlessLeg(a) && <span className="kb__worker" aria-hidden="true">⧉</span>}
                           </span>
                         );
@@ -883,6 +898,7 @@ export default function KanbanBoard() {
                                 <div key={l.key} className={`kb__leg kb__leg--${l.merged ? 'merged' : l.prNumber || l.prUrl ? 'open' : 'none'}`} data-leg={l.key} data-leg-role={l.role || 'untyped'} data-leg-merged={l.merged ? 'true' : 'false'} data-leg-agentless={l.agentless ? 'true' : undefined} title={`${l.roleWord}: ${l.roleMeaning}${l.agentless ? ` · no agent — the checkout ${l.path}` : ''}${l.branch ? ` · ⎇ ${l.branch}` : ''}`}>
                                   <span className={`kb__leg-role kb__leg-role--${l.role || 'untyped'}`}>{l.roleIcon} {l.roleWord}</span>
                                   <span className="kb__leg-name">{l.label}</span>
+                                  {l.boss && <span className="kb__boss" title="the boss of this effort (a label only)" data-leg-boss={l.key}>★ Boss</span>}
                                   {l.agentless && <span className="kb__leg-agentless" title={l.path}>no agent</span>}
                                   <span className="kb__dim">{l.statusLabel}</span>
                                   <span className="kb__leg-merge">{l.prUrl ? <a href={l.prUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>{l.mergeWord}</a> : l.mergeWord}</span>
@@ -982,6 +998,7 @@ export default function KanbanBoard() {
                                 <option value="driver">driver</option>
                                 <option value="driven">driven</option>
                               </select>
+                              <button type="button" className={`kb__boss-toggle${a.boss ? ' kb__boss-toggle--on' : ''}`} title={a.boss ? 'Clear the boss label' : 'Mark this leg the ★ boss (a label only — the lead of the effort; at most one per card)'} onClick={(e) => { e.stopPropagation(); setBoss(n, keyOf(a), !a.boss); }} data-boss-toggle={keyOf(a)} aria-pressed={!!a.boss}>★</button>
                               <button type="button" className="kb__x" title="remove this assignee" onClick={() => changeAssignees(n, keyOf(a), 'remove')} data-remove-assignee={keyOf(a)}>×</button>
                             </span>
                           ); })}
@@ -1008,6 +1025,52 @@ export default function KanbanBoard() {
                           <input className="kb__leg-input" placeholder="PR URL" value={legDraft[n.id]?.pr || ''} draggable={false} onMouseDown={(e) => e.stopPropagation()} onChange={(e) => legField(n, 'pr', e.target.value)} data-leg-pr-input />
                           <button type="button" className="kb__btn" disabled={!(legDraft[n.id]?.agent || (legDraft[n.id]?.path || '').trim())} onClick={() => addLeg(n)} title="Add this leg to the effort" data-leg-add>＋ Add leg</button>
                         </div>
+                        {/* Associated arch conversation + goal (fleet task d59a8068): right below the
+                            legs, each a chip that opens that conversation in the Management dashboard
+                            on double-click. The human sets / changes / clears them here; the arch sets
+                            them through its tools; a goal started on this card auto-associates. */}
+                        {(assigneesOf(n).length > 0 || n.archConversationId || n.goalId) && (() => {
+                          const archConv = n.archConversationId ? conversationById(archConvs, n.archConversationId) : null;
+                          const archName = archConv ? archConv.name : (n.archConversationId ? n.archConversationId : null);
+                          const archState = archConv ? (archConv.running ? 'running' : archConv.busy ? 'busy' : 'idle') : (n.archConversationId ? 'open ↗' : '');
+                          const goalConv = n.goalId ? conversationOfGoal(archConvs, n.goalId) : null;
+                          const goalName = goalConv ? shortTitle(goalConv.name, 36) : (n.goalId ? `goal ${String(n.goalId).slice(0, 8)}` : null);
+                          const goalState = goalConv?.goal ? `${goalConv.goal.state}${goalConv.goal.archived ? ' · archived' : ''}` : (n.goalId ? 'open ↗' : '');
+                          const goalOptions = archConvs.filter((c) => c?.goal?.id);
+                          return (
+                            <div className="kb__row kb__assoc" data-card-association data-assoc-arch-id={n.archConversationId || undefined} data-assoc-goal-id={n.goalId || undefined}>
+                              <span className="kb__dim" title="The arch conversation and goal this card is associated with — double-click a chip to open it in the Management dashboard. A label/link only.">associated</span>
+                              {n.archConversationId ? (
+                                <span className="kb__chip kb__assoc-chip kb__assoc-chip--arch" role="button" tabIndex={0}
+                                  onDoubleClick={(e) => { e.stopPropagation(); openArchConversation(n.archConversationId); }}
+                                  onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); openArchConversation(n.archConversationId); } }}
+                                  title="Arch conversation — double-click to open it in the Arch tab" data-assoc-arch={n.archConversationId}>
+                                  🏛 {archName} <span className="kb__dim">{archState}</span>
+                                  <button type="button" className="kb__x" onClick={(e) => { e.stopPropagation(); setAssociation(n, { archConversationId: null }); }} title="clear the arch conversation" data-assoc-arch-clear>×</button>
+                                </span>
+                              ) : (
+                                <select className="kb__select" value="" onChange={(e) => setAssociation(n, { archConversationId: e.target.value || null })} onClick={(e) => e.stopPropagation()} data-assoc-arch-pick title="Associate an arch conversation (the arch agent) with this card">
+                                  <option value="">🏛 arch conversation…</option>
+                                  {archConvs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                                </select>
+                              )}
+                              {n.goalId ? (
+                                <span className="kb__chip kb__assoc-chip kb__assoc-chip--goal" role="button" tabIndex={0}
+                                  onDoubleClick={(e) => { e.stopPropagation(); openGoal(n.goalId); }}
+                                  onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); openGoal(n.goalId); } }}
+                                  title="Goal conversation — double-click to open it in the Subagents tab (read-only when ended or archived)" data-assoc-goal={n.goalId}>
+                                  🎯 {goalName} <span className="kb__dim">{goalState}</span>
+                                  <button type="button" className="kb__x" onClick={(e) => { e.stopPropagation(); setAssociation(n, { goalId: null }); }} title="clear the goal" data-assoc-goal-clear>×</button>
+                                </span>
+                              ) : (
+                                <select className="kb__select" value="" onChange={(e) => setAssociation(n, { goalId: e.target.value || null })} onClick={(e) => e.stopPropagation()} data-assoc-goal-pick title="Associate a goal conversation with this card">
+                                  <option value="">🎯 goal conversation…</option>
+                                  {goalOptions.map((c) => <option key={c.goal.id} value={c.goal.id}>{shortTitle(c.name, 36)}</option>)}
+                                </select>
+                              )}
+                            </div>
+                          );
+                        })()}
                         {prereqs.length > 0 && (
                           <div className="kb__row kb__dim">waits on: {prereqs.map((p) => `${p.title} (${p.status})`).join(' · ')}</div>
                         )}

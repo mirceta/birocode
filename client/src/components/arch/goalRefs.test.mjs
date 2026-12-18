@@ -54,3 +54,15 @@ test('a mention waits for the Arch composer, announces itself and asks for the A
   assert.equal(conversationOfGoal([{ id: '@arch:a', goal: { id: '84495326' } }, { id: '@arch:b', goal: null }], '84495326').id, '@arch:a');
   assert.equal(conversationOfGoal([], 'x'), null);
 });
+
+test('openArchConversation fires an open-conversation event with the id; conversationById finds the row (fleet task d59a8068)', async () => {
+  const { openArchConversation, conversationById, OPEN_ARCH_CONV_EVENT } = await import('./goalRefs.js');
+  let got = null;
+  const w = { dispatchEvent: (e) => { got = e; return true; }, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o?.detail; } } };
+  assert.equal(openArchConversation('@arch:1a2b3c4d', w), true);
+  assert.equal(got.type, OPEN_ARCH_CONV_EVENT);
+  assert.equal(got.detail.id, '@arch:1a2b3c4d');
+  assert.equal(openArchConversation('', w), false); // empty id is a no-op
+  assert.equal(conversationById([{ id: '@arch:a' }, { id: '@arch:b' }], '@arch:b').id, '@arch:b');
+  assert.equal(conversationById([], '@arch:x'), null);
+});

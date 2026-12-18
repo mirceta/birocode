@@ -125,7 +125,12 @@ public class TaskGraphService
         // Whose card (openspec kanban-external-owner): a DIFFERENT human developer's, outside
         // our authority — the verifier, the policeman and the arch leave it entirely alone
         // (see CardDomain). Distinct from Manual (the Operator's own, still our domain).
-        string? ExternalOwner = null, long? ExternalOwnerAt = null)
+        string? ExternalOwner = null, long? ExternalOwnerAt = null,
+        // The arch conversation + goal this card is associated with (fleet task d59a8068): a
+        // display/navigation link only — a chip under the legs opens that conversation in the
+        // Management dashboard. Set by the Operator or the arch; the goal id is auto-set when
+        // start_arch_goal names this card (unless a human already set one). Null = none.
+        string? ArchConversationId = null, string? GoalId = null)
     {
         // Value equality over the assignee LIST (a record compares a List by reference,
         // which would make every rebuilt node "changed" and churn sync/saves).
@@ -139,6 +144,7 @@ public class TaskGraphService
             && VerifiedStatus == o.VerifiedStatus && VerifiedAt == o.VerifiedAt && Warning == o.Warning
             && Manual == o.Manual && ManualAt == o.ManualAt && Equals(NeedsHuman, o.NeedsHuman) && Equals(Observation, o.Observation)
             && ExternalOwner == o.ExternalOwner && ExternalOwnerAt == o.ExternalOwnerAt
+            && ArchConversationId == o.ArchConversationId && GoalId == o.GoalId
             && (Assignees ?? new List<Assignee>()).SequenceEqual(o.Assignees ?? new List<Assignee>())));
         public override int GetHashCode() => HashCode.Combine(Id, UpdatedAt, Status, RepoId);
     }
@@ -176,7 +182,11 @@ public class TaskGraphService
         // A typed LEG of a cross-repo effort (openspec cross-repo-effort-legs): Role = driver |
         // driven | null; Path = an AGENTLESS checkout on the machine (its RepoId is then the
         // synthetic "path:<path>", see Effort) — never attributed to a managed agent.
-        string? Role = null, string? Path = null)
+        string? Role = null, string? Path = null,
+        // The BOSS leg (fleet task d59a8068): a pure LABEL — at most one leg per card — the
+        // Operator (or the arch) marks to say "this is the lead of the effort". It changes
+        // nothing: dispatch, verification and the driver/driven roles are untouched.
+        bool Boss = false)
     {
         /// <summary>"sourceId|repoId" ("" for this harness): the key the tools and the UI use.</summary>
         public string Key => AssigneeKey(SourceId, RepoId);
@@ -658,6 +668,75 @@ public class TaskGraphService
         _logger.Info($"[TASKGRAPH] node {id} leg {repo}{(r is null ? "" : " " + r)}{(p is null ? "" : " (agentless)")} by {by ?? "?"}");
         RaiseChanged();
         return updated;
+    }
+
+    /// <summary>Mark one leg the BOSS, or clear it (fleet task d59a8068): a label only. At most
+    /// one boss per card — setting one clears it on every other leg. Null for an unknown card or
+    /// leg. <paramref name="boss"/> false clears the named leg.</summary>
+    public Node? SetBoss(string id, string assigneeKey, bool boss, long now)
+    {
+        Node? updated;
+        lock (_gate)
+        {
+            var i = _board.Nodes.FindIndex(n => n.Id == id);
+            if (i < 0) return null;
+            var cur = _board.Nodes[i];
+            var list = AssigneesOf(cur).ToList();
+            var j = list.FindIndex(a => a.Key == assigneeKey);
+            if (j < 0) return null;
+            // At most one boss: the named leg becomes `boss`, every other leg is cleared.
+            var changed = false;
+            for (var k = 0; k < list.Count; k++)
+            {
+                var want = k == j && boss;
+                if (list[k].Boss != want) { list[k] = list[k] with { Boss = want, UpdatedAt = now }; changed = true; }
+            }
+            if (!changed) return cur;
+            updated = WithAssignees(cur with { UpdatedAt = now }, list);
+            _board.Nodes[i] = updated;
+            Save();
+        }
+        RaiseChanged();
+        return updated;
+    }
+
+    /// <summary>Associate a card with an arch conversation and/or a goal (fleet task d59a8068) —
+    /// a navigation link only. A null arg CLEARS that side; pass both to set both. Null for an
+    /// unknown card.</summary>
+    public Node? SetGoalAssociation(string id, string? archConversationId, string? goalId, long now)
+    {
+        string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+        var conv = Clean(archConversationId);
+        var goal = Clean(goalId);
+        Node? updated;
+        lock (_gate)
+        {
+            var i = _board.Nodes.FindIndex(n => n.Id == id);
+            if (i < 0) return null;
+            var cur = _board.Nodes[i];
+            if (cur.ArchConversationId == conv && cur.GoalId == goal) return cur;
+            updated = cur with { ArchConversationId = conv, GoalId = goal, UpdatedAt = now };
+            _board.Nodes[i] = updated;
+            Save();
+        }
+        _logger.Info($"[TASKGRAPH] node {id} association arch={(conv ?? "none")} goal={(goal ?? "none")}");
+        RaiseChanged();
+        return updated;
+    }
+
+    /// <summary>Associate a card with a goal ONLY IF it has no association yet (fleet task
+    /// d59a8068): the auto-link from start_arch_goal, which must never overwrite a human's choice.
+    /// Returns the (possibly unchanged) node, or null for an unknown card.</summary>
+    public Node? AssociateGoalIfUnset(string id, string? archConversationId, string? goalId, long now)
+    {
+        lock (_gate)
+        {
+            var i = _board.Nodes.FindIndex(n => n.Id == id);
+            if (i < 0) return null;
+            var cur = _board.Nodes[i];
+            if (cur.ArchConversationId is not null || cur.GoalId is not null) return cur; // a choice already exists — leave it
+        }
+        return SetGoalAssociation(id, archConversationId, goalId, now);
     }
 
     /// <summary>Set (or clear with null) one leg's role. Null for an unknown card or leg.</summary>

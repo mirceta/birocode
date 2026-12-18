@@ -261,7 +261,7 @@ public sealed class VisualizationsTests : IDisposable
         Assert.Contains("<board-card card=", role);
         Assert.Contains("double-click", role);
         Assert.Contains(ArchAgentService.RoleVersionMarker, role);
-        Assert.Contains("v28", ArchAgentService.RoleVersionMarker);   // v28: read in parts + patch + restore; v27: app on an agent button (openspec viz-local-app-badges)
+        Assert.Contains("v29", ArchAgentService.RoleVersionMarker);   // v28: read in parts + patch + restore; v27: app on an agent button (openspec viz-local-app-badges)
     }
 
     private static int CountOf(string haystack, string needle)

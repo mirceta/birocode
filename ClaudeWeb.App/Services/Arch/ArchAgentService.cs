@@ -45,7 +45,7 @@ public partial class ArchAgentService : IArchWakeSource
     public const string AuditKind = "arch";
     public const string AuditOutcomeSend = "arch";
     public const string AuditOutcomeTool = "arch-tool";
-    public const string RoleVersionMarker = "<!-- arch-role v28 -->"; // v28: read_visualization reads any size in parts, patch_visualization changes one part, restore_visualization (openspec arch-viz-paged-read-patch, fleet task d01668dc); v27: a visualization's agent button can name a local app — <repo-agent handle app> opens the agent ON that app, as the Recurring tab's Open harness does (openspec viz-local-app-badges); v26: visualizations — list/read/write/delete_visualization author the Management Visualizations tab's pages, with the <repo-agent handle> live-button embed (fleet task 91029ef0, openspec visualizations-tab); v25: honest delivery — only `sent` (with proof) is delivered; undelivered / unconfirmed / no-session / empty-session / no-conversation (fleet task 221de90e, openspec honest-delivery); v24: read_goal_transcript — a goal conversation's own prompts, tool calls with statuses and replies, for running / held / ended / archived goals; read_transcript takes a goal or arch conversation id too (fleet task 0cfc51de); v23: resume_arch_goal — resume a goal in place instead of a continuation, only on the Operator's ask (openspec resume-goal-in-place);  v22: no conversation cap — only RUNNING goals are capped (Settings); finished goals auto-archive after N days (kept + mined); list_conversations (compact) + archive_goals (exports first) (fix/remove-goal-conversation-cap); v21: a goal template arriving in chat = propose, discuss, then start_arch_goal with its declared steps on the Operator's go (openspec arch-goal-templates); v20: memory is the hub's visible memory store — principles always loaded, remember needs kind + reason, never secrets, no delete (openspec arch-memory-store); v19: a tracking card names its app by id or name from list_agents' apps (openspec recurring-open-local-app)
+    public const string RoleVersionMarker = "<!-- arch-role v29 -->"; // v29: a card's leg can be the ★ boss (set_boss — a label only, ≤1 per card) and a card can be associated with an arch conversation + goal (associate_task; auto-set from start_arch_goal) for the Kanban card's open-in-dashboard chips (fleet task d59a8068); v28: read_visualization reads any size in parts, patch_visualization changes one part, restore_visualization (openspec arch-viz-paged-read-patch, fleet task d01668dc); v27: a visualization's agent button can name a local app — <repo-agent handle app> opens the agent ON that app, as the Recurring tab's Open harness does (openspec viz-local-app-badges); v26: visualizations — list/read/write/delete_visualization author the Management Visualizations tab's pages, with the <repo-agent handle> live-button embed (fleet task 91029ef0, openspec visualizations-tab); v25: honest delivery — only `sent` (with proof) is delivered; undelivered / unconfirmed / no-session / empty-session / no-conversation (fleet task 221de90e, openspec honest-delivery); v24: read_goal_transcript — a goal conversation's own prompts, tool calls with statuses and replies, for running / held / ended / archived goals; read_transcript takes a goal or arch conversation id too (fleet task 0cfc51de); v23: resume_arch_goal — resume a goal in place instead of a continuation, only on the Operator's ask (openspec resume-goal-in-place);  v22: no conversation cap — only RUNNING goals are capped (Settings); finished goals auto-archive after N days (kept + mined); list_conversations (compact) + archive_goals (exports first) (fix/remove-goal-conversation-cap); v21: a goal template arriving in chat = propose, discuss, then start_arch_goal with its declared steps on the Operator's go (openspec arch-goal-templates); v20: memory is the hub's visible memory store — principles always loaded, remember needs kind + reason, never secrets, no delete (openspec arch-memory-store); v19: a tracking card names its app by id or name from list_agents' apps (openspec recurring-open-local-app)
 
     /// <summary>Availability values (D4). <see cref="Unreachable"/> is the fleet
     /// addition (openspec add-fleet-arch-agent, D4): a remote agent whose harness
@@ -507,7 +507,16 @@ public partial class ArchAgentService : IArchWakeSource
         that, and never move a cross-repo card to pr-merged/done off one leg's PR. Agentless
         legs are never pinged: the driver works those checkouts and reports them through its
         harness tool `report_leg`; every repo agent can ask `my_effort` for its role and the
-        siblings' states, so ask the agent before calling it idle.
+        siblings' states, so ask the agent before calling it idle. One leg may be the ★ BOSS
+        (`set_boss(id, leg)`, or `boss=false` to clear) — a LABEL ONLY, the lead of the effort,
+        at most one per card; it changes nothing (dispatch, verification and the driver/driven
+        roles are untouched) and shows in `list_tasks` (the task's `boss` handle + `boss` on the
+        leg). A card can also be ASSOCIATED with an arch conversation and a goal
+        (`archConversationId`, `goalId` in `list_tasks`) — a navigation link the Operator reads on
+        the Kanban card to open that conversation. The Operator may set it, or you with
+        `associate_task(id, archConversation, goal)`; when `start_arch_goal` names a card in its
+        `tasks` the goal is associated automatically unless a human already set one — so you rarely
+        set it by hand.
 
         **Board integrity.** The board has a GOAL the Operator sets (`boardGoal` in
         `list_tasks`): judge whether the board's state makes sense against it and say so
@@ -2445,7 +2454,7 @@ public partial class ArchAgentService : IArchWakeSource
                         repoId = a.RepoId, repoName = TaskGraph.Effort.IsAgentless(a) ? TaskGraph.Effort.LegLabel(a) : repoName.GetValueOrDefault(a.RepoId, a.RepoId), status = a.Status,
                         // A typed LEG (openspec cross-repo-effort-legs): its role, its checkout
                         // when it has no agent, and whether GitHub verified its merge.
-                        role = a.Role, agentless = TaskGraph.Effort.IsAgentless(a), path = TaskGraph.Effort.PathOf(a), merged = TaskGraph.Effort.IsMerged(a), mergeState = TaskGraph.Effort.MergeWord(a),
+                        role = a.Role, boss = a.Boss, agentless = TaskGraph.Effort.IsAgentless(a), path = TaskGraph.Effort.PathOf(a), merged = TaskGraph.Effort.IsMerged(a), mergeState = TaskGraph.Effort.MergeWord(a),
                         assignedBy = a.AssignedBy, assignedAt = a.AssignedAt, dispatchedAt = a.DispatchedAt, dispatchCount = a.DispatchCount,
                         branch = a.Branch, headCommit = a.HeadCommit, pushed = a.Pushed, prUrl = a.PrUrl, prNumber = a.PrNumber, mergeCommit = a.MergeCommit,
                         verifiedStatus = a.VerifiedStatus, verifiedAt = a.VerifiedAt, warning = a.Warning,
@@ -2465,6 +2474,10 @@ public partial class ArchAgentService : IArchWakeSource
                     // Whose card (openspec kanban-external-owner): a named EXTERNAL human
                     // developer's — out of our domain; never dispatch, update, move or judge it.
                     externalOwner = n.ExternalOwner, externalOwnerAt = n.ExternalOwnerAt,
+                    // The boss leg + the associated arch conversation / goal (fleet task d59a8068):
+                    // labels/links only — the boss handle for a glance, the two ids for navigation.
+                    boss = set.FirstOrDefault(a => a.Boss) is { } b ? LegLabelOf(b) : null,
+                    archConversationId = n.ArchConversationId, goalId = n.GoalId,
                     // The effort as a whole (openspec cross-repo-effort-legs): legs merged / total,
                     // PARTIALLY merged (not done), drivers, driven, the unmerged legs.
                     effort = EffortJson(n),
@@ -2745,6 +2758,66 @@ public partial class ArchAgentService : IArchWakeSource
         if (node is null) return new ToolOutcome(false, "error", $"no task {id}");
         AuditTool("set_leg_role", node.RepoId, clear ? "untyped" : role!.Trim().ToLowerInvariant());
         return new ToolOutcome(true, "typed", $"leg {LegLabelOf(found.Leg)} of task {TaskGraph.TaskGraphService.CardRef(id)} is now {(clear ? "untyped" : "the " + role!.Trim().ToLowerInvariant())}", new { node, effort = EffortJson(node) });
+    }
+
+    /// <summary>Mark one leg the BOSS of a card, or clear it (fleet task d59a8068): a LABEL only —
+    /// it does not change dispatch, verification or the driver/driven roles. At most one boss per
+    /// card (marking one clears the rest). <paramref name="boss"/> false clears the named leg.</summary>
+    public ToolOutcome ToolSetBoss(string? id, string? leg, bool boss)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return new ToolOutcome(false, "error", "id is required");
+        if (string.IsNullOrWhiteSpace(leg)) return new ToolOutcome(false, "error", "leg is required (handle, checkout path or path tail)");
+        var (resolvedId, idErr) = _graph.ResolveTaskRef(id);
+        if (resolvedId is null) return new ToolOutcome(false, "error", idErr ?? $"no task {id}");
+        id = resolvedId;
+        var cur = _graph.Find(id)!;
+        if (TaskGraph.CardDomain.Refusal(cur, "the card was not changed") is { } handsOff) return new ToolOutcome(false, handsOff.Status, handsOff.Message);
+        var found = FindLeg(cur, leg);
+        if (found.Error is not null) return new ToolOutcome(false, "error", found.Error);
+        var node = _graph.SetBoss(id, found.Leg!.Key, boss, Now());
+        if (node is null) return new ToolOutcome(false, "error", $"no task {id}");
+        AuditTool("set_boss", node.RepoId, boss ? "boss" : "cleared");
+        return new ToolOutcome(true, boss ? "boss" : "cleared",
+            $"leg {LegLabelOf(found.Leg)} of task {TaskGraph.TaskGraphService.CardRef(id)} is {(boss ? "now the ★ boss" : "no longer the boss")} (a label only)", new { node, effort = EffortJson(node) });
+    }
+
+    /// <summary>Associate a card with an arch conversation and/or a goal (fleet task d59a8068) — a
+    /// navigation link only. An arg left null keeps that side; the literal "none" clears it. Given
+    /// a goal with no conversation, the goal's own conversation is used. Both "none" clears both.</summary>
+    public ToolOutcome ToolAssociateTask(string? id, string? archConversation, string? goal)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return new ToolOutcome(false, "error", "id is required");
+        var (resolvedId, idErr) = _graph.ResolveTaskRef(id);
+        if (resolvedId is null) return new ToolOutcome(false, "error", idErr ?? $"no task {id}");
+        id = resolvedId;
+        var cur = _graph.Find(id)!;
+        if (TaskGraph.CardDomain.Refusal(cur, "the card was not changed") is { } handsOff) return new ToolOutcome(false, handsOff.Status, handsOff.Message);
+
+        var isNone = (string? s) => s is not null && s.Trim().Equals("none", StringComparison.OrdinalIgnoreCase);
+        // Resolve the goal side: a goal id must name a real goal; keep / clear / set.
+        string? goalId = cur.GoalId;
+        if (isNone(goal)) goalId = null;
+        else if (!string.IsNullOrWhiteSpace(goal))
+        {
+            if (_state.FindGoal(goal.Trim()) is not { } g) return new ToolOutcome(false, "error", $"no goal \"{goal.Trim()}\"; list_arch_goals shows the ids");
+            goalId = g.Id;
+            // Fill the arch conversation from the goal when the caller did not name one.
+            if (string.IsNullOrWhiteSpace(archConversation)) archConversation = g.ConversationId;
+        }
+        // Resolve the arch-conversation side: keep / clear / set (must be a conversation id).
+        string? convId = cur.ArchConversationId;
+        if (isNone(archConversation)) convId = null;
+        else if (!string.IsNullOrWhiteSpace(archConversation))
+        {
+            var c = archConversation.Trim();
+            if (!ArchStateStore.IsConversationId(c) || !_state.HasConversation(c)) return new ToolOutcome(false, "error", $"no arch conversation \"{c}\"; it is an id like @arch or @arch:xxxxxxxx");
+            convId = c;
+        }
+        var node = _graph.SetGoalAssociation(id, convId, goalId, Now());
+        if (node is null) return new ToolOutcome(false, "error", $"no task {id}");
+        AuditTool("associate_task", node.RepoId, $"arch={(convId ?? "none")} goal={(goalId ?? "none")}");
+        return new ToolOutcome(true, "associated",
+            $"task {TaskGraph.TaskGraphService.CardRef(id)} is associated with arch {(convId ?? "none")} and goal {(goalId ?? "none")} (a navigation link only)", new { node });
     }
 
     /// <summary>A leg of a card by handle (any machine), checkout path or path tail.</summary>

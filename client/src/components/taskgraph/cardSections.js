@@ -265,6 +265,9 @@ export function legsOf(node, { label = null } = {}) {
     const [roleIcon, roleWord, roleMeaning] = ROLES[a.role] || ['·', 'untyped', 'no role recorded'];
     const name = agentless ? pathTail(path) : (label ? label(a) : String(a.repoId || ''));
     return {
+      // The boss leg (fleet task d59a8068): a label only — at most one per card, surfaced here
+      // so the card can show a "★ Boss" badge beside the leg.
+      boss: !!a.boss,
       key: `${a.sourceId || ''}|${a.repoId}`, label: name, role: a.role || null, roleIcon, roleWord, roleMeaning, agentless, path,
       status: a.status || 'todo', statusLabel: LABEL[a.status] || a.status || 'To do', verifiedStatus: a.verifiedStatus || null,
       merged: legMerged(a), mergeWord: legMergeWord(a), prUrl: a.prUrl || null, prNumber: a.prNumber || null, branch: a.branch || null, warning: a.warning || null,

@@ -22,7 +22,7 @@ import ArchConversationsPanel from '../components/arch/ArchConversationsPanel';
 import { goalConversationList, tabOfConversation } from '../components/arch/archConversations';
 import FleetSubagents from './FleetSubagents';
 import { activeSubagentCount } from '../components/arch/subagents';
-import { OPEN_TAB_EVENT, OPEN_GOAL_EVENT, conversationOfGoal } from '../components/arch/goalRefs';
+import { OPEN_TAB_EVENT, OPEN_GOAL_EVENT, OPEN_ARCH_CONV_EVENT, conversationOfGoal } from '../components/arch/goalRefs';
 import PresetsBar from './PresetsBar';
 import { currentView, applyPlan } from './viewPresets';
 import { showToast } from '../components/shared/toast';
@@ -361,9 +361,18 @@ export default function ManageApp() {
       const c = conversationOfGoal(convs, e?.detail?.goalId);
       if (c) openSubagent(c.id); else showTab('subagents');
     };
+    // A card's associated-arch-conversation chip (fleet task d59a8068): open that conversation
+    // in the Arch tab (its kept transcript, read-only when ended/archived).
+    const onArchConv = (e) => {
+      const id = e?.detail?.id;
+      if (!id) return;
+      setArchSel(id);
+      showTab('arch');
+    };
     window.addEventListener(OPEN_TAB_EVENT, onTab);
     window.addEventListener(OPEN_GOAL_EVENT, onGoal);
-    return () => { window.removeEventListener(OPEN_TAB_EVENT, onTab); window.removeEventListener(OPEN_GOAL_EVENT, onGoal); };
+    window.addEventListener(OPEN_ARCH_CONV_EVENT, onArchConv);
+    return () => { window.removeEventListener(OPEN_TAB_EVENT, onTab); window.removeEventListener(OPEN_GOAL_EVENT, onGoal); window.removeEventListener(OPEN_ARCH_CONV_EVENT, onArchConv); };
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Open the Subagents tab on a conversation (a new goal, the ＋ button's conversation).

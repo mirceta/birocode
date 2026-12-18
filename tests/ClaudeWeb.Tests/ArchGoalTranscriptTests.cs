@@ -209,7 +209,7 @@ public sealed class ArchGoalTranscriptTests : IDisposable
         Assert.Contains("@arch:xxxxxxxx", byName["read_transcript"]["description"]!.GetValue<string>());
         Assert.True(ArchMcpServer.IsKnownTool("read_goal_transcript"));
         var role = ArchAgentService.RolePrompt();
-        Assert.Equal("<!-- arch-role v28 -->", ArchAgentService.RoleVersionMarker); // v28: visualizations read in parts + patch + restore (openspec arch-viz-paged-read-patch); v27: an agent button can name a local app (openspec viz-local-app-badges); v26: visualization tools + the <repo-agent> embed (openspec visualizations-tab, fleet task 91029ef0); v24: this tool on top of v23 (resume_arch_goal, openspec resume-goal-in-place)
+        Assert.Equal("<!-- arch-role v29 -->", ArchAgentService.RoleVersionMarker); // v28: visualizations read in parts + patch + restore (openspec arch-viz-paged-read-patch); v27: an agent button can name a local app (openspec viz-local-app-badges); v26: visualization tools + the <repo-agent> embed (openspec visualizations-tab, fleet task 91029ef0); v24: this tool on top of v23 (resume_arch_goal, openspec resume-goal-in-place)
         Assert.Contains("READ A GOAL'S TRANSCRIPT with `read_goal_transcript(", role);
         Assert.Contains("BEFORE CONTINUING one", role);
         Assert.Contains("never as \"it did nothing\"", role);
