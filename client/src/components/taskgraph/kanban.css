@@ -265,3 +265,22 @@
 /* A card another surface pointed at (openspec visualizations-tab, D8): a two-second flash. */
 .kb__card--flash { animation: kb-flash 2.2s ease-out; }
 @keyframes kb-flash { 0%, 60% { box-shadow: 0 0 0 3px var(--color-accent, #5ea0ef); } 100% { box-shadow: none; } }
+
+/* A repo agent dragged in from Fleet Status (fleet task ac87c895, kanbanDrop.js): the card or
+   column that will receive it is outlined while hovering; a refusing card (manual / external)
+   goes red; a column shows the DEFAULT card it would create as a ghost. The banner above the
+   board says what the drop WILL do while hovering and what it DID afterwards. */
+.kb__card--agent-over { outline: 2px dashed var(--color-accent, #5ea0ef); outline-offset: 2px; background: color-mix(in srgb, var(--color-accent, #5ea0ef) 12%, var(--color-bg, #1e1e1e)); }
+.kb__card--agent-refuse { outline: 2px dashed #e5734b; outline-offset: 2px; cursor: not-allowed; }
+.kb__card--refused { animation: kb-refused 2.2s ease-out; }
+@keyframes kb-refused { 0%, 60% { box-shadow: 0 0 0 3px #e5734b; } 100% { box-shadow: none; } }
+.kb__col--agent-over { border-style: dashed; border-color: var(--color-accent, #5ea0ef); box-shadow: inset 0 0 0 1px var(--color-accent, #5ea0ef); }
+.kb__ghost { border: 1px dashed var(--color-accent, #5ea0ef); border-radius: 8px; padding: 8px 10px; color: var(--color-text, #eee); background: color-mix(in srgb, var(--color-accent, #5ea0ef) 10%, transparent); font-size: 12.5px; pointer-events: none; }
+/* The banner is a FIXED overlay (bottom of the window), never in the flow: a banner that appears
+   above the board during a drag would push the columns down under the pointer and the drop
+   would land on the wrong element. The hover variant lets the pointer through. */
+.kb__drop { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 60; max-width: min(80vw, 900px); display: flex; align-items: center; gap: 8px; background: var(--color-surface, #14161d); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); font-size: 13px; }
+.kb__drop--hover { pointer-events: none; border-style: solid; border-color: var(--color-accent, #5ea0ef); color: var(--color-text, #eee); }
+.kb__drop--added, .kb__drop--created { border-style: solid; border-color: #3fb950; color: var(--color-text, #eee); }
+.kb__drop-dismiss { margin-left: auto; background: none; border: none; color: inherit; cursor: pointer; font-size: 12px; opacity: 0.7; }
+.kb__drop-dismiss:hover { opacity: 1; }

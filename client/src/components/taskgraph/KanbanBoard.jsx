@@ -4,6 +4,7 @@ import TaskFilterBar from './TaskFilterBar';
 import { useTaskFilter } from './taskFilterStore';
 import { COLUMNS, columnOf } from './kanbanColumns';
 import { defaultLayout, normalizeLayout, toggleColumn, isVisible, widthOf, setWidth, dragWidth, sameLayout, toWire } from './kanbanLayout';
+import { hasAgentDrag, readAgentDrop, currentAgentDrag, planAgentDrop, doneMessage, DEFAULT_TITLE } from './kanbanDrop';
 import { cleanTitle, cleanNote, editKey, titleChanged, noteChanged } from './cardEdit';
 import { progressOf, progressNote, boardCheckOf, linksOf, observationOf, ownerOf, legsOf, isAgentlessLeg, legPath, pathTail } from './cardSections';
 import { applyFilter, assigneesOf, blockedIds, filterContext, flagsOf, isNarrowed, staleIds, taskView } from './taskFilters';
@@ -67,6 +68,10 @@ export default function KanbanBoard() {
   const [busy, setBusy] = useState(null);
   const [note, setNote] = useState({});
   const [dragOver, setDragOver] = useState(null);
+  // A repo agent dragged in from Fleet Status (fleet task ac87c895, kanbanDrop.js): what is under
+  // the pointer and the plan for it (hover feedback), and the last result sentence (the banner).
+  const [agentOver, setAgentOver] = useState(null); // { cardId, column, plan }
+  const [dropResult, setDropResult] = useState(null); // { kind, text, cardId }
   const [verifying, setVerifying] = useState(false);
   const [verifyNote, setVerifyNote] = useState('');
   const [copiedId, setCopiedId] = useState(null); // the card whose reference was just copied
@@ -472,6 +477,74 @@ export default function KanbanBoard() {
     setStatus(n, col);
   };
 
+  // ---- Drop a repo agent (fleet task ac87c895) ----
+  // Onto a card: add the agent as a leg (the assign endpoint, mode add — exactly assign_task's
+  // add). Onto a column but no card: a new card titled DEFAULT in that column, then the leg.
+  // The drop NEVER dispatches: no ping, no send. Manual and external-owner cards refuse (the
+  // model's reason is shown); an agent that is already a leg is a no-op that says so.
+  const columnLabelOf = (key) => (COLUMNS.find(([k]) => k === key) || [])[1] || key;
+  const dropResultTimer = useRef(null);
+  const showDropResult = (kind, text, cardId) => {
+    setDropResult({ kind, text, cardId, at: Date.now() });
+    if (dropResultTimer.current) clearTimeout(dropResultTimer.current);
+    dropResultTimer.current = setTimeout(() => setDropResult(null), 9000);
+  };
+  const flashCard = (id, cls = 'kb__card--flash') => {
+    setTimeout(() => {
+      const el = document.querySelector(`.kb__card[data-task="${id}"]`);
+      if (!el) return;
+      el.classList.add(cls);
+      setTimeout(() => el.classList.remove(cls), 2200);
+    }, 50);
+  };
+  const agentHover = (e, card, column) => {
+    if (!hasAgentDrag(e.dataTransfer)) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'copy';
+    const plan = planAgentDrop({ agent: currentAgentDrag(), card, column, columnLabel: columnLabelOf(column) });
+    const cardId = card ? card.id : null;
+    setAgentOver((cur) => (cur && cur.cardId === cardId && cur.column === column && cur.plan.kind === plan.kind && cur.plan.message === plan.message ? cur : { cardId, column, plan }));
+    return true;
+  };
+  const agentLeave = (card, column) => {
+    setAgentOver((cur) => (cur && cur.cardId === (card ? card.id : null) && cur.column === column ? null : cur));
+  };
+  const agentDrop = async (e, card, column) => {
+    // Only the dataTransfer type says "this is an agent" (the callers check it SYNCHRONOUSLY —
+    // this function is async, its promise must never be read as a yes/no): the in-page
+    // register is a fallback for the payload, never the trigger. A card move stays a card move.
+    if (!hasAgentDrag(e.dataTransfer)) return false;
+    const agent = readAgentDrop(e.dataTransfer) || currentAgentDrag();
+    if (!agent) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    setAgentOver(null);
+    setDragOver(null);
+    const plan = planAgentDrop({ agent, card, column, columnLabel: columnLabelOf(column) });
+    if (plan.kind === 'refuse') { showDropResult('refuse', plan.reason, card?.id); if (card) flashCard(card.id, 'kb__card--refused'); return true; }
+    if (plan.kind === 'noop') { showDropResult('noop', plan.message, card.id); flashCard(card.id); return true; }
+    try {
+      if (plan.kind === 'add-leg') {
+        await apiPost(`/taskgraph/nodes/${card.id}/assign`, { assignees: [plan.leg], mode: 'add', by: 'human' });
+        showDropResult('added', doneMessage(plan, agent, card), card.id);
+        await load();
+        flashCard(card.id);
+      } else if (plan.kind === 'create-card') {
+        const created = await apiPost('/taskgraph/nodes', { title: DEFAULT_TITLE, createdBy: 'human' });
+        if (created.status !== plan.status) await apiPatch(`/taskgraph/nodes/${created.id}`, { status: plan.status });
+        await apiPost(`/taskgraph/nodes/${created.id}/assign`, { assignees: [plan.leg], mode: 'add', by: 'human' });
+        showDropResult('created', doneMessage({ ...plan, statusLabel: columnLabelOf(plan.status) }, agent, created), created.id);
+        await load();
+        setOpen(created.id);
+        flashCard(created.id);
+      }
+    } catch (err) {
+      showDropResult('error', `drop failed: ${err?.message || err}`, card?.id);
+    }
+    return true;
+  };
+
   const columns = COLUMNS.map(([key, label, hint]) => {
     const all = nodes.filter((n) => columnOf(n) === key).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     return { key, label, hint, all, cards: all.filter((n) => shownIds.has(n.id)) };
@@ -583,18 +656,30 @@ export default function KanbanBoard() {
       </div>
       {!board && !error && <div className="kb__note" data-loading>Loading the board…</div>}
       {error && <div className="kb__note kb__note--err">{error}</div>}
+      {agentOver && (
+        <div className={`kb__note kb__drop kb__drop--hover${agentOver.plan.kind === 'refuse' ? ' kb__note--err' : ''}`} data-drop-hint={agentOver.plan.kind} data-drop-hint-card={agentOver.cardId || undefined} data-drop-hint-column={agentOver.column || undefined} role="status" aria-live="polite">
+          {agentOver.plan.kind === 'refuse' ? `⛔ ${agentOver.plan.reason}` : `🎯 ${agentOver.plan.message}`}
+        </div>
+      )}
+      {!agentOver && dropResult && (
+        <div className={`kb__note kb__drop kb__drop--${dropResult.kind}${dropResult.kind === 'refuse' || dropResult.kind === 'error' ? ' kb__note--err' : ''}`} data-drop-result={dropResult.kind} data-drop-result-card={dropResult.cardId || undefined} role="status" aria-live="polite">
+          {dropResult.kind === 'refuse' || dropResult.kind === 'error' ? '⛔ ' : dropResult.kind === 'noop' ? '• ' : '✓ '}{dropResult.text}
+          <button type="button" className="kb__drop-dismiss" onClick={() => setDropResult(null)} aria-label="Dismiss" data-drop-dismiss>✕</button>
+        </div>
+      )}
       {board && shownColumns.length === 0 && <div className="kb__note" data-all-hidden>All columns are hidden — tick a column above to show it. No card was moved or deleted.</div>}
       <div className="kb__cols">
         {shownColumns.map((c) => (
           <section
             key={c.key}
-            className={`kb__col kb__col--${c.key}${dragOver === c.key ? ' kb__col--over' : ''}`}
+            className={`kb__col kb__col--${c.key}${dragOver === c.key ? ' kb__col--over' : ''}${agentOver && agentOver.column === c.key && agentOver.cardId === null ? ' kb__col--agent-over' : ''}`}
             style={{ width: widthOf(layout, c.key) }}
             data-column={c.key}
             data-column-width={widthOf(layout, c.key)}
-            onDragOver={(e) => { e.preventDefault(); if (dragOver !== c.key) setDragOver(c.key); }}
-            onDragLeave={() => setDragOver(null)}
-            onDrop={onDrop(c.key)}
+            onDragOver={(e) => { if (agentHover(e, null, c.key)) return; e.preventDefault(); if (dragOver !== c.key) setDragOver(c.key); }}
+            onDragLeave={(e) => { if (e.currentTarget.contains(e.relatedTarget)) return; setDragOver(null); agentLeave(null, c.key); }}
+            onDrop={(e) => { if (hasAgentDrag(e.dataTransfer)) { agentDrop(e, null, c.key); return; } onDrop(c.key)(e); }}
+            data-agent-over={agentOver && agentOver.column === c.key && agentOver.cardId === null ? agentOver.plan.kind : undefined}
           >
             <div className="kb__col-head" title={c.hint}>
               <span>{c.label}</span>
@@ -611,12 +696,17 @@ export default function KanbanBoard() {
                 return (
                   <article
                     key={n.id}
-                    className={`kb__card${blocked ? ' kb__card--blocked' : ''}${isOpen ? ' kb__card--open' : ''}${n.manual ? ' kb__card--manual' : ''}${n.externalOwner ? ' kb__card--external' : ''}${n.needsHuman ? ' kb__card--human' : ''}${integrityOf.get(n.id)?.state === 'dishonest' ? ' kb__card--dishonest' : ''}`}
+                    className={`kb__card${blocked ? ' kb__card--blocked' : ''}${isOpen ? ' kb__card--open' : ''}${n.manual ? ' kb__card--manual' : ''}${n.externalOwner ? ' kb__card--external' : ''}${n.needsHuman ? ' kb__card--human' : ''}${integrityOf.get(n.id)?.state === 'dishonest' ? ' kb__card--dishonest' : ''}${agentOver && agentOver.cardId === n.id ? (agentOver.plan.kind === 'refuse' ? ' kb__card--agent-refuse' : ' kb__card--agent-over') : ''}`}
                     draggable={editTitle !== n.id && editNote !== n.id}
                     onDragStart={(e) => { e.dataTransfer.setData('text/task-id', n.id); e.dataTransfer.effectAllowed = 'move'; }}
+                    onDragOver={(e) => { agentHover(e, n, c.key); }}
+                    onDragLeave={(e) => { if (e.currentTarget.contains(e.relatedTarget)) return; agentLeave(n, c.key); }}
+                    onDrop={(e) => { if (hasAgentDrag(e.dataTransfer)) agentDrop(e, n, c.key); }}
                     onClick={() => setOpen(isOpen ? null : n.id)}
                     data-task={n.id}
                     data-column={c.key}
+                    data-agent-over={agentOver && agentOver.cardId === n.id ? agentOver.plan.kind : undefined}
+                    title={agentOver && agentOver.cardId === n.id ? (agentOver.plan.message || agentOver.plan.reason) : undefined}
                   >
                     <div className={`kb__title${editTitle === n.id ? ' kb__title--editing' : ''}`}>
                       {editTitle === n.id ? (
@@ -939,6 +1029,11 @@ export default function KanbanBoard() {
                   </article>
                 );
               })}
+              {/* The ghost of the DEFAULT card a column drop would create (fleet task ac87c895) — at the
+                  BOTTOM so it never shifts the cards above it under the pointer. */}
+              {agentOver && agentOver.column === c.key && agentOver.cardId === null && (
+                <div className="kb__ghost" data-drop-ghost={c.key}>＋ {DEFAULT_TITLE} <span className="kb__dim">· {agentOver.plan.message}</span></div>
+              )}
             </div>
             {/* Right-edge drag handle: horizontal resize of this column (fleet task 0a57d282). */}
             <div
