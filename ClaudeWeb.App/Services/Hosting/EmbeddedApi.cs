@@ -50,6 +50,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using ClaudeWeb.Services.Babysitter;
 using ClaudeWeb.Services.Policeman;
 
 namespace ClaudeWeb.Services.Hosting;
@@ -206,6 +207,7 @@ public class EmbeddedApi
             builder.Services.AddArchModule(); // the arch agent: middle management over repo agents (openspec add-arch-agent)
             builder.Services.AddRecurringModule(); // recurring tasks: scheduled goal loops per repo agent, with a run history (openspec recurring-tasks)
             builder.Services.AddPolicemanModule(); // the board policeman: one code loop with one model question per card (openspec one-policeman-conversation)
+            builder.Services.AddBabysitterModule(); // the Babysitter: a read-only sweep reporting which repo agents are asleep and why (openspec babysitter-report)
             builder.Services.AddTasksModule(); // the Tasks agent: MCP tools over the ideas board + task graph (openspec tasks-agent)
             builder.Services.AddElaborateIdeasModule(); // elaborate ideas: a document + whiteboard per idea, Management "Elaborate ideas" tab (openspec elaborate-ideas)
             builder.Services.AddVisualizationsModule(); // visualizations: arch-authored pages with live repo-agent buttons, Management "Visualizations" tab (openspec visualizations-tab)

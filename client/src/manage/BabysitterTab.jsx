@@ -1,0 +1,116 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { apiGet, apiPost, apiPut } from '../api/client';
+import { STATES, stateOf, isAsleep, dur, when, orderRows, summary, loopLine, rowKey } from './babysitterModel';
+import './babysitter.css';
+
+// Babysitter tab (openspec babysitter-report): the harness's read-only sweep over every repo
+// agent on the fleet — who is working, who is asleep, why, and for how long. The server judges
+// everything by rule (no model call, nothing sent to any agent); this tab renders the report it
+// polls and offers "Run now", the on/off switch and the interval. Pure wording: babysitterModel.js.
+
+const POLL_MS = 15000;
+
+function Row({ r, now, open, onToggle }) {
+  const [tone, word, meaning] = stateOf(r.state);
+  const loop = loopLine(r.loop);
+  const asleep = isAsleep(r.state) && r.since;
+  return (
+    <>
+      <tr className={`bs__row${open ? ' bs__row--open' : ''}`} onClick={onToggle} data-bs-row={r.state}>
+        <td><b>{r.name}</b><small>{r.machine}</small></td>
+        <td><span className={`bs__badge bs__badge--${tone}`} title={meaning}>{word}</span>{r.isNew && <span className="bs__badge bs__badge--warn">new</span>}</td>
+        <td className="bs__note">{r.note}</td>
+        <td>{loop ? (<>{loop.head}<span className="bs__bar"><span style={{ width: `${loop.pct}%` }} /></span><small>{loop.turns}</small></>) : <small>none armed</small>}</td>
+        <td>{r.lastTurnAt ? (<>{when(r.lastTurnAt, now)}<small>{dur(now - r.lastTurnAt)} ago</small></>) : '—'}</td>
+        <td>{asleep ? (<><b>{dur(now - r.since)}</b><small>since {when(r.since, now)}</small></>) : '—'}</td>
+      </tr>
+      {open && (
+        <tr className="bs__detail">
+          <td colSpan={6}>
+            <div className="bs__cols">
+              <div>
+                <h4>Last turns (read from the saved conversation; the agent was not asked)</h4>
+                {(r.turns || []).length === 0 && <small>none read</small>}
+                {(r.turns || []).map((t, i) => (
+                  <div key={i} className={`bs__turn bs__turn--${t.role}`}><small>{when(t.at, now)} · {t.role === 'user' ? 'prompt' : 'agent'}</small>{t.text}</div>
+                ))}
+              </div>
+              <div>
+                <h4>How this was decided</h4>
+                <ol>{(r.why || []).map((w, i) => <li key={i}>{w}</li>)}</ol>
+              </div>
+            </div>
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+export default function BabysitterTab() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(null);
+  const [now, setNow] = useState(Date.now());
+  const [showIdle, setShowIdle] = useState(false);
+
+  const load = useCallback(() => apiGet('/babysitter').then((d) => { setData(d); setError(null); }).catch((e) => setError(e?.message || 'could not load')), []);
+  useEffect(() => {
+    load();
+    const poll = setInterval(() => { if (!document.hidden) load(); }, POLL_MS);
+    const tick = setInterval(() => setNow(Date.now()), 30000);
+    return () => { clearInterval(poll); clearInterval(tick); };
+  }, [load]);
+
+  const act = async (fn) => { setBusy(true); try { setData(await fn()); setError(null); } catch (e) { setError(e?.message || 'failed'); } finally { setBusy(false); setNow(Date.now()); } };
+  const report = data?.report;
+  const settings = data?.settings || { enabled: true, everyMinutes: 5 };
+  const all = useMemo(() => orderRows(report?.rows), [report]);
+  const rows = showIdle ? all : all.filter((r) => r.state !== 'idle');
+  const hidden = all.length - rows.length;
+  const s = useMemo(() => summary(report?.rows, now), [report, now]);
+  const offMachines = (report?.machines || []).filter((m) => m.status !== 'ok');
+
+  if (!data && !error) return <div className="bs bs--empty">loading…</div>;
+  return (
+    <div className="bs" data-babysitter>
+      <div className="bs__bar-top">
+        <label className="bs__switch"><input type="checkbox" checked={!!settings.enabled} disabled={busy} data-bs-enabled
+          onChange={(e) => act(() => apiPut('/babysitter/settings', { enabled: e.target.checked }))} /> {settings.enabled ? 'On' : 'Off'}</label>
+        <label>every <select value={settings.everyMinutes} disabled={busy} data-bs-every
+          onChange={(e) => act(() => apiPut('/babysitter/settings', { everyMinutes: Number(e.target.value) }))}>
+          {[1, 2, 5, 10, 15, 30, 60].map((n) => <option key={n} value={n}>{n}</option>)}</select> min</label>
+        <span className="bs__dim" data-bs-last>{report ? `last pass ${when(report.at, now)} (${dur(now - report.at)} ago, took ${report.tookMs} ms)` : 'no pass yet'}</span>
+        <button type="button" className="bs__btn" disabled={busy} data-bs-run onClick={() => act(() => apiPost('/babysitter/run', {}))}>{busy ? 'reading…' : 'Run now'}</button>
+        <span className="bs__dim bs__right">reads only · no prompt is ever sent to an agent · no model calls</span>
+      </div>
+      {error && <div className="bs__error" data-bs-error>{data ? error : `The Babysitter does not answer on this harness (${error}). The running harness is probably older than this dashboard and needs a deploy.`}</div>}
+
+      <div className="bs__tiles">
+        <div className="bs__tile"><b className="bs__ok">{s.working}</b><span>working</span></div>
+        <div className="bs__tile"><b className="bs__bad">{s.attention}</b><span>need attention</span></div>
+        <div className="bs__tile"><b className="bs__warn">{s.finished}</b><span>finished, nothing next</span></div>
+        <div className="bs__tile"><b className="bs__bad">{s.lostHours} h</b><span>agent-hours asleep right now</span></div>
+      </div>
+
+      {offMachines.length > 0 && (
+        <div className="bs__machines">{offMachines.map((m) => (
+          <span key={m.sourceId} className={`bs__badge bs__badge--${m.status === 'dark' ? 'bad' : 'dim'}`} title={m.detail || ''}>{m.label}: {m.status === 'old' ? 'older harness, partial rows' : m.status}</span>
+        ))}</div>
+      )}
+
+      <table className="bs__table">
+        <thead><tr><th>Agent</th><th>State</th><th>What is going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th></tr></thead>
+        <tbody>
+          {rows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} />)}
+          {rows.length === 0 && <tr><td colSpan={6} className="bs__dim">{report ? 'No agents to show.' : 'No pass has run yet. Press "Run now".'}</td></tr>}
+        </tbody>
+      </table>
+      <div className="bs__foot">
+        {(hidden > 0 || showIdle) && <button type="button" className="bs__link" onClick={() => setShowIdle(!showIdle)} data-bs-idle>{showIdle ? 'hide idle agents' : `show ${hidden} idle agent${hidden === 1 ? '' : 's'}`}</button>}
+        <span className="bs__dim">{Object.entries(STATES).filter(([k]) => k !== 'unknown').map(([, v]) => v[1]).join(' · ')}</span>
+      </div>
+    </div>
+  );
+}

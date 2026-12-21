@@ -7,6 +7,7 @@ import IdeasPanel from '../components/ideas/IdeasPanel';
 import FleetStatus from './FleetStatus';
 import ManageSettings from './ManageSettings';
 import RecurringTab from './RecurringTab';
+import BabysitterTab from './BabysitterTab';
 import { attentionCount } from './recurringCards';
 import FileSystem from './FileSystem';
 import AgentRequests from './AgentRequests';
@@ -45,7 +46,7 @@ import './manage.css';
 // URL-addressable tabs: ?tab=arch|tasks|ideas|elaborate|graph|kanban|visualizations|events|status|topology|files|requests|examples|prompts|memory|settings wins, else
 // the device's last choice, else arch. The harness API root is derived from our own path, the same
 // trick the events page uses, so the app works wherever the proxy mounts it.
-const TABS = ['arch', 'subagents', 'tasks', 'ideas', 'elaborate', 'graph', 'kanban', 'visualizations', 'recurring', 'events', 'status', 'topology', 'files', 'requests', 'examples', 'prompts', 'memory', 'settings'];
+const TABS = ['arch', 'subagents', 'tasks', 'ideas', 'elaborate', 'graph', 'kanban', 'visualizations', 'recurring', 'babysitter', 'events', 'status', 'topology', 'files', 'requests', 'examples', 'prompts', 'memory', 'settings'];
 // Exactly TWO arch tabs (openspec arch-subagents-tab, fleet task 592abffb): "Arch agent"
 // and "Subagents", each a vertical selector on the left with the selected conversation on
 // the right (openspec arch-tab-conversation-list): the Arch tab lists the conversations the
@@ -65,7 +66,7 @@ const WEIGHTS_KEY = 'manageapp.paneWeights';
 // are rendered until the window is wide enough again.
 const MIN_PANES_WIDTH = 720;
 const MIN_PANE_PX = 220;
-const DEFAULT_WEIGHTS = { arch: 2, subagents: 2, tasks: 1, ideas: 1, elaborate: 1, graph: 1, kanban: 1, visualizations: 1, recurring: 1, events: 1, status: 1, topology: 1, files: 1, requests: 1, examples: 1, prompts: 1, memory: 1, settings: 1 };
+const DEFAULT_WEIGHTS = { arch: 2, subagents: 2, tasks: 1, ideas: 1, elaborate: 1, graph: 1, kanban: 1, visualizations: 1, recurring: 1, babysitter: 1, events: 1, status: 1, topology: 1, files: 1, requests: 1, examples: 1, prompts: 1, memory: 1, settings: 1 };
 
 function harnessRoot() {
   const m = window.location.pathname.match(/^(.*?)\/api\/localview\//);
@@ -307,6 +308,7 @@ export default function ManageApp() {
             : k === 'kanban' ? t('manage.kanban')
             : k === 'visualizations' ? t('manage.visualizations')
             : k === 'recurring' ? `${t('manage.recurring')}${recurringAttention ? ` ${recurringAttention}` : ''}`
+              : k === 'babysitter' ? t('manage.babysitter')
               : k === 'status' ? t('manage.status')
                 : k === 'settings' ? t('manage.settings')
                   : k === 'topology' ? t('manage.topology')
@@ -406,6 +408,7 @@ export default function ManageApp() {
       : k === 'kanban' ? <IdeasPanel view="kanban" />
       : k === 'visualizations' ? <VisualizationsTab />
       : k === 'recurring' ? <RecurringTab />
+      : k === 'babysitter' ? <BabysitterTab />
         : k === 'status' ? (
           <div className="mg__status" data-status-pane>
             <FleetStatus root={root} />
