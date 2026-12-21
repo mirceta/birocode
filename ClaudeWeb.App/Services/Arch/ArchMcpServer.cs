@@ -189,6 +189,8 @@ public class ArchMcpServer
             "list_cached_prompts" => _arch.ToolListCachedPrompts(S("category")),
             "remove_cached_prompt" => _arch.ToolRemoveCachedPrompt(S("id")),
             // Recurring tasks (fleet task 933709ea): the Recurring tab's store, through one command path.
+            // The Babysitter's report (openspec babysitter-report): read-only.
+            "read_babysitter" => _arch.ToolReadBabysitter(),
             "list_recurring" => _arch.ToolListRecurring(S("machine"), S("repoId")),
             "recurring_runs" => _arch.ToolRecurringRuns(S("id"), I("limit", 20)),
             "create_recurring" => _arch.ToolCreateRecurring(RecurringA()),
@@ -432,6 +434,9 @@ public class ArchMcpServer
         Tool("remove_cached_prompt",
             "Remove one cached arch prompt by id (from list_cached_prompts) — ONLY when the Operator asks. A seeded prompt comes back on the next re-seed; a custom one is gone.",
             Schema(("id", "string", "the prompt id (a unique prefix is enough)", true))),
+        Tool("read_babysitter",
+            "The Babysitter's last report: every repo agent on the fleet with its state (working | question | error | capped | waiting-send | stuck | finished | idle | dark | unknown), a short note of what is going on, how long it has been asleep, its loop (kind, status, turns used) and the reasons for the verdict. The Babysitter is a harness sweep that only READS; it never wakes you. Use this when the Operator asks what is asleep or tells you to deal with a row — then act with your other tools (read_transcript for the words, send_task / the loop tools to move the agent), and only on the Operator's word.",
+            Schema()),
         Tool("list_recurring",
             "The Recurring tab's cards on the agents you manage (or one machine / one agent): id, kind (prompt = the harness scheduler arms a goal loop on the agent on a schedule; tracking = a recurring job that already runs by itself inside one of the agent's apps — no schedule, nothing is ever sent, the card is a bookmark with \"open harness\"), title, agent handle, enabled/pausedReason, scheduleWords, run mode + turn budget, nextDueAt, hold (why a due run waits), the running run, lastRun (outcome ok | attention | failed | unreported, summary), the run strip, attention, and for a tracking card its description + appId. Read-only. Answer \"what is scheduled\" from here.",
             Schema(("machine", "string", "\"self\" or a machine label; omit for every managed agent", false), ("repoId", "string", "one agent: handle (spacex/prg#2), repoId or unique name; omit for all", false))),

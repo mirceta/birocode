@@ -288,6 +288,9 @@ public class FleetClient
 
     /// <summary>The loop rows of a peer's managed agents (optionally one). A peer without
     /// the route answers 404 → <see cref="StatusNoPeerApi"/>.</summary>
+    /// <summary>A peer's own Babysitter rows (openspec babysitter-report): one read per machine per pass.</summary>
+    public ArchAgentService.ToolOutcome Babysit(string sourceId) => Get(sourceId, PeerPath + "/babysit");
+
     public ArchAgentService.ToolOutcome Loops(string sourceId, string? repoId) =>
         Get(sourceId, PeerPath + "/loops" + (string.IsNullOrWhiteSpace(repoId) ? "" : $"?repoId={Uri.EscapeDataString(repoId)}"));
 
