@@ -3410,3 +3410,10 @@
 .phone__provider { display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: 12px; color: var(--color-text-muted, #9aa); }
 .phone__provider-select { padding: 2px 6px; border: 1px solid var(--color-border, #444); border-radius: 6px; background: var(--color-surface, #14161d); color: var(--color-text, #eee); font-size: 12px; }
 .phone__provider[data-provider='codex'] .phone__provider-select { border-color: #10a37f; }
+
+/* Dark theme (openspec theme-toggle): tint the dock against the dark bases instead
+   of the light ones, so an agent-coloured dock stays dark. */
+:root[data-theme='dark'] .phone[data-colored='true'] {
+  --color-bg: color-mix(in srgb, var(--agent-color) 22%, #1b1a18);
+  --color-surface: color-mix(in srgb, var(--agent-color) 14%, #262523);
+}

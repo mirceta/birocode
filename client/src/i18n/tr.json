@@ -3,6 +3,8 @@
   "lang.en": "EN",
   "lang.tr": "TR",
   "lang.legend": "Dil",
+  "theme.toDark": "Koyu moda gec",
+  "theme.toLight": "Acik moda gec",
   "common.tryAgain": "Tekrar dene",
   "common.justAMoment": "Bir saniye...",
   "common.cancel": "Iptal",
