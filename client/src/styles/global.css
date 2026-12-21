@@ -29,6 +29,48 @@
     Arial, sans-serif;
 }
 
+/* ---- Dark theme (openspec theme-toggle) ----------------------------------
+   Keyed on data-theme set by ThemeContext (device-local, defaults to the OS
+   preference). Only the tokens change: every surface that reads var(--color-*)
+   follows. A few literal whites below get a matching override. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: #1b1a18;          /* warm near-black page background */
+  --color-surface: #262523;     /* cards, header, nav */
+  --color-text: #f0ece6;
+  --color-text-soft: #a8a39b;   /* 6.6:1 on surface */
+  --color-text-muted: #b5afa6;  /* 7.8:1 on surface */
+  --color-accent: #e07a55;      /* terracotta, lifted for dark */
+  --color-accent-soft: #3d2b24;
+  --color-border: #3a3834;
+  --color-danger: #e5614f;
+  --color-danger-soft: #3f2422;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 4px 16px rgba(0, 0, 0, 0.3);
+  --color-hover: rgba(255, 255, 255, 0.06);
+}
+
+:root[data-theme='dark'] .pw-gate__input { background: var(--color-surface); }
+:root[data-theme='dark'] .mode-toggle__popover { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); }
+
+/* ---- Theme toggle (header, beside the mode gear) ---- */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-muted, #666);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.theme-toggle:hover { color: var(--color-text); }
+
 * {
   box-sizing: border-box;
 }

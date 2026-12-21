@@ -5,6 +5,7 @@ import HeaderStatusStrip from '../components/header/HeaderStatusStrip';
 import BigScreenPill from '../components/remote/BigScreenPill';
 import SaveButton from '../components/shared/SaveButton';
 import LanguageToggle from '../components/shared/LanguageToggle';
+import ThemeToggle from '../components/shared/ThemeToggle';
 import ModeToggle from '../components/shared/ModeToggle';
 import ProjectChip from '../components/shared/ProjectChip';
 import StaleVersionBanner from '../components/shared/StaleVersionBanner';
@@ -166,6 +167,7 @@ function StudioShell() {
             <ProjectChip />
             <LanguageToggle />
             <SaveButton />
+            <ThemeToggle />
             <ModeToggle />
           </div>
         </header>
