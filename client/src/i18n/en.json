@@ -799,6 +799,7 @@
   "chat.stop": "Stop",
   "chat.stopAria": "Stop generating",
   "chat.thinkingAria": "Thinking",
+  "chat.working": "Agent is working",
   "chat.thinking": "Thinking",
   "chat.inputLabel": "Input",
   "chat.outputLabel": "Output",
