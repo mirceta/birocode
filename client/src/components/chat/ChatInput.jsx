@@ -36,7 +36,7 @@ import FooterClausesModal from './FooterClausesModal';
 const FOCUS_EVENT_COOLDOWN_MS = 3_000;
 const lastFocusEmitAt = new Map();
 
-export default function ChatInput({ value, onChange, onSend, onStop, streaming, attachment, onAttach, embedded = false, stashTabId, repoId, queueLoop }) {
+export default function ChatInput({ value, onChange, onSend, onStop, streaming, attachment, onAttach, embedded = false, stashTabId, repoId, queueLoop, working = null }) {
   const { t } = useT();
   const { tabs, activeTabId, activeTab, addStash, removeStash, reorderStash, globalStash } = useDock();
   // The queue attaches to a specific agent tab. Normally that's the ACTIVE tab,
@@ -208,6 +208,9 @@ export default function ChatInput({ value, onChange, onSend, onStop, streaming, 
 
   return (
     <div className="chat-input">
+      {/* The working strip (openspec chat-working-indicator) sits on top of the
+          composer so it is pinned wherever the composer is. */}
+      {working}
       {customPromptsEnabled && mgrOpen && (
         <PromptManager
           prompts={prompts}

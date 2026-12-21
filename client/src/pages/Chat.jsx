@@ -3,6 +3,7 @@ import MessageBubble, { MessageGap, ElapsedTotal } from '../components/chat/Mess
 import { messageTimeMs } from '../components/chat/messageTime';
 import ChatInput from '../components/chat/ChatInput';
 import ThinkingIndicator from '../components/chat/ThinkingIndicator';
+import WorkingBar from '../components/chat/WorkingBar';
 import ActivitySteps from '../components/chat/ActivitySteps';
 import SessionPicker from '../components/chat/SessionPicker';
 import UnderstandingPanel from '../components/chat/UnderstandingPanel';
@@ -240,6 +241,12 @@ export default function Chat({
 
   // Brief "starting" dots before the first event of a turn arrives.
   const last = messages[messages.length - 1];
+  // The prompt that started the running turn — its stored time anchors the
+  // working strip's elapsed counter (no findLast: older phone browsers lack it).
+  let lastUserMessage = null;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role === 'user') { lastUserMessage = messages[i]; break; }
+  }
   const awaitingFirst =
     streaming && last && last.role === 'assistant' && !last.text && (!last.steps || last.steps.length === 0);
 
@@ -461,6 +468,16 @@ export default function Chat({
         onSend={handleSend}
         onStop={stop}
         streaming={streaming}
+        // Pinned, always-moving working strip for the whole turn (openspec
+        // chat-working-indicator). It rides the composer — fixed on the page,
+        // static in the dock — so it stays visible wherever the transcript is
+        // scrolled and never disappears between events like the step spinner.
+        working={streaming ? (
+          <WorkingBar
+            steps={last?.role === 'assistant' ? last.steps : null}
+            startedAt={messageTimeMs(lastUserMessage) || undefined}
+          />
+        ) : null}
         attachment={attachment}
         onAttach={setAttachment}
         embedded={embedded}

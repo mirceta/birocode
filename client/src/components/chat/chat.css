@@ -2317,3 +2317,89 @@ details.step > summary::-webkit-details-marker {
 .model-mgr__add { display: grid; grid-template-columns: minmax(200px, 1.3fr) 1fr 1fr auto; gap: 6px; align-items: center; margin: 4px 0 8px; }
 .model-mgr__note { font-size: 12px; color: var(--color-text-muted, #9aa); margin: 4px 0 8px; }
 .model-mgr__count { margin-left: auto; font-size: 12px; color: var(--color-text-muted, #9aa); }
+
+/* ---- Working bar (openspec chat-working-indicator) ---------------------
+   Pinned above the composer for the whole turn, outside the scroll area, so
+   something on screen is visibly moving while the agent works. */
+
+.working {
+  flex: 0 0 auto;
+  margin: 0 -12px 6px; /* edge to edge across the composer (its side padding) */
+  background: var(--color-surface);
+}
+
+.chat--embedded .chat-input .working {
+  margin: 0 -10px 6px;
+}
+
+.working__track {
+  position: relative;
+  height: 3px;
+  overflow: hidden;
+  background: var(--color-accent-soft);
+}
+
+.working__runner {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -35%;
+  width: 35%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--color-accent), transparent);
+  animation: working-slide 1.4s infinite ease-in-out;
+}
+
+@keyframes working-slide {
+  to { left: 100%; }
+}
+
+.working__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  font-size: 13px;
+  color: var(--color-text-soft);
+  min-width: 0;
+}
+
+.working__dot {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  animation: working-pulse 1.2s infinite ease-in-out;
+}
+
+@keyframes working-pulse {
+  0%, 100% { transform: scale(0.7); opacity: 0.45; }
+  50% { transform: scale(1.15); opacity: 1; }
+}
+
+.working__label {
+  color: var(--color-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.working__elapsed {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.working__step {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .working__runner { animation-duration: 4s; }
+  .working__dot { animation: none; opacity: 1; }
+}
