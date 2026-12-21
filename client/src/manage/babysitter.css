@@ -35,3 +35,5 @@
 .bs__turn { border-left: 3px solid var(--color-border, #444); padding: 4px 8px; margin-bottom: 5px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; }
 .bs__turn--user { border-left-color: var(--color-accent, #5ea0ef); }
 .bs__foot { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+.bs__agent { font: inherit; font-weight: 700; padding: 1px 8px; margin-left: -8px; border-radius: 6px; border: 1px solid var(--color-border, #444); background: transparent; color: inherit; cursor: pointer; text-align: left; }
+.bs__agent:hover { border-color: var(--color-accent, #5ea0ef); }

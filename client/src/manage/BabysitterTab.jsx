@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiGet, apiPost, apiPut } from '../api/client';
 import { STATES, stateOf, isAsleep, dur, when, orderRows, summary, loopLine, rowKey } from './babysitterModel';
+import { openAgentHarness, rememberFleet } from '../components/shared/openAgent';
 import './babysitter.css';
 
 // Babysitter tab (openspec babysitter-report): the harness's read-only sweep over every repo
@@ -10,14 +11,16 @@ import './babysitter.css';
 
 const POLL_MS = 15000;
 
-function Row({ r, now, open, onToggle }) {
+function Row({ r, now, open, onToggle, onOpenAgent }) {
   const [tone, word, meaning] = stateOf(r.state);
   const loop = loopLine(r.loop);
   const asleep = isAsleep(r.state) && r.since;
   return (
     <>
       <tr className={`bs__row${open ? ' bs__row--open' : ''}`} onClick={onToggle} data-bs-row={r.state}>
-        <td><b>{r.name}</b><small>{r.machine}</small></td>
+        <td>{r.repoId
+          ? <button type="button" className="bs__agent" title="double-click: open this agent's harness" data-bs-open={r.repoId} onDoubleClick={(e) => { e.stopPropagation(); onOpenAgent(r); }}>{r.name}</button>
+          : <b>{r.name}</b>}<small>{r.machine}</small></td>
         <td><span className={`bs__badge bs__badge--${tone}`} title={meaning}>{word}</span>{r.isNew && <span className="bs__badge bs__badge--warn">new</span>}</td>
         <td className="bs__note">{r.note}</td>
         <td>{loop ? (<>{loop.head}<span className="bs__bar"><span style={{ width: `${loop.pct}%` }} /></span><small>{loop.turns}</small></>) : <small>none armed</small>}</td>
@@ -56,6 +59,14 @@ export default function BabysitterTab() {
   const [showIdle, setShowIdle] = useState(false);
 
   const load = useCallback(() => apiGet('/babysitter').then((d) => { setData(d); setError(null); }).catch((e) => setError(e?.message || 'could not load')), []);
+  // The same open-in-a-tab the Status tab's agent buttons use (it needs the fleet's addresses).
+  useEffect(() => {
+    const fl = () => { if (!document.hidden) apiGet('/arch/fleet/status').then(rememberFleet).catch(() => {}); };
+    fl();
+    const t = setInterval(fl, 30000);
+    return () => clearInterval(t);
+  }, []);
+  const openAgent = useCallback((r) => openAgentHarness({ sourceId: r.sourceId === 'self' ? null : r.sourceId, repoId: r.repoId, label: `${r.machine}/${r.name}` }), []);
   useEffect(() => {
     load();
     const poll = setInterval(() => { if (!document.hidden) load(); }, POLL_MS);
@@ -103,12 +114,13 @@ export default function BabysitterTab() {
       <table className="bs__table">
         <thead><tr><th>Agent</th><th>State</th><th>What is going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th></tr></thead>
         <tbody>
-          {rows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} />)}
+          {rows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} onOpenAgent={openAgent} />)}
           {rows.length === 0 && <tr><td colSpan={6} className="bs__dim">{report ? 'No agents to show.' : 'No pass has run yet. Press "Run now".'}</td></tr>}
         </tbody>
       </table>
       <div className="bs__foot">
         {(hidden > 0 || showIdle) && <button type="button" className="bs__link" onClick={() => setShowIdle(!showIdle)} data-bs-idle>{showIdle ? 'hide idle and unknown agents' : `show ${hidden} idle or unknown agent${hidden === 1 ? '' : 's'}`}</button>}
+        <span className="bs__dim">click a row: details · double-click an agent's name: open its harness</span>
         <span className="bs__dim">{Object.entries(STATES).filter(([k]) => k !== 'unknown').map(([, v]) => v[1]).join(' · ')}</span>
       </div>
     </div>
