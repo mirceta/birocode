@@ -67,7 +67,7 @@ export default function BabysitterTab() {
   const report = data?.report;
   const settings = data?.settings || { enabled: true, everyMinutes: 5 };
   const all = useMemo(() => orderRows(report?.rows), [report]);
-  const rows = showIdle ? all : all.filter((r) => r.state !== 'idle');
+  const rows = showIdle ? all : all.filter((r) => r.state !== 'idle' && r.state !== 'unknown');
   const hidden = all.length - rows.length;
   const s = useMemo(() => summary(report?.rows, now), [report, now]);
   const offMachines = (report?.machines || []).filter((m) => m.status !== 'ok');
@@ -108,7 +108,7 @@ export default function BabysitterTab() {
         </tbody>
       </table>
       <div className="bs__foot">
-        {(hidden > 0 || showIdle) && <button type="button" className="bs__link" onClick={() => setShowIdle(!showIdle)} data-bs-idle>{showIdle ? 'hide idle agents' : `show ${hidden} idle agent${hidden === 1 ? '' : 's'}`}</button>}
+        {(hidden > 0 || showIdle) && <button type="button" className="bs__link" onClick={() => setShowIdle(!showIdle)} data-bs-idle>{showIdle ? 'hide idle and unknown agents' : `show ${hidden} idle or unknown agent${hidden === 1 ? '' : 's'}`}</button>}
         <span className="bs__dim">{Object.entries(STATES).filter(([k]) => k !== 'unknown').map(([, v]) => v[1]).join(' · ')}</span>
       </div>
     </div>
