@@ -1,0 +1,32 @@
+{
+  "format": "claude-web/local-apps@1",
+  "repo": "Claude Web (this app)",
+  "exportedAt": "2026-12-21T13:08:02.9090915+00:00",
+  "exportedBy": "agent:claude-web-this-app",
+  "apps": [
+    {
+      "id": "homepage",
+      "name": "Homepage",
+      "port": 5305,
+      "folder": "homepage",
+      "startCommand": "node serve.mjs",
+      "evidence": "registered by agent:claude-web-this-app"
+    },
+    {
+      "id": "openspec-port",
+      "name": "OpenSpec-port Control Room",
+      "port": 5310,
+      "folder": "openspec-port-app",
+      "startCommand": "node serve.mjs",
+      "evidence": "registered by agent:claude-web-this-app"
+    },
+    {
+      "id": "global-example",
+      "name": "Global-exposure Example",
+      "port": 5200,
+      "folder": "global-example",
+      "startCommand": "node serve.mjs",
+      "evidence": "registered by agent:claude-web-this-app"
+    }
+  ]
+}
