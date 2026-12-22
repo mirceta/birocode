@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiGet, apiPost, apiPut } from '../api/client';
 import { STATES, stateOf, isAsleep, dur, when, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf } from './babysitterModel';
 import { openAgentHarness, rememberFleet } from '../components/shared/openAgent';
+import AgentStatusDot, { agentDotState } from '../components/shared/AgentStatusDot';
 import './babysitter.css';
 
 // Babysitter tab (openspec babysitter-report): the harness's read-only sweep over every repo
@@ -11,7 +12,7 @@ import './babysitter.css';
 
 const POLL_MS = 15000;
 
-function Row({ r, now, open, onToggle, onOpenAgent, cards }) {
+function Row({ r, now, open, onToggle, onOpenAgent, cards, live }) {
   const [tone, word, meaning] = stateOf(r.state);
   const loop = loopLine(r.loop);
   const asleep = isAsleep(r.state) && r.since;
@@ -19,7 +20,7 @@ function Row({ r, now, open, onToggle, onOpenAgent, cards }) {
     <>
       <tr className={`bs__row${open ? ' bs__row--open' : ''}`} onClick={onToggle} data-bs-row={r.state}>
         <td>{r.repoId
-          ? <button type="button" className="bs__agent" title="double-click: open this agent's harness" data-bs-open={r.repoId} onDoubleClick={(e) => { e.stopPropagation(); onOpenAgent(r); }}>{r.name}</button>
+          ? <button type="button" className="bs__agent" data-bs-dot={agentDotState(live)} title="double-click: open this agent's harness" data-bs-open={r.repoId} onDoubleClick={(e) => { e.stopPropagation(); onOpenAgent(r); }}><AgentStatusDot state={agentDotState(live)} /> {r.name}</button>
           : <b>{r.name}</b>}<small>{r.machine}</small></td>
         <td><span className={`bs__badge bs__badge--${tone}`} title={meaning}>{word}</span>{r.isNew && <span className="bs__badge bs__badge--warn">new</span>}</td>
         <td className="bs__note">{r.note}</td>
@@ -68,11 +69,18 @@ export default function BabysitterTab() {
   const [showIdle, setShowIdle] = useState(false);
 
   const load = useCallback(() => apiGet('/babysitter').then((d) => { setData(d); setError(null); }).catch((e) => setError(e?.message || 'could not load')), []);
-  // The same open-in-a-tab the Status tab's agent buttons use (it needs the fleet's addresses).
+  // The fleet snapshot: addresses for open-in-a-tab, and each agent's LIVE state for the same dot the
+  // Kanban and Status tabs show (5 s, like the board's own fleet poll).
+  const [fleet, setFleet] = useState(null);
+  const liveByKey = useMemo(() => {
+    const m = {};
+    for (const mc of fleet?.machines || []) for (const a of mc.agents || []) m[`${mc.self ? 'self' : mc.sourceId}|${a.repoId}`] = a;
+    return m;
+  }, [fleet]);
   useEffect(() => {
-    const fl = () => { if (!document.hidden) apiGet('/arch/fleet/status').then(rememberFleet).catch(() => {}); };
+    const fl = () => { if (!document.hidden) apiGet('/arch/fleet/status').then((d) => { rememberFleet(d); setFleet(d); }).catch(() => {}); };
     fl();
-    const t = setInterval(fl, 30000);
+    const t = setInterval(fl, 5000);
     return () => clearInterval(t);
   }, []);
   // The agent's open Kanban cards, from the board the dashboard already serves (a 304 when unchanged).
@@ -131,13 +139,13 @@ export default function BabysitterTab() {
       <table className="bs__table">
         <thead><tr><th>Agent</th><th>State</th><th>What is going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th><th>Kanban cards</th></tr></thead>
         <tbody>
-          {rows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} onOpenAgent={openAgent} cards={cardsOf(cardMap, r)} />)}
+          {rows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} onOpenAgent={openAgent} cards={cardsOf(cardMap, r)} live={liveByKey[rowKey(r)] || null} />)}
           {rows.length === 0 && <tr><td colSpan={7} className="bs__dim">{report ? 'No agents to show.' : 'No pass has run yet. Press "Run now".'}</td></tr>}
         </tbody>
       </table>
       <div className="bs__foot">
         {(hidden > 0 || showIdle) && <button type="button" className="bs__link" onClick={() => setShowIdle(!showIdle)} data-bs-idle>{showIdle ? 'hide idle and unknown agents' : `show ${hidden} idle or unknown agent${hidden === 1 ? '' : 's'}`}</button>}
-        <span className="bs__dim">click a row: details · double-click an agent's name: open its harness</span>
+        <span className="bs__dim">click a row: details · double-click an agent's name: open its harness · the dot is the agent's live state (blinking = running a turn)</span>
         <span className="bs__dim">{Object.entries(STATES).filter(([k]) => k !== 'unknown').map(([, v]) => v[1]).join(' · ')}</span>
       </div>
     </div>
