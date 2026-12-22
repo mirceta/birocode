@@ -102,3 +102,5 @@
 .bs__table tr.bs__row--nocards .bs__agent { filter: saturate(.35); }
 .bs__table tr.bs__row--nocards:hover .bs__agent, .bs__table tr.bs__row--nocards.bs__row--open .bs__agent { filter: none; }
 .bs__table tr.bs__row--carded .bs__agent { font-size: 14px; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); }
+/* The recurring section scrolls on its own, like the running one above the bar. */
+.bs__recurring { overflow: auto; min-height: 140px; }

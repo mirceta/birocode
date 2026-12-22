@@ -17,6 +17,8 @@ import './babysitter.css';
 const POLL_MS = 15000;
 const SPLIT_KEY = 'bs.split';
 const SPLIT_DEFAULT = 420;
+const REC_MIN = 140;        // the recurring section never shrinks below this (the page then scrolls)
+const REC_BOTTOM_GAP = 12;
 const clampSplit = (n) => Math.max(100, Math.min(3000, Math.round(n || SPLIT_DEFAULT)));
 
 function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark, recurring, history }) {
@@ -178,6 +180,24 @@ export default function BabysitterTab() {
   const onSplitMove = (e) => { if (drag.current) setSplit(clampSplit(drag.current.h + e.clientY - drag.current.y)); };
   const onSplitUp = () => { if (!drag.current) return; drag.current = null; try { localStorage.setItem(SPLIT_KEY, String(split)); } catch { /* private mode */ } };
   const onSplitKey = (e) => { const d = e.key === 'ArrowUp' ? -40 : e.key === 'ArrowDown' ? 40 : 0; if (!d) return; e.preventDefault(); const n = clampSplit(split + d); setSplit(n); try { localStorage.setItem(SPLIT_KEY, String(n)); } catch { /* private mode */ } };
+  // The recurring section takes what is left of the window below the bar and scrolls on its own, so
+  // each section has its scroll bar and the page as a whole needs none.
+  const recRef = useRef(null);
+  const [recHeight, setRecHeight] = useState(260);
+  useEffect(() => {
+    const fit = () => {
+      const el = recRef.current;
+      if (!el) return;
+      const room = window.innerHeight - el.getBoundingClientRect().top - REC_BOTTOM_GAP;
+      setRecHeight((h) => { const n = Math.max(REC_MIN, Math.round(room)); return Math.abs(n - h) > 1 ? n : h; });
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+    if (ro && recRef.current?.parentElement) ro.observe(recRef.current.parentElement);
+    const t = setInterval(fit, 2000);   // a tile row or an error line appearing above moves the section
+    return () => { window.removeEventListener('resize', fit); if (ro) ro.disconnect(); clearInterval(t); };
+  }, [split, mode]);
   useEffect(() => {
     load();
     const poll = setInterval(() => { if (!document.hidden) load(); }, POLL_MS);
@@ -251,7 +271,9 @@ export default function BabysitterTab() {
       </div>
       <div className="bs__split" role="separator" aria-orientation="horizontal" aria-label="drag to resize: running agents above, recurring tasks below" tabIndex={0} title="drag up or down (or use the arrow keys) to give more room to the running agents or to the recurring tasks"
         onPointerDown={onSplitDown} onPointerMove={onSplitMove} onPointerUp={onSplitUp} onPointerCancel={onSplitUp} onKeyDown={onSplitKey} data-bs-split={split}><span /></div>
-      <RecurringSection renderAgent={renderAgent} />
+      <div className="bs__recurring" ref={recRef} style={{ height: recHeight }} data-bs-recurring-pane={recHeight}>
+        <RecurringSection renderAgent={renderAgent} />
+      </div>
     </div>
   );
 }
