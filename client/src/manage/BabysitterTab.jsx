@@ -23,8 +23,8 @@ function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark }) 
       <tr className={`bs__row${open ? ' bs__row--open' : ''}`} onClick={onToggle} data-bs-row={r.state}>
         <td>{r.repoId
           ? <button type="button" className={`bs__agent${color?.cls || ''}`} style={color?.style} data-bs-hue={color?.style?.['--tg-repo-h'] || ''} data-bs-dot={agentDotState(live)} title="double-click: open this agent's harness" data-bs-open={r.repoId} onDoubleClick={(e) => { e.stopPropagation(); onOpenAgent(r); }}><AgentStatusDot state={agentDotState(live)} />{mark && <AgentMark mark={mark} compact />} {r.name}</button>
-          : <b>{r.name}</b>}<small>{r.machine}</small></td>
-        <td><span className={`bs__badge bs__badge--${tone}`} title={meaning}>{word}</span>{r.isNew && <span className="bs__badge bs__badge--warn">new</span>}</td>
+          : <b>{r.name}</b>}
+          <div className="bs__under"><span className={`bs__badge bs__badge--${tone}`} title={meaning} data-bs-state>{word}</span>{r.isNew && <span className="bs__badge bs__badge--warn">new</span>}<small>{r.machine}</small></div></td>
         <td className="bs__note" title={r.note} data-bs-note={noteIcon(r)[1]}><span role="img" aria-label={r.note}>{noteIcon(r)[0]}</span></td>
         <td>{loop ? (<>{loop.head}<span className="bs__bar"><span style={{ width: `${loop.pct}%` }} /></span><small>{loop.turns}</small></>) : <small>none armed</small>}</td>
         <td>{r.lastTurnAt ? (<>{when(r.lastTurnAt, now)}<small>{dur(now - r.lastTurnAt)} ago</small></>) : '—'}</td>
@@ -41,7 +41,7 @@ function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark }) 
       </tr>
       {open && (
         <tr className="bs__detail">
-          <td colSpan={7}>
+          <td colSpan={6}>
             <div className="bs__cols">
               <div>
                 <h4>Last turns (read from the saved conversation; the agent was not asked)</h4>
@@ -149,10 +149,10 @@ export default function BabysitterTab() {
       )}
 
       <table className="bs__table">
-        <thead><tr><th>Agent</th><th>State</th><th title="What is going on — hover an icon for the words">Going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th><th>Kanban cards</th></tr></thead>
+        <thead><tr><th>Agent · state</th><th title="What is going on — hover an icon for the words">Going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th><th>Kanban cards</th></tr></thead>
         <tbody>
           {rows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} onOpenAgent={openAgent} cards={cardsOf(cardMap, r)} live={liveByKey[rowKey(r)] || null} color={colorOf(r)} mark={markOf(r)} />)}
-          {rows.length === 0 && <tr><td colSpan={7} className="bs__dim">{report ? 'No agents to show.' : 'No pass has run yet. Press "Run now".'}</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={6} className="bs__dim">{report ? 'No agents to show.' : 'No pass has run yet. Press "Run now".'}</td></tr>}
         </tbody>
       </table>
       <div className="bs__foot">
