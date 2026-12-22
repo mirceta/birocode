@@ -42,3 +42,10 @@
 .bs__card { display: block; font-size: 12px; padding: 1px 6px; margin-bottom: 3px; border-radius: 5px; border: 1px solid var(--color-border, #444); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
 .bs__card i { font-style: normal; font-size: 10.5px; text-transform: uppercase; letter-spacing: .03em; color: var(--color-text-muted, #9aa); margin-right: 6px; }
 .bs__card--doing { border-color: #5ea0ef88; } .bs__card--pr-opened, .bs__card--committed { border-color: #d2992288; } .bs__card--pr-merged { border-color: #3fb95088; }
+/* The shared agent colours — the same rules as the Kanban's assignee chip (kanban.css .kb__chip--who). */
+.bs__agent.has-machine { border-width: 2px; border-color: hsl(var(--tg-machine-h) 62% 40%); }
+.bs__agent.has-repo { background: hsl(var(--tg-repo-h) 72% 90%); color: #17181d; }
+@media (prefers-color-scheme: dark) {
+  .bs__agent.has-machine { border-color: hsl(var(--tg-machine-h) 70% 62%); }
+  .bs__agent.has-repo { background: hsl(var(--tg-repo-h) 34% 24%); color: var(--color-text, #eee); }
+}

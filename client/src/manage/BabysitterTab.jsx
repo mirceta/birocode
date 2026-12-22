@@ -3,6 +3,8 @@ import { apiGet, apiPost, apiPut } from '../api/client';
 import { STATES, stateOf, isAsleep, dur, when, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf, noteIcon } from './babysitterModel';
 import { openAgentHarness, rememberFleet } from '../components/shared/openAgent';
 import AgentStatusDot, { agentDotState } from '../components/shared/AgentStatusDot';
+import { useTaskColors, repoKey } from '../components/taskgraph/useTaskColors';
+import AgentMark from '../components/taskgraph/AgentMark';
 import './babysitter.css';
 
 // Babysitter tab (openspec babysitter-report): the harness's read-only sweep over every repo
@@ -12,7 +14,7 @@ import './babysitter.css';
 
 const POLL_MS = 15000;
 
-function Row({ r, now, open, onToggle, onOpenAgent, cards, live }) {
+function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark }) {
   const [tone, word, meaning] = stateOf(r.state);
   const loop = loopLine(r.loop);
   const asleep = isAsleep(r.state) && r.since;
@@ -20,7 +22,7 @@ function Row({ r, now, open, onToggle, onOpenAgent, cards, live }) {
     <>
       <tr className={`bs__row${open ? ' bs__row--open' : ''}`} onClick={onToggle} data-bs-row={r.state}>
         <td>{r.repoId
-          ? <button type="button" className="bs__agent" data-bs-dot={agentDotState(live)} title="double-click: open this agent's harness" data-bs-open={r.repoId} onDoubleClick={(e) => { e.stopPropagation(); onOpenAgent(r); }}><AgentStatusDot state={agentDotState(live)} /> {r.name}</button>
+          ? <button type="button" className={`bs__agent${color?.cls || ''}`} style={color?.style} data-bs-hue={color?.style?.['--tg-repo-h'] || ''} data-bs-dot={agentDotState(live)} title="double-click: open this agent's harness" data-bs-open={r.repoId} onDoubleClick={(e) => { e.stopPropagation(); onOpenAgent(r); }}><AgentStatusDot state={agentDotState(live)} />{mark && <AgentMark mark={mark} compact />} {r.name}</button>
           : <b>{r.name}</b>}<small>{r.machine}</small></td>
         <td><span className={`bs__badge bs__badge--${tone}`} title={meaning}>{word}</span>{r.isNew && <span className="bs__badge bs__badge--warn">new</span>}</td>
         <td className="bs__note" title={r.note} data-bs-note={noteIcon(r)[1]}><span role="img" aria-label={r.note}>{noteIcon(r)[0]}</span></td>
@@ -93,6 +95,14 @@ export default function BabysitterTab() {
     const t = setInterval(tg, 30000);
     return () => clearInterval(t);
   }, []);
+  // The ONE shared machine/repo palette (the Kanban's assignee chips and the Status tab's agent
+  // buttons): same keys, same per-device slots, so an agent has the same colour and mark here.
+  const mkOf = (r) => (r.sourceId === 'self' ? 'self' : r.sourceId);
+  const rkOf = (r) => { const a = liveByKey[rowKey(r)]; return a ? repoKey({ repoId: r.repoId }, () => a.remoteUrl) : null; };
+  const colorRows = (data?.report?.rows || []).filter((r) => r.repoId && liveByKey[rowKey(r)]);
+  const colors = useTaskColors(colorRows.map(mkOf), colorRows.map(rkOf));
+  const colorOf = (r) => (rkOf(r) ? colors.chip(mkOf(r), rkOf(r)) : null);
+  const markOf = (r) => { const a = liveByKey[rowKey(r)]; return a ? colors.mark(mkOf(r), rkOf(r), r.machine, a.handle || a.name) : null; };
   const openAgent = useCallback((r) => openAgentHarness({ sourceId: r.sourceId === 'self' ? null : r.sourceId, repoId: r.repoId, label: `${r.machine}/${r.name}` }), []);
   useEffect(() => {
     load();
@@ -141,7 +151,7 @@ export default function BabysitterTab() {
       <table className="bs__table">
         <thead><tr><th>Agent</th><th>State</th><th title="What is going on — hover an icon for the words">Going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th><th>Kanban cards</th></tr></thead>
         <tbody>
-          {rows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} onOpenAgent={openAgent} cards={cardsOf(cardMap, r)} live={liveByKey[rowKey(r)] || null} />)}
+          {rows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} onOpenAgent={openAgent} cards={cardsOf(cardMap, r)} live={liveByKey[rowKey(r)] || null} color={colorOf(r)} mark={markOf(r)} />)}
           {rows.length === 0 && <tr><td colSpan={7} className="bs__dim">{report ? 'No agents to show.' : 'No pass has run yet. Press "Run now".'}</td></tr>}
         </tbody>
       </table>
