@@ -27,7 +27,7 @@ function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark, re
   const asleep = isAsleep(r.state) && r.since;
   return (
     <>
-      <tr className={`bs__row${open ? ' bs__row--open' : ''}${guard ? ' bs__row--recurring' : ''}`} onClick={onToggle} data-bs-row={r.state} data-bs-recurring={recurring.length} title={guard ? guardWords : undefined}>
+      <tr className={`bs__row${open ? ' bs__row--open' : ''}${guard ? ' bs__row--recurring' : ''}${cards.length ? ' bs__row--carded' : ' bs__row--nocards'}`} onClick={onToggle} data-bs-row={r.state} data-bs-recurring={recurring.length} title={guard ? guardWords : undefined}>
         <td className="bs__cards" data-bs-cards={cards.length}>
           {cards.length === 0 && <small>none</small>}
           {cards.slice(0, open ? cards.length : 3).map((c) => (
@@ -245,7 +245,7 @@ export default function BabysitterTab() {
       </table>
       <div className="bs__foot">
         {(hidden > 0 || showIdle) && <button type="button" className="bs__link" onClick={() => setShowIdle(!showIdle)} data-bs-idle>{showIdle ? 'hide idle and unknown agents' : `show ${hidden} idle or unknown agent${hidden === 1 ? '' : 's'}`}</button>}
-        <span className="bs__dim">click a row (not the agent button): details · double-click the agent button: open its harness · the dot is the agent's live state (blinking = running a turn) · a yellow row: the agent looks after a recurring task · History: black = running a turn, white = not</span>
+        <span className="bs__dim">click a row (not the agent button): details · double-click the agent button: open its harness · the dot is the agent's live state (blinking = running a turn) · a faded row: the agent is on no open Kanban card · a yellow row: the agent looks after a recurring task · History: black = running a turn, white = not</span>
         <span className="bs__dim">{Object.entries(STATES).filter(([k]) => k !== 'unknown' && k !== 'dark').map(([, v]) => v[1]).join(' · ')}</span>
       </div>
       </div>

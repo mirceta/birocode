@@ -95,3 +95,10 @@
 .bs__axis-in { position: relative; height: 14px; text-transform: none; letter-spacing: 0; font-weight: 400; }
 .bs__axis-in span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .bs__axis-in span.first { transform: none; } .bs__axis-in span.last { transform: translateX(-100%); }
+/* Contrast by work (openspec babysitter-dim-cardless): an agent on an open Kanban card stands out; one on
+   none is washed out until hovered or opened. */
+.bs__table tr.bs__row--nocards > td { opacity: .42; transition: opacity .12s; }
+.bs__table tr.bs__row--nocards:hover > td, .bs__table tr.bs__row--nocards.bs__row--open > td { opacity: 1; }
+.bs__table tr.bs__row--nocards .bs__agent { filter: saturate(.35); }
+.bs__table tr.bs__row--nocards:hover .bs__agent, .bs__table tr.bs__row--nocards.bs__row--open .bs__agent { filter: none; }
+.bs__table tr.bs__row--carded .bs__agent { font-size: 14px; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); }
