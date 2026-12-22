@@ -156,6 +156,7 @@ public static class BabysitterModuleExtensions
             sp.GetRequiredService<ArchAgentService>().BabysitterReader = svc.ArchView;
             return svc;
         });
+        services.AddSingleton<BabysitterHistory>(); // when each agent was working, from the existing run ledger (openspec babysitter-history)
         services.AddHostedService<BabysitterScheduler>();
         return services;
     }

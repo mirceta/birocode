@@ -233,4 +233,39 @@ public sealed class BabysitterTests : IDisposable
         Assert.Contains("finished", json);
         Assert.DoesNotContain("SECRET-WORDS", json);
     }
+    // ---- history (openspec babysitter-history) ---------------------------------------------------
+
+    private static ClaudeWeb.Services.Analytics.ActivityLog.Event Ev(long minAgo, string type, string agent) => new(Now - minAgo * Min, type, agent, "s");
+
+    [Fact]
+    public void History_pairs_runs_per_agent_and_clips_them_to_the_window()
+    {
+        var events = new[]
+        {
+            Ev(600, "start", @"C:\repos\alpha"), Ev(540, "finish", @"C:\repos\alpha"),     // before the window
+            Ev(130, "start", @"C:\repos\alpha"), Ev(100, "finish", @"C:\repos\Alpha\"),   // straddles its start; path case and slash differ
+            Ev(50, "start", @"C:\repos\beta"), Ev(20, "finish", @"C:\repos\beta"),
+            Ev(10, "start", @"C:\repos\alpha"),                                           // still running
+            Ev(5, "start", @"C:\repos\gamma"),                                            // cut: no finish, not running
+        };
+        var from = Now - 120 * Min;
+        var spans = BabysitterHistory.Spans(events, from, Now, Now, key => key == BabysitterHistory.PathKey(@"c:\repos\alpha"));
+
+        var alpha = spans[BabysitterHistory.PathKey(@"C:\repos\alpha")];
+        Assert.Equal(2, alpha.Count);
+        Assert.Equal(new[] { from, Now - 100 * Min }, alpha[0]);           // clipped at the window's start
+        Assert.Equal(new[] { Now - 10 * Min, Now }, alpha[1]);             // open run counts while the agent is busy
+        Assert.Equal(new[] { Now - 50 * Min, Now - 20 * Min }, spans[BabysitterHistory.PathKey(@"C:\repos\beta")].Single());
+        Assert.False(spans.ContainsKey(BabysitterHistory.PathKey(@"C:\repos\gamma")));   // a cut run is not guessed
+    }
+
+    [Fact]
+    public void History_window_defaults_to_a_day_and_is_capped()
+    {
+        Assert.Equal((Now - BabysitterHistory.DefaultWindowMs, Now), BabysitterHistory.Window(null, null, Now));
+        Assert.Equal((Now - 60 * Min, Now), BabysitterHistory.Window(Now - 60 * Min, Now + 999 * Min, Now));       // never the future
+        var (f, t) = BabysitterHistory.Window(1, Now, Now);
+        Assert.Equal(BabysitterHistory.MaxWindowMs, t - f);
+        Assert.Equal((Now - BabysitterHistory.DefaultWindowMs, Now), BabysitterHistory.Window(Now + 5, Now, Now)); // inverted → default
+    }
 }

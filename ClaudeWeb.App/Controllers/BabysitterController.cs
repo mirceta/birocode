@@ -13,9 +13,10 @@ namespace ClaudeWeb.Controllers;
 public class BabysitterController : ControllerBase
 {
     private readonly BabysitterService _svc;
+    private readonly BabysitterHistory _history;
     private readonly Logger _logger;
 
-    public BabysitterController(BabysitterService svc, Logger logger) { _svc = svc; _logger = logger; }
+    public BabysitterController(BabysitterService svc, BabysitterHistory history, Logger logger) { _svc = svc; _history = history; _logger = logger; }
 
     private object View() => new
     {
@@ -42,6 +43,27 @@ public class BabysitterController : ControllerBase
         _logger.CountRequest();
         _svc.Update(req?.Enabled, req?.EveryMinutes);
         return Ok(View());
+    }
+
+    private static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+    /// <summary>When every agent on the fleet was running a turn inside a window (openspec babysitter-history):
+    /// this harness's ledger plus one read per fleet machine. Default: the last 24 hours.</summary>
+    [HttpGet("api/babysitter/history")]
+    public IActionResult History([FromQuery] long? from = null, [FromQuery] long? to = null)
+    {
+        _logger.CountRequest();
+        var (f, t) = BabysitterHistory.Window(from, to, Now);
+        return Ok(_history.Fleet(f, t));
+    }
+
+    /// <summary>This harness's own agents' working spans — what a hub's history read asks for.</summary>
+    [HttpGet("api/arch/peer/babysit/history")]
+    public IActionResult PeerHistory([FromQuery] long? from = null, [FromQuery] long? to = null)
+    {
+        _logger.CountRequest();
+        var (f, t) = BabysitterHistory.Window(from, to, Now);
+        return Ok(new { ok = true, status = "ok", detail = "babysitter history", data = _history.Local(f, t) });
     }
 
     /// <summary>This harness's own agents, judged now — what a hub's pass reads (one GET per machine).</summary>
