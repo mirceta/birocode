@@ -24,7 +24,8 @@
 .bs__table small { display: block; color: var(--color-text-muted, #9aa); font-size: 11.5px; }
 .bs__row { cursor: pointer; }
 .bs__row:hover, .bs__row--open { background: var(--color-surface, #14161d); }
-.bs__note { max-width: 420px; overflow-wrap: anywhere; }
+.bs__note { font-size: 18px; line-height: 1; text-align: center; width: 1%; cursor: help; }
+.bs__notefull { margin: 0 0 10px; overflow-wrap: anywhere; }
 .bs__bar { display: block; width: 110px; height: 5px; border-radius: 3px; background: var(--color-border, #333); margin: 3px 0 1px; overflow: hidden; }
 .bs__bar > span { display: block; height: 100%; background: var(--color-accent, #5ea0ef); }
 .bs__detail td { background: var(--color-bg, #101218); }

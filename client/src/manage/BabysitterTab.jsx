@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiGet, apiPost, apiPut } from '../api/client';
-import { STATES, stateOf, isAsleep, dur, when, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf } from './babysitterModel';
+import { STATES, stateOf, isAsleep, dur, when, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf, noteIcon } from './babysitterModel';
 import { openAgentHarness, rememberFleet } from '../components/shared/openAgent';
 import AgentStatusDot, { agentDotState } from '../components/shared/AgentStatusDot';
 import './babysitter.css';
@@ -23,7 +23,7 @@ function Row({ r, now, open, onToggle, onOpenAgent, cards, live }) {
           ? <button type="button" className="bs__agent" data-bs-dot={agentDotState(live)} title="double-click: open this agent's harness" data-bs-open={r.repoId} onDoubleClick={(e) => { e.stopPropagation(); onOpenAgent(r); }}><AgentStatusDot state={agentDotState(live)} /> {r.name}</button>
           : <b>{r.name}</b>}<small>{r.machine}</small></td>
         <td><span className={`bs__badge bs__badge--${tone}`} title={meaning}>{word}</span>{r.isNew && <span className="bs__badge bs__badge--warn">new</span>}</td>
-        <td className="bs__note">{r.note}</td>
+        <td className="bs__note" title={r.note} data-bs-note={noteIcon(r)[1]}><span role="img" aria-label={r.note}>{noteIcon(r)[0]}</span></td>
         <td>{loop ? (<>{loop.head}<span className="bs__bar"><span style={{ width: `${loop.pct}%` }} /></span><small>{loop.turns}</small></>) : <small>none armed</small>}</td>
         <td>{r.lastTurnAt ? (<>{when(r.lastTurnAt, now)}<small>{dur(now - r.lastTurnAt)} ago</small></>) : '—'}</td>
         <td>{asleep ? (<><b>{dur(now - r.since)}</b><small>since {when(r.since, now)}</small></>) : '—'}</td>
@@ -49,6 +49,8 @@ function Row({ r, now, open, onToggle, onOpenAgent, cards, live }) {
                 ))}
               </div>
               <div>
+                <h4>What is going on</h4>
+                <p className="bs__notefull">{noteIcon(r)[0]} {r.note}</p>
                 <h4>How this was decided</h4>
                 <ol>{(r.why || []).map((w, i) => <li key={i}>{w}</li>)}</ol>
               </div>
@@ -137,7 +139,7 @@ export default function BabysitterTab() {
       )}
 
       <table className="bs__table">
-        <thead><tr><th>Agent</th><th>State</th><th>What is going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th><th>Kanban cards</th></tr></thead>
+        <thead><tr><th>Agent</th><th>State</th><th title="What is going on — hover an icon for the words">Going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th><th>Kanban cards</th></tr></thead>
         <tbody>
           {rows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} onOpenAgent={openAgent} cards={cardsOf(cardMap, r)} live={liveByKey[rowKey(r)] || null} />)}
           {rows.length === 0 && <tr><td colSpan={7} className="bs__dim">{report ? 'No agents to show.' : 'No pass has run yet. Press "Run now".'}</td></tr>}

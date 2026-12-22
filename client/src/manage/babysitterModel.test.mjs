@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stateOf, isAsleep, needsAttention, dur, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf } from './babysitterModel.js';
+import { stateOf, isAsleep, needsAttention, dur, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf, noteIcon } from './babysitterModel.js';
 
 const MIN = 60000;
 const NOW = 1_800_000_000_000;
@@ -43,6 +43,17 @@ test('open cards are mapped to their assignees; done cards and agentless legs ar
   assert.deepEqual(cardsOf(map, { sourceId: 's9', repoId: 'r2' }).map((c) => c.title), ['Ship the tab']);
   assert.deepEqual(cardsOf(map, { sourceId: 's9', repoId: 'nope' }), []);
   assert.deepEqual(cardsOf(map, { sourceId: 's9', repoId: '' }), []);
+});
+
+test('the note becomes one icon; an unknown wording falls back to the state icon and keeps its text', () => {
+  assert.deepEqual(noteIcon({ state: 'working', note: 'mid-task' }), ['⚙️', 'mid-task']);
+  assert.equal(noteIcon({ state: 'question', note: 'asks: may I delete it?' })[0], '❓');
+  assert.equal(noteIcon({ state: 'capped', note: 'unfinished: stopped at its turn limit (10 of 10 turns)' })[0], '🔚');
+  assert.equal(noteIcon({ state: 'finished', note: 'its last words end with a question' })[0], '❔');
+  assert.equal(noteIcon({ state: 'finished', note: 'replied, and nothing is lined up next' })[0], '💤');
+  assert.equal(noteIcon({ state: 'error', note: "the agent's run errored" })[0], '⚠️');
+  assert.equal(noteIcon({ state: 'dark', note: 'connection refused' })[0], '🔌');
+  assert.deepEqual(noteIcon({ state: 'stuck', note: 'some new server wording' }), ['🧊', 'some new server wording']);
 });
 
 test('the summary counts each group and the agent-hours asleep', () => {

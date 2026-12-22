@@ -72,6 +72,41 @@ export function cardsByAgent(nodes) {
   return map;
 }
 
+/**
+ * "What is going on" as ONE icon (openspec babysitter-cards-and-order): the server's note is a
+ * sentence, and a sentence per row made the table tall. First matching pattern wins; a note no
+ * pattern knows falls back to the state's own icon, so a new server wording still shows something.
+ * Returns [icon, short label]; the full note stays the tooltip and the row's detail.
+ */
+const NOTE_ICONS = [
+  [/^mid-task/, '⚙️', 'mid-task'],
+  [/^between turns/, '⏳', 'between two turns of its loop'],
+  [/^a prompt was just sent/, '📨', 'a prompt was just sent'],
+  [/^a turn is running/, '⚙️', 'a turn is running'],
+  [/^asks:|^asked for a human/, '❓', 'asks you a question'],
+  [/^unfinished: stopped at its turn limit/, '🔚', 'hit its turn limit, unfinished'],
+  [/waits for you to send/, '✋', 'waits for you to press send'],
+  [/^the loop says it is running/, '🧊', 'loop says running, nothing happens'],
+  [/^the last prompt got no reply/, '📭', 'the last prompt got no reply'],
+  [/finished and verified its goal/, '✅', 'loop finished and verified its goal'],
+  [/ask for a human/, '🙋', 'its last words ask for a human'],
+  [/end with a question/, '❔', 'its last words end with a question'],
+  [/nothing is lined up next/, '💤', 'replied, nothing lined up next'],
+  [/^no conversation yet/, '➖', 'no conversation yet'],
+  [/^conversation not readable/, '🚫', 'conversation not readable'],
+  [/^finished more than a day ago/, '🌙', 'finished more than a day ago'],
+  [/more than a week ago/, '🗄️', 'its loop stopped more than a week ago'],
+  [/too old to say more/, '👻', 'older harness, cannot say'],
+];
+const STATE_ICONS = { working: '⚙️', question: '❓', error: '⚠️', capped: '🔚', 'waiting-send': '✋', stuck: '🧊', finished: '💤', idle: '🌙', dark: '🔌', unknown: '👻' };
+export function noteIcon(r) {
+  const note = String(r?.note || '');
+  if (r?.state === 'error') return ['⚠️', 'the loop errored'];
+  if (r?.state === 'dark') return ['🔌', 'the machine does not answer'];
+  for (const [re, icon, label] of NOTE_ICONS) if (re.test(note)) return [icon, label];
+  return [STATE_ICONS[r?.state] || '•', note || stateOf(r?.state)[1]];
+}
+
 /** The four tiles: working, need attention, finished, agent-hours asleep. */
 export function summary(rows, now = Date.now()) {
   const list = rows || [];
