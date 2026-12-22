@@ -151,6 +151,49 @@ export function recurringByAgent(tasks) {
 /** The recurring titles of one report row ([] when it carries none). */
 export const recurringOf = (map, r) => (r && r.repoId && map ? map[agentKey(r.sourceId, r.repoId)] || [] : []);
 
+// ---- history mode (openspec babysitter-history) ---------------------------------------------
+/** The windows the history toggle offers, in hours. */
+export const HISTORY_HOURS = [6, 12, 24, 72, 168];
+export const hoursWord = (h) => (h < 48 ? `last ${h} h` : `last ${h / 24} days`);
+/** agent key → its history row ({spans, workedMs}); machine source id → its status. */
+export function historyIndex(report) {
+  const rows = {};
+  for (const r of report?.rows || []) rows[agentKey(r.sourceId, r.repoId)] = r;
+  const machines = {};
+  for (const m of report?.machines || []) machines[!m.sourceId || m.sourceId === 'self' ? 'self' : m.sourceId] = m;
+  return { rows, machines, from: report?.from || 0, to: report?.to || 0 };
+}
+/**
+ * The black parts of one agent's timeline: each span as a left offset and a width in percent of
+ * the window, with the words for its tooltip. A span is never drawn thinner than `minPct`, so a
+ * two-minute turn stays visible in a week.
+ */
+export function timelineSegments(spans, from, to, minPct = 0.25) {
+  const total = Math.max(1, to - from);
+  return (spans || []).filter((s) => Array.isArray(s) && s[1] > from && s[0] < to).map(([a, b]) => {
+    const start = Math.max(a, from), end = Math.min(b, to);
+    const left = ((start - from) / total) * 100;
+    const width = Math.min(100 - left, Math.max(minPct, ((end - start) / total) * 100));
+    return { left, width, title: `working ${when(start, to)} – ${when(end, to)} (${dur(end - start)})` };
+  });
+}
+/** Evenly spaced labels for the time axis: [{left, label}], the first and last included. */
+export function axisTicks(from, to, n = 6) {
+  const out = [];
+  const longer = to - from > 36 * 3600000;
+  for (let i = 0; i <= n; i++) {
+    const at = from + ((to - from) * i) / n;
+    const d = new Date(at);
+    out.push({ left: (i / n) * 100, label: longer ? `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${clock(at)}` : clock(at) });
+  }
+  return out;
+}
+/** "3 h 12 min" and its share of the window in percent. */
+export function workedWords(workedMs, from, to) {
+  const share = Math.round(((workedMs || 0) / Math.max(1, to - from)) * 100);
+  return { text: workedMs ? dur(workedMs) : 'not used', share };
+}
+
 export const rowKey = (r) => `${r.sourceId}|${r.repoId}`;
 /** The cards of one report row. */
 export const cardsOf = (map, r) => (r && r.repoId && map ? map[agentKey(r.sourceId, r.repoId)] || [] : []);

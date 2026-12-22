@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiGet, apiPost, apiPut } from '../api/client';
-import { STATES, stateOf, isAsleep, dur, when, exact, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf, noteIcon, agentRows, recurringByAgent, recurringOf } from './babysitterModel';
+import { STATES, stateOf, isAsleep, dur, when, exact, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf, noteIcon, agentRows, recurringByAgent, recurringOf, HISTORY_HOURS, hoursWord, historyIndex, timelineSegments, axisTicks, workedWords } from './babysitterModel';
 import { openAgentHarness, rememberFleet } from '../components/shared/openAgent';
 import AgentStatusDot, { agentDotState } from '../components/shared/AgentStatusDot';
 import { useTaskColors, repoKey } from '../components/taskgraph/useTaskColors';
@@ -19,7 +19,7 @@ const SPLIT_KEY = 'bs.split';
 const SPLIT_DEFAULT = 420;
 const clampSplit = (n) => Math.max(100, Math.min(3000, Math.round(n || SPLIT_DEFAULT)));
 
-function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark, recurring }) {
+function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark, recurring, history }) {
   const guard = recurring.length > 0;
   const guardWords = guard ? `This agent looks after ${recurring.length === 1 ? 'a recurring task' : `${recurring.length} recurring tasks`}: ${recurring.join(', ')}. Think twice before giving it feature work.` : '';
   const [tone, word, meaning] = stateOf(r.state);
@@ -41,10 +41,19 @@ function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark, re
           ? <button type="button" className={`bs__agent${color?.cls || ''}`} style={color?.style} data-bs-hue={color?.style?.['--tg-repo-h'] || ''} data-bs-dot={agentDotState(live)} title="double-click: open this agent's harness" data-bs-open={r.repoId} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => { e.stopPropagation(); onOpenAgent(r); }}><AgentStatusDot state={agentDotState(live)} />{mark && <AgentMark mark={mark} compact />} {r.name}</button>
           : <b>{r.name}</b>}
           <div className="bs__under"><span className={`bs__badge bs__badge--${tone}`} title={meaning} data-bs-state>{word}</span>{r.isNew && <span className="bs__badge bs__badge--warn">new</span>}<small>{r.machine}</small>{guard && <span className="bs__guard" title={guardWords} data-bs-guard>⚠ recurring: {recurring.join(', ')}</span>}</div></td>
+        {history ? (<>
+          <td colSpan={3} className="bs__tlcell" data-bs-timeline={history.status}>
+            {history.status === 'ok'
+              ? <div className="bs__tl" title={history.segments.length ? undefined : 'not used in this window'}>{history.segments.map((g, i) => <i key={i} style={{ left: `${g.left}%`, width: `${g.width}%` }} title={g.title} />)}</div>
+              : <div className="bs__tl bs__tl--none">{history.status === 'loading' ? 'loading…' : history.status === 'old' ? "no history: this machine's harness is too old" : 'no history from this machine'}</div>}
+          </td>
+          <td className="bs__nowrap" data-bs-worked title={history.status === 'ok' ? `worked ${history.worked.text} of the window (${history.worked.share}%)` : ''}>{history.status === 'ok' ? <><b>{history.worked.text}</b>{history.worked.share > 0 && <small className="bs__inline"> {history.worked.share}%</small>}</> : '—'}</td>
+        </>) : (<>
         <td className="bs__note" title={r.note} data-bs-note={noteIcon(r)[1]}><span role="img" aria-label={r.note}>{noteIcon(r)[0]}</span></td>
         <td className="bs__nowrap" title={loop ? `${loop.head} · ${loop.turns}` : 'no loop armed'}>{loop ? (<>{loop.head} <small className="bs__inline">{r.loop.done}/{r.loop.max}</small><span className="bs__bar"><span style={{ width: `${loop.pct}%` }} /></span></>) : <small>none armed</small>}</td>
         <td className="bs__nowrap" data-bs-last-turn title={r.lastTurnAt ? `last turn: ${exact(r.lastTurnAt)}` : 'no turn read'}>{r.lastTurnAt ? `${dur(now - r.lastTurnAt)} ago` : '—'}</td>
         <td className="bs__nowrap" data-bs-asleep title={asleep ? `asleep since ${exact(r.since)}` : 'not asleep'}>{asleep ? <b>{dur(now - r.since)}</b> : '—'}</td>
+        </>)}
       </tr>
       {open && (
         <tr className="bs__detail">
@@ -102,6 +111,32 @@ export default function BabysitterTab() {
     const t = setInterval(tg, 30000);
     return () => clearInterval(t);
   }, []);
+  // Active | History (openspec babysitter-history): the same rows in the same order; in history mode
+  // the data cells give way to a timeline of when each agent was running a turn.
+  const [mode, setMode] = useState('now');
+  const [hours, setHours] = useState(24);
+  const [hist, setHist] = useState(null);
+  const [histError, setHistError] = useState(null);
+  useEffect(() => {
+    if (mode !== 'history') return undefined;
+    let dead = false;
+    setHist(null);
+    const get = () => {
+      const to = Date.now();
+      apiGet(`/babysitter/history?from=${to - hours * 3600000}&to=${to}`).then((d) => { if (!dead) { setHist(historyIndex(d)); setHistError(null); } }).catch((e) => { if (!dead) setHistError(e?.message || 'failed'); });
+    };
+    get();
+    const t = setInterval(() => { if (!document.hidden) get(); }, 60000);
+    return () => { dead = true; clearInterval(t); };
+  }, [mode, hours]);
+  const historyOf = (r) => {
+    if (mode !== 'history') return null;
+    if (!hist) return { status: 'loading' };
+    const m = hist.machines[r.sourceId === 'self' ? 'self' : r.sourceId];
+    const h = hist.rows[rowKey(r)];
+    if (!h) return { status: m && m.status !== 'ok' ? m.status : 'none' };
+    return { status: 'ok', segments: timelineSegments(h.spans, hist.from, hist.to), worked: workedWords(h.workedMs, hist.from, hist.to) };
+  };
   // Which agents carry a recurring card (the same store the section below shows): their rows are
   // painted as a warning.
   const [recurringMap, setRecurringMap] = useState({});
@@ -171,8 +206,14 @@ export default function BabysitterTab() {
           {[1, 2, 5, 10, 15, 30, 60].map((n) => <option key={n} value={n}>{n}</option>)}</select> min</label>
         <span className="bs__dim" data-bs-last>{report ? `last pass ${when(report.at, now)} (${dur(now - report.at)} ago, took ${report.tookMs} ms)` : 'no pass yet'}</span>
         <button type="button" className="bs__btn" disabled={busy} data-bs-run onClick={() => act(() => apiPost('/babysitter/run', {}))}>{busy ? 'reading…' : 'Run now'}</button>
+        <span className="bs__mode" role="group" aria-label="what the table shows" data-bs-mode={mode}>
+          <button type="button" className={mode === 'now' ? 'on' : ''} onClick={() => setMode('now')} data-bs-mode-now>Active</button>
+          <button type="button" className={mode === 'history' ? 'on' : ''} onClick={() => setMode('history')} data-bs-mode-history>History</button>
+        </span>
+        {mode === 'history' && <label>show <select value={hours} onChange={(e) => setHours(Number(e.target.value))} data-bs-hours>{HISTORY_HOURS.map((h) => <option key={h} value={h}>{hoursWord(h)}</option>)}</select></label>}
         <span className="bs__dim bs__right">reads only · no prompt is ever sent to an agent · no model calls</span>
       </div>
+      {mode === 'history' && histError && <div className="bs__error" data-bs-history-error>The history could not be loaded ({histError}). The running harness is probably older than this dashboard and needs a deploy.</div>}
       {error && <div className="bs__error" data-bs-error>{data ? error : `The Babysitter does not answer on this harness (${error}). The running harness is probably older than this dashboard and needs a deploy.`}</div>}
 
       <div className="bs__tiles">
@@ -190,15 +231,21 @@ export default function BabysitterTab() {
 
       <div className="bs__running" style={{ height: split }} data-bs-running>
       <table className="bs__table">
-        <thead><tr><th>Kanban cards</th><th>Agent · state</th><th title="What is going on — hover an icon for the words">Going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th></tr></thead>
+        {mode === 'history' ? (
+          <thead><tr><th>Kanban cards</th><th>Agent · state</th><th colSpan={3} className="bs__axis" title="black = the agent was running a turn · white = it was not">
+            <div className="bs__axis-in">{hist ? axisTicks(hist.from, hist.to).map((k, i) => <span key={i} style={{ left: `${k.left}%` }} className={i === 0 ? 'first' : k.left === 100 ? 'last' : ''}>{k.label}</span>) : <span>loading…</span>}</div>
+          </th><th>Worked</th></tr></thead>
+        ) : (
+  <thead><tr><th>Kanban cards</th><th>Agent · state</th><th title="What is going on — hover an icon for the words">Going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th></tr></thead>
+        )}
         <tbody>
-          {rows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} onOpenAgent={openAgent} cards={cardsOf(cardMap, r)} live={liveByKey[rowKey(r)] || null} color={colorOf(r)} mark={markOf(r)} recurring={recurringOf(recurringMap, r)} />)}
+          {rows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} onOpenAgent={openAgent} cards={cardsOf(cardMap, r)} live={liveByKey[rowKey(r)] || null} color={colorOf(r)} mark={markOf(r)} recurring={recurringOf(recurringMap, r)} history={historyOf(r)} />)}
           {rows.length === 0 && <tr><td colSpan={6} className="bs__dim">{report ? 'No agents to show.' : 'No pass has run yet. Press "Run now".'}</td></tr>}
         </tbody>
       </table>
       <div className="bs__foot">
         {(hidden > 0 || showIdle) && <button type="button" className="bs__link" onClick={() => setShowIdle(!showIdle)} data-bs-idle>{showIdle ? 'hide idle and unknown agents' : `show ${hidden} idle or unknown agent${hidden === 1 ? '' : 's'}`}</button>}
-        <span className="bs__dim">click a row (not the agent button): details · double-click the agent button: open its harness · the dot is the agent's live state (blinking = running a turn) · a yellow row: the agent looks after a recurring task</span>
+        <span className="bs__dim">click a row (not the agent button): details · double-click the agent button: open its harness · the dot is the agent's live state (blinking = running a turn) · a yellow row: the agent looks after a recurring task · History: black = running a turn, white = not</span>
         <span className="bs__dim">{Object.entries(STATES).filter(([k]) => k !== 'unknown' && k !== 'dark').map(([, v]) => v[1]).join(' · ')}</span>
       </div>
       </div>

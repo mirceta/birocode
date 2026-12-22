@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stateOf, isAsleep, needsAttention, dur, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf, noteIcon, agentRows, recurringByAgent, recurringOf } from './babysitterModel.js';
+import { stateOf, isAsleep, needsAttention, dur, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf, noteIcon, agentRows, recurringByAgent, recurringOf, historyIndex, timelineSegments, axisTicks, workedWords, hoursWord } from './babysitterModel.js';
 
 const MIN = 60000;
 const NOW = 1_800_000_000_000;
@@ -70,6 +70,28 @@ test('an agent that carries recurring cards is found by its row, on this machine
   assert.deepEqual(recurringOf(map, { sourceId: 's9', repoId: 'r2' }), ['Sentry']);
   assert.deepEqual(recurringOf(map, { sourceId: 's9', repoId: 'r1' }), []);
   assert.deepEqual(recurringOf(map, { sourceId: 'self', repoId: '' }), []);
+});
+
+test('history: spans become segments in percent of the window, clipped, never invisibly thin', () => {
+  const from = NOW - 100 * MIN, to = NOW;
+  const segs = timelineSegments([[NOW - 150 * MIN, NOW - 90 * MIN], [NOW - 50 * MIN, NOW - 25 * MIN], [NOW - 10 * MIN, NOW - 10 * MIN + 1000], [NOW - 500 * MIN, NOW - 400 * MIN]], from, to);
+  assert.equal(segs.length, 3);
+  assert.deepEqual([segs[0].left, segs[0].width], [0, 10]);        // clipped at the window's start
+  assert.deepEqual([segs[1].left, segs[1].width], [50, 25]);
+  assert.equal(segs[2].width, 0.25);                               // a one-second turn is still drawn
+  assert.match(segs[1].title, /25 min/);
+  assert.deepEqual(timelineSegments(null, from, to), []);
+});
+
+test('history: the index is keyed like the rows, the axis runs end to end, and worked time has a share', () => {
+  const idx = historyIndex({ from: 1, to: 2, rows: [{ sourceId: 'self', repoId: 'r1', spans: [], workedMs: 0 }, { sourceId: 's9', repoId: 'r2', spans: [[1, 2]], workedMs: 1 }], machines: [{ sourceId: 'self', status: 'ok' }, { sourceId: 's9', status: 'old' }] });
+  assert.ok(idx.rows['self|r1'] && idx.rows['s9|r2']);
+  assert.equal(idx.machines.s9.status, 'old');
+  const ticks = axisTicks(NOW - 24 * 60 * MIN, NOW, 4);
+  assert.deepEqual(ticks.map((t) => t.left), [0, 25, 50, 75, 100]);
+  assert.deepEqual(workedWords(6 * 60 * MIN, NOW - 24 * 60 * MIN, NOW), { text: '6 h 0 min', share: 25 });
+  assert.deepEqual(workedWords(0, 0, 100), { text: 'not used', share: 0 });
+  assert.equal(hoursWord(24), 'last 24 h'); assert.equal(hoursWord(168), 'last 7 days');
 });
 
 test('the summary counts each group and the agent-hours asleep', () => {
