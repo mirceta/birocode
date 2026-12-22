@@ -3,7 +3,8 @@
 - [x] 1.1 `RecurringSection.jsx`: the Recurring tab's cards as table rows; editor, actions and history in the opened row.
 - [x] 1.2 Babysitter tab: the section below the running agents, the shared agent button, the draggable split (`bs.split`).
 - [x] 1.3 Remove the Recurring tab; `tab=recurring` lands on Babysitter; attention count on the Babysitter label.
-- [x] 1.4 Rebuild both bundles.
+- [x] 1.4 Machine-level rows (dark, unreadable) are not table rows and not counted (`agentRows`).
+- [x] 1.5 Rebuild both bundles.
 
 ## 2. Verify
 

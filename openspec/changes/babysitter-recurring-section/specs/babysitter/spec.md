@@ -24,3 +24,12 @@ across reloads.
 #### Scenario: Dragging the bar
 - **WHEN** the Operator drags the bar up by 150 px and reloads the page
 - **THEN** the running agents' section is 150 px shorter and stays so after the reload
+
+### Requirement: The Babysitter tab lists repo agents only
+Every row of the running agents' table SHALL be a repo agent. A fleet machine that did not
+answer, or answered without a report, SHALL NOT be a row and SHALL NOT be counted in the tiles;
+it SHALL be named in a short line above the table instead.
+
+#### Scenario: A machine is off
+- **WHEN** a fleet machine does not answer the hub's pass
+- **THEN** the table has no row for it, the "need attention" and "agent-hours asleep" tiles do not count it, and a chip above the table names the machine as not answering

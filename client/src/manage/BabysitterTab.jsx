@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiGet, apiPost, apiPut } from '../api/client';
-import { STATES, stateOf, isAsleep, dur, when, exact, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf, noteIcon } from './babysitterModel';
+import { STATES, stateOf, isAsleep, dur, when, exact, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf, noteIcon, agentRows } from './babysitterModel';
 import { openAgentHarness, rememberFleet } from '../components/shared/openAgent';
 import AgentStatusDot, { agentDotState } from '../components/shared/AgentStatusDot';
 import { useTaskColors, repoKey } from '../components/taskgraph/useTaskColors';
@@ -142,10 +142,11 @@ export default function BabysitterTab() {
   const act = async (fn) => { setBusy(true); try { setData(await fn()); setError(null); } catch (e) { setError(e?.message || 'failed'); } finally { setBusy(false); setNow(Date.now()); } };
   const report = data?.report;
   const settings = data?.settings || { enabled: true, everyMinutes: 5 };
-  const all = useMemo(() => orderRows(report?.rows), [report]);
+  // Repo agents only: a machine that did not answer is not a row (it stays a small chip above the table).
+  const all = useMemo(() => orderRows(agentRows(report?.rows)), [report]);
   const rows = showIdle ? all : all.filter((r) => r.state !== 'idle' && r.state !== 'unknown');
   const hidden = all.length - rows.length;
-  const s = useMemo(() => summary(report?.rows, now), [report, now]);
+  const s = useMemo(() => summary(agentRows(report?.rows), now), [report, now]);
   const offMachines = (report?.machines || []).filter((m) => m.status !== 'ok');
 
   if (!data && !error) return <div className="bs bs--empty">loading…</div>;
@@ -172,7 +173,7 @@ export default function BabysitterTab() {
 
       {offMachines.length > 0 && (
         <div className="bs__machines">{offMachines.map((m) => (
-          <span key={m.sourceId} className={`bs__badge bs__badge--${m.status === 'dark' ? 'bad' : 'dim'}`} title={m.detail || ''}>{m.label}: {m.status === 'old' ? 'older harness, partial rows' : m.status}</span>
+          <span key={m.sourceId} className={`bs__badge bs__badge--${m.status === 'dark' ? 'bad' : 'dim'}`} title={m.detail || ''}>{m.label}: {m.status === 'old' ? 'older harness, partial rows' : m.status === 'dark' ? 'not answering, its agents are not listed' : m.status}</span>
         ))}</div>
       )}
 
@@ -187,7 +188,7 @@ export default function BabysitterTab() {
       <div className="bs__foot">
         {(hidden > 0 || showIdle) && <button type="button" className="bs__link" onClick={() => setShowIdle(!showIdle)} data-bs-idle>{showIdle ? 'hide idle and unknown agents' : `show ${hidden} idle or unknown agent${hidden === 1 ? '' : 's'}`}</button>}
         <span className="bs__dim">click a row (not the agent button): details · double-click the agent button: open its harness · the dot is the agent's live state (blinking = running a turn)</span>
-        <span className="bs__dim">{Object.entries(STATES).filter(([k]) => k !== 'unknown').map(([, v]) => v[1]).join(' · ')}</span>
+        <span className="bs__dim">{Object.entries(STATES).filter(([k]) => k !== 'unknown' && k !== 'dark').map(([, v]) => v[1]).join(' · ')}</span>
       </div>
       </div>
       <div className="bs__split" role="separator" aria-orientation="horizontal" aria-label="drag to resize: running agents above, recurring tasks below" tabIndex={0} title="drag up or down (or use the arrow keys) to give more room to the running agents or to the recurring tasks"

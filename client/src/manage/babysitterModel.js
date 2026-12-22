@@ -131,6 +131,10 @@ export function loopLine(loop) {
   return { head: `${loop.kind} · ${loop.status}`, turns: `${loop.done} of ${loop.max} turns`, pct };
 }
 
+/** Only repo agents are rows (the Operator's rule): the server also reports a machine it could not
+ *  reach or read as a row with no repo; those stay out of the table and out of the tiles. */
+export const agentRows = (rows) => (rows || []).filter((r) => r && r.repoId);
+
 export const rowKey = (r) => `${r.sourceId}|${r.repoId}`;
 /** The cards of one report row. */
 export const cardsOf = (map, r) => (r && r.repoId && map ? map[agentKey(r.sourceId, r.repoId)] || [] : []);

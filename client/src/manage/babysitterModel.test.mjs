@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stateOf, isAsleep, needsAttention, dur, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf, noteIcon } from './babysitterModel.js';
+import { stateOf, isAsleep, needsAttention, dur, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf, noteIcon, agentRows } from './babysitterModel.js';
 
 const MIN = 60000;
 const NOW = 1_800_000_000_000;
@@ -54,6 +54,12 @@ test('the note becomes one icon; an unknown wording falls back to the state icon
   assert.equal(noteIcon({ state: 'error', note: "the agent's run errored" })[0], '⚠️');
   assert.equal(noteIcon({ state: 'dark', note: 'connection refused' })[0], '🔌');
   assert.deepEqual(noteIcon({ state: 'stuck', note: 'some new server wording' }), ['🧊', 'some new server wording']);
+});
+
+test('a machine that did not answer is not a row and is not counted', () => {
+  const rows = [row('a', 'working', null), { sourceId: 's2', repoId: '', name: 'fvm1', machine: 'fvm1', state: 'dark', since: NOW - 600 * MIN }, { sourceId: 's3', repoId: '', name: 'x', machine: 'x', state: 'unknown', since: null }];
+  assert.deepEqual(agentRows(rows).map((r) => r.name), ['a']);
+  assert.deepEqual(summary(agentRows(rows), NOW), { working: 1, attention: 0, finished: 0, idle: 0, lostHours: 0 });
 });
 
 test('the summary counts each group and the agent-hours asleep', () => {
