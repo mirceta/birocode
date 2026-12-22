@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiGet, apiPost, apiPut } from '../api/client';
-import { STATES, stateOf, isAsleep, dur, when, orderRows, summary, loopLine, rowKey } from './babysitterModel';
+import { STATES, stateOf, isAsleep, dur, when, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf } from './babysitterModel';
 import { openAgentHarness, rememberFleet } from '../components/shared/openAgent';
 import './babysitter.css';
 
@@ -11,7 +11,7 @@ import './babysitter.css';
 
 const POLL_MS = 15000;
 
-function Row({ r, now, open, onToggle, onOpenAgent }) {
+function Row({ r, now, open, onToggle, onOpenAgent, cards }) {
   const [tone, word, meaning] = stateOf(r.state);
   const loop = loopLine(r.loop);
   const asleep = isAsleep(r.state) && r.since;
@@ -26,10 +26,19 @@ function Row({ r, now, open, onToggle, onOpenAgent }) {
         <td>{loop ? (<>{loop.head}<span className="bs__bar"><span style={{ width: `${loop.pct}%` }} /></span><small>{loop.turns}</small></>) : <small>none armed</small>}</td>
         <td>{r.lastTurnAt ? (<>{when(r.lastTurnAt, now)}<small>{dur(now - r.lastTurnAt)} ago</small></>) : '—'}</td>
         <td>{asleep ? (<><b>{dur(now - r.since)}</b><small>since {when(r.since, now)}</small></>) : '—'}</td>
+        <td className="bs__cards" data-bs-cards={cards.length}>
+          {cards.length === 0 && <small>none</small>}
+          {cards.slice(0, open ? cards.length : 3).map((c) => (
+            <span key={c.id} className={`bs__card bs__card--${c.status}`} title={`${c.ref} · ${c.column}${c.boss ? ' · boss leg' : ''}${c.needsHuman ? ' · needs a human' : ''}\n${c.title}`}>
+              <i>{c.column}</i>{c.boss ? '★ ' : ''}{c.needsHuman ? '🆘 ' : ''}{c.title}
+            </span>
+          ))}
+          {!open && cards.length > 3 && <small>+{cards.length - 3} more</small>}
+        </td>
       </tr>
       {open && (
         <tr className="bs__detail">
-          <td colSpan={6}>
+          <td colSpan={7}>
             <div className="bs__cols">
               <div>
                 <h4>Last turns (read from the saved conversation; the agent was not asked)</h4>
@@ -64,6 +73,14 @@ export default function BabysitterTab() {
     const fl = () => { if (!document.hidden) apiGet('/arch/fleet/status').then(rememberFleet).catch(() => {}); };
     fl();
     const t = setInterval(fl, 30000);
+    return () => clearInterval(t);
+  }, []);
+  // The agent's open Kanban cards, from the board the dashboard already serves (a 304 when unchanged).
+  const [cardMap, setCardMap] = useState({});
+  useEffect(() => {
+    const tg = () => { if (!document.hidden) apiGet('/taskgraph').then((b) => setCardMap(cardsByAgent(b?.nodes))).catch(() => {}); };
+    tg();
+    const t = setInterval(tg, 30000);
     return () => clearInterval(t);
   }, []);
   const openAgent = useCallback((r) => openAgentHarness({ sourceId: r.sourceId === 'self' ? null : r.sourceId, repoId: r.repoId, label: `${r.machine}/${r.name}` }), []);
@@ -112,10 +129,10 @@ export default function BabysitterTab() {
       )}
 
       <table className="bs__table">
-        <thead><tr><th>Agent</th><th>State</th><th>What is going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th></tr></thead>
+        <thead><tr><th>Agent</th><th>State</th><th>What is going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th><th>Kanban cards</th></tr></thead>
         <tbody>
-          {rows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} onOpenAgent={openAgent} />)}
-          {rows.length === 0 && <tr><td colSpan={6} className="bs__dim">{report ? 'No agents to show.' : 'No pass has run yet. Press "Run now".'}</td></tr>}
+          {rows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} onOpenAgent={openAgent} cards={cardsOf(cardMap, r)} />)}
+          {rows.length === 0 && <tr><td colSpan={7} className="bs__dim">{report ? 'No agents to show.' : 'No pass has run yet. Press "Run now".'}</td></tr>}
         </tbody>
       </table>
       <div className="bs__foot">

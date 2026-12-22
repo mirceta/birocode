@@ -33,13 +33,43 @@ export function when(ms, now = Date.now()) {
   return new Date(now).toDateString() === d.toDateString() ? clock(ms) : `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${clock(ms)}`;
 }
 
-const TONE_ORDER = { bad: 0, warn: 1, ok: 2, dim: 3 };
-/** Worst first; within a tone, the longest asleep first; then by machine and name. */
+/** 0 = working (asleep for no time), 1 = asleep with a known time, 2 = no asleep time (idle, unknown). */
+const group = (r) => (r.state === 'working' ? 0 : isAsleep(r.state) && r.since ? 1 : 2);
+/** Shortest time asleep first (openspec babysitter-cards-and-order): working agents, then the most
+ *  recent stop down to the oldest, then idle / unknown by their last turn, newest first; ties by machine and name. */
 export function orderRows(rows) {
   return [...(rows || [])].sort((a, b) =>
-    TONE_ORDER[stateOf(a.state)[0]] - TONE_ORDER[stateOf(b.state)[0]]
-    || (a.since || Infinity) - (b.since || Infinity)
+    group(a) - group(b)
+    || (group(a) === 1 ? b.since - a.since : group(a) === 2 ? (b.lastTurnAt || 0) - (a.lastTurnAt || 0) : 0)
     || `${a.machine}/${a.name}`.localeCompare(`${b.machine}/${b.name}`));
+}
+
+/** The board's column words, as the Kanban shows them. */
+export const COLUMN = { todo: 'To do', doing: 'Doing', committed: 'Committed', 'pr-opened': 'PR open', 'pr-merged': 'Merged', done: 'Done' };
+const COLUMN_ORDER = ['doing', 'committed', 'pr-opened', 'pr-merged', 'todo'];
+/** The agent key a board assignee and a Babysitter row share: this harness is "self". */
+export const agentKey = (sourceId, repoId) => `${!sourceId || sourceId === 'self' ? 'self' : sourceId}|${repoId}`;
+/**
+ * agent key → its OPEN Kanban cards (every column but Done), most advanced-in-flight first.
+ * A node's assignees are its `assignees` list, else the legacy single repoId/sourceId.
+ */
+export function cardsByAgent(nodes) {
+  const map = {};
+  for (const n of nodes || []) {
+    if (!n || !n.id) continue;
+    const list = Array.isArray(n.assignees) && n.assignees.length ? n.assignees : (n.repoId ? [{ sourceId: n.sourceId, repoId: n.repoId, status: n.status }] : []);
+    for (const a of list) {
+      if (!a || !a.repoId || String(a.repoId).startsWith('path:')) continue;
+      const status = n.status || a.status || 'todo';
+      if (status === 'done') continue;
+      (map[agentKey(a.sourceId, a.repoId)] ||= []).push({
+        id: n.id, ref: `#${String(n.id).slice(0, 8)}`, title: n.title || '(untitled)', status, column: COLUMN[status] || status,
+        boss: !!a.boss, needsHuman: !!n.needsHuman,
+      });
+    }
+  }
+  for (const k of Object.keys(map)) map[k].sort((x, y) => COLUMN_ORDER.indexOf(x.status) - COLUMN_ORDER.indexOf(y.status) || x.title.localeCompare(y.title));
+  return map;
 }
 
 /** The four tiles: working, need attention, finished, agent-hours asleep. */
@@ -64,3 +94,5 @@ export function loopLine(loop) {
 }
 
 export const rowKey = (r) => `${r.sourceId}|${r.repoId}`;
+/** The cards of one report row. */
+export const cardsOf = (map, r) => (r && r.repoId && map ? map[agentKey(r.sourceId, r.repoId)] || [] : []);

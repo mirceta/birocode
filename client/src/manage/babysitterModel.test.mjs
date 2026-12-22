@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stateOf, isAsleep, needsAttention, dur, orderRows, summary, loopLine, rowKey } from './babysitterModel.js';
+import { stateOf, isAsleep, needsAttention, dur, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf } from './babysitterModel.js';
 
 const MIN = 60000;
 const NOW = 1_800_000_000_000;
@@ -23,9 +23,26 @@ test('durations read like the server writes them', () => {
   assert.equal(dur((3 * 1440 + 4 * 60) * MIN), '3 d 4 h');
 });
 
-test('rows are ordered worst first, then longest asleep', () => {
-  const out = orderRows([row('w', 'working', null), row('f', 'finished', 50), row('q', 'question', 10), row('e', 'error', 90), row('i', 'idle', null)]);
-  assert.deepEqual(out.map((r) => r.name), ['e', 'q', 'f', 'w', 'i']);
+test('rows are ordered by time asleep, shortest first: working, most recent stop, oldest, then idle', () => {
+  const out = orderRows([row('i', 'idle', null), row('e', 'error', 3 * 1440), row('f', 'finished', 50), row('w', 'working', null), row('q', 'question', 2), row('u', 'unknown', null)]);
+  assert.deepEqual(out.map((r) => r.name), ['w', 'q', 'f', 'e', 'i', 'u']);
+  const idle = orderRows([{ ...row('old', 'idle', null), lastTurnAt: NOW - 9 * 1440 * MIN }, row('never', 'idle', null), { ...row('recent', 'idle', null), lastTurnAt: NOW - 2 * 1440 * MIN }]);
+  assert.deepEqual(idle.map((r) => r.name), ['recent', 'old', 'never']);
+});
+
+test('open cards are mapped to their assignees; done cards and agentless legs are left out', () => {
+  const nodes = [
+    { id: 'aaaaaaaa1111', title: 'Ship the tab', status: 'doing', assignees: [{ sourceId: null, repoId: 'r1', boss: true }, { sourceId: 's9', repoId: 'r2' }] },
+    { id: 'bbbbbbbb2222', title: 'Old work', status: 'done', assignees: [{ sourceId: null, repoId: 'r1' }] },
+    { id: 'cccccccc3333', title: 'A todo', status: 'todo', repoId: 'r1', sourceId: '' },
+    { id: 'dddddddd4444', title: 'Loose leg', status: 'doing', assignees: [{ sourceId: 's9', repoId: 'path:C:/x' }] },
+  ];
+  const map = cardsByAgent(nodes);
+  const mine = cardsOf(map, { sourceId: 'self', repoId: 'r1' });
+  assert.deepEqual(mine.map((c) => [c.ref, c.column, c.boss]), [['#aaaaaaaa', 'Doing', true], ['#cccccccc', 'To do', false]]);
+  assert.deepEqual(cardsOf(map, { sourceId: 's9', repoId: 'r2' }).map((c) => c.title), ['Ship the tab']);
+  assert.deepEqual(cardsOf(map, { sourceId: 's9', repoId: 'nope' }), []);
+  assert.deepEqual(cardsOf(map, { sourceId: 's9', repoId: '' }), []);
 });
 
 test('the summary counts each group and the agent-hours asleep', () => {
