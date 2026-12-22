@@ -135,6 +135,22 @@ export function loopLine(loop) {
  *  reach or read as a row with no repo; those stay out of the table and out of the tiles. */
 export const agentRows = (rows) => (rows || []).filter((r) => r && r.repoId);
 
+/**
+ * agent key → the titles of the recurring cards that agent carries (openspec
+ * babysitter-recurring-warning). Such an agent looks after a long-running job, so its row in the
+ * running section is marked: do not casually start feature work on it.
+ */
+export function recurringByAgent(tasks) {
+  const map = {};
+  for (const t of tasks || []) {
+    if (!t || !t.repoId) continue;
+    (map[agentKey(t.sourceId, t.repoId)] ||= []).push(t.title || '(untitled)');
+  }
+  return map;
+}
+/** The recurring titles of one report row ([] when it carries none). */
+export const recurringOf = (map, r) => (r && r.repoId && map ? map[agentKey(r.sourceId, r.repoId)] || [] : []);
+
 export const rowKey = (r) => `${r.sourceId}|${r.repoId}`;
 /** The cards of one report row. */
 export const cardsOf = (map, r) => (r && r.repoId && map ? map[agentKey(r.sourceId, r.repoId)] || [] : []);

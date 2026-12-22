@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiGet, apiPost, apiPut } from '../api/client';
-import { STATES, stateOf, isAsleep, dur, when, exact, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf, noteIcon, agentRows } from './babysitterModel';
+import { STATES, stateOf, isAsleep, dur, when, exact, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf, noteIcon, agentRows, recurringByAgent, recurringOf } from './babysitterModel';
 import { openAgentHarness, rememberFleet } from '../components/shared/openAgent';
 import AgentStatusDot, { agentDotState } from '../components/shared/AgentStatusDot';
 import { useTaskColors, repoKey } from '../components/taskgraph/useTaskColors';
@@ -19,13 +19,15 @@ const SPLIT_KEY = 'bs.split';
 const SPLIT_DEFAULT = 420;
 const clampSplit = (n) => Math.max(100, Math.min(3000, Math.round(n || SPLIT_DEFAULT)));
 
-function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark }) {
+function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark, recurring }) {
+  const guard = recurring.length > 0;
+  const guardWords = guard ? `This agent looks after ${recurring.length === 1 ? 'a recurring task' : `${recurring.length} recurring tasks`}: ${recurring.join(', ')}. Think twice before giving it feature work.` : '';
   const [tone, word, meaning] = stateOf(r.state);
   const loop = loopLine(r.loop);
   const asleep = isAsleep(r.state) && r.since;
   return (
     <>
-      <tr className={`bs__row${open ? ' bs__row--open' : ''}`} onClick={onToggle} data-bs-row={r.state}>
+      <tr className={`bs__row${open ? ' bs__row--open' : ''}${guard ? ' bs__row--recurring' : ''}`} onClick={onToggle} data-bs-row={r.state} data-bs-recurring={recurring.length} title={guard ? guardWords : undefined}>
         <td className="bs__cards" data-bs-cards={cards.length}>
           {cards.length === 0 && <small>none</small>}
           {cards.slice(0, open ? cards.length : 3).map((c) => (
@@ -38,7 +40,7 @@ function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark }) 
         <td>{r.repoId
           ? <button type="button" className={`bs__agent${color?.cls || ''}`} style={color?.style} data-bs-hue={color?.style?.['--tg-repo-h'] || ''} data-bs-dot={agentDotState(live)} title="double-click: open this agent's harness" data-bs-open={r.repoId} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => { e.stopPropagation(); onOpenAgent(r); }}><AgentStatusDot state={agentDotState(live)} />{mark && <AgentMark mark={mark} compact />} {r.name}</button>
           : <b>{r.name}</b>}
-          <div className="bs__under"><span className={`bs__badge bs__badge--${tone}`} title={meaning} data-bs-state>{word}</span>{r.isNew && <span className="bs__badge bs__badge--warn">new</span>}<small>{r.machine}</small></div></td>
+          <div className="bs__under"><span className={`bs__badge bs__badge--${tone}`} title={meaning} data-bs-state>{word}</span>{r.isNew && <span className="bs__badge bs__badge--warn">new</span>}<small>{r.machine}</small>{guard && <span className="bs__guard" title={guardWords} data-bs-guard>⚠ recurring: {recurring.join(', ')}</span>}</div></td>
         <td className="bs__note" title={r.note} data-bs-note={noteIcon(r)[1]}><span role="img" aria-label={r.note}>{noteIcon(r)[0]}</span></td>
         <td className="bs__nowrap" title={loop ? `${loop.head} · ${loop.turns}` : 'no loop armed'}>{loop ? (<>{loop.head} <small className="bs__inline">{r.loop.done}/{r.loop.max}</small><span className="bs__bar"><span style={{ width: `${loop.pct}%` }} /></span></>) : <small>none armed</small>}</td>
         <td className="bs__nowrap" data-bs-last-turn title={r.lastTurnAt ? `last turn: ${exact(r.lastTurnAt)}` : 'no turn read'}>{r.lastTurnAt ? `${dur(now - r.lastTurnAt)} ago` : '—'}</td>
@@ -98,6 +100,15 @@ export default function BabysitterTab() {
     const tg = () => { if (!document.hidden) apiGet('/taskgraph').then((b) => setCardMap(cardsByAgent(b?.nodes))).catch(() => {}); };
     tg();
     const t = setInterval(tg, 30000);
+    return () => clearInterval(t);
+  }, []);
+  // Which agents carry a recurring card (the same store the section below shows): their rows are
+  // painted as a warning.
+  const [recurringMap, setRecurringMap] = useState({});
+  useEffect(() => {
+    const rc = () => { if (!document.hidden) apiGet('/recurring').then((d) => setRecurringMap(recurringByAgent(d?.tasks))).catch(() => {}); };
+    rc();
+    const t = setInterval(rc, 15000);
     return () => clearInterval(t);
   }, []);
   // The ONE shared machine/repo palette (the Kanban's assignee chips and the Status tab's agent
@@ -181,13 +192,13 @@ export default function BabysitterTab() {
       <table className="bs__table">
         <thead><tr><th>Kanban cards</th><th>Agent · state</th><th title="What is going on — hover an icon for the words">Going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th></tr></thead>
         <tbody>
-          {rows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} onOpenAgent={openAgent} cards={cardsOf(cardMap, r)} live={liveByKey[rowKey(r)] || null} color={colorOf(r)} mark={markOf(r)} />)}
+          {rows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} onOpenAgent={openAgent} cards={cardsOf(cardMap, r)} live={liveByKey[rowKey(r)] || null} color={colorOf(r)} mark={markOf(r)} recurring={recurringOf(recurringMap, r)} />)}
           {rows.length === 0 && <tr><td colSpan={6} className="bs__dim">{report ? 'No agents to show.' : 'No pass has run yet. Press "Run now".'}</td></tr>}
         </tbody>
       </table>
       <div className="bs__foot">
         {(hidden > 0 || showIdle) && <button type="button" className="bs__link" onClick={() => setShowIdle(!showIdle)} data-bs-idle>{showIdle ? 'hide idle and unknown agents' : `show ${hidden} idle or unknown agent${hidden === 1 ? '' : 's'}`}</button>}
-        <span className="bs__dim">click a row (not the agent button): details · double-click the agent button: open its harness · the dot is the agent's live state (blinking = running a turn)</span>
+        <span className="bs__dim">click a row (not the agent button): details · double-click the agent button: open its harness · the dot is the agent's live state (blinking = running a turn) · a yellow row: the agent looks after a recurring task</span>
         <span className="bs__dim">{Object.entries(STATES).filter(([k]) => k !== 'unknown' && k !== 'dark').map(([, v]) => v[1]).join(' · ')}</span>
       </div>
       </div>

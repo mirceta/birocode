@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stateOf, isAsleep, needsAttention, dur, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf, noteIcon, agentRows } from './babysitterModel.js';
+import { stateOf, isAsleep, needsAttention, dur, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf, noteIcon, agentRows, recurringByAgent, recurringOf } from './babysitterModel.js';
 
 const MIN = 60000;
 const NOW = 1_800_000_000_000;
@@ -60,6 +60,16 @@ test('a machine that did not answer is not a row and is not counted', () => {
   const rows = [row('a', 'working', null), { sourceId: 's2', repoId: '', name: 'fvm1', machine: 'fvm1', state: 'dark', since: NOW - 600 * MIN }, { sourceId: 's3', repoId: '', name: 'x', machine: 'x', state: 'unknown', since: null }];
   assert.deepEqual(agentRows(rows).map((r) => r.name), ['a']);
   assert.deepEqual(summary(agentRows(rows), NOW), { working: 1, attention: 0, finished: 0, idle: 0, lostHours: 0 });
+});
+
+test('an agent that carries recurring cards is found by its row, on this machine or another', () => {
+  const map = recurringByAgent([
+    { title: 'Reservations', sourceId: null, repoId: 'r1' }, { title: 'Sentry', sourceId: 's9', repoId: 'r2' }, { title: 'Second job', sourceId: '', repoId: 'r1' }, { title: 'broken' },
+  ]);
+  assert.deepEqual(recurringOf(map, { sourceId: 'self', repoId: 'r1' }), ['Reservations', 'Second job']);
+  assert.deepEqual(recurringOf(map, { sourceId: 's9', repoId: 'r2' }), ['Sentry']);
+  assert.deepEqual(recurringOf(map, { sourceId: 's9', repoId: 'r1' }), []);
+  assert.deepEqual(recurringOf(map, { sourceId: 'self', repoId: '' }), []);
 });
 
 test('the summary counts each group and the agent-hours asleep', () => {
