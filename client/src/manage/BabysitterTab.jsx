@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiGet, apiPost, apiPut } from '../api/client';
 import { STATES, stateOf, isAsleep, dur, when, exact, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf, noteIcon } from './babysitterModel';
 import { openAgentHarness, rememberFleet } from '../components/shared/openAgent';
 import AgentStatusDot, { agentDotState } from '../components/shared/AgentStatusDot';
 import { useTaskColors, repoKey } from '../components/taskgraph/useTaskColors';
 import AgentMark from '../components/taskgraph/AgentMark';
+import RecurringSection from './RecurringSection';
+import './recurring.css';
 import './babysitter.css';
 
 // Babysitter tab (openspec babysitter-report): the harness's read-only sweep over every repo
@@ -13,6 +15,9 @@ import './babysitter.css';
 // polls and offers "Run now", the on/off switch and the interval. Pure wording: babysitterModel.js.
 
 const POLL_MS = 15000;
+const SPLIT_KEY = 'bs.split';
+const SPLIT_DEFAULT = 420;
+const clampSplit = (n) => Math.max(100, Math.min(3000, Math.round(n || SPLIT_DEFAULT)));
 
 function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark }) {
   const [tone, word, meaning] = stateOf(r.state);
@@ -97,13 +102,36 @@ export default function BabysitterTab() {
   }, []);
   // The ONE shared machine/repo palette (the Kanban's assignee chips and the Status tab's agent
   // buttons): same keys, same per-device slots, so an agent has the same colour and mark here.
+  // Keys come from EVERY agent the fleet reports (as on the Status tab), so the recurring section's
+  // agents — which may have no Babysitter row — are coloured too.
   const mkOf = (r) => (r.sourceId === 'self' ? 'self' : r.sourceId);
   const rkOf = (r) => { const a = liveByKey[rowKey(r)]; return a ? repoKey({ repoId: r.repoId }, () => a.remoteUrl) : null; };
-  const colorRows = (data?.report?.rows || []).filter((r) => r.repoId && liveByKey[rowKey(r)]);
+  const colorRows = Object.keys(liveByKey).map((k) => ({ sourceId: k.slice(0, k.indexOf('|')), repoId: k.slice(k.indexOf('|') + 1) }));
   const colors = useTaskColors(colorRows.map(mkOf), colorRows.map(rkOf));
   const colorOf = (r) => (rkOf(r) ? colors.chip(mkOf(r), rkOf(r)) : null);
   const markOf = (r) => { const a = liveByKey[rowKey(r)]; return a ? colors.mark(mkOf(r), rkOf(r), r.machine, a.handle || a.name) : null; };
   const openAgent = useCallback((r) => openAgentHarness({ sourceId: r.sourceId === 'self' ? null : r.sourceId, repoId: r.repoId, label: `${r.machine}/${r.name}` }), []);
+  // The same agent button for a row that is not a Babysitter row (the recurring section).
+  const renderAgent = ({ sourceId, repoId, name, machine, onOpen }) => {
+    const r = { sourceId: sourceId || 'self', repoId, machine };
+    const live = liveByKey[rowKey(r)] || null;
+    const color = colorOf(r);
+    const mark = markOf(r);
+    return (
+      <button type="button" className={`bs__agent${color?.cls || ''}`} style={color?.style} title="double-click: open this agent's harness" data-rs-open={repoId}
+        onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => { e.stopPropagation(); onOpen(); }}>
+        <AgentStatusDot state={agentDotState(live)} />{mark && <AgentMark mark={mark} compact />} {live?.name || name}
+      </button>
+    );
+  };
+  // The split between the running section and the recurring section: the running section's height,
+  // dragged by the bar between them and kept per browser.
+  const [split, setSplit] = useState(() => clampSplit(Number(typeof localStorage === 'undefined' ? 0 : localStorage.getItem(SPLIT_KEY)) || SPLIT_DEFAULT));
+  const drag = useRef(null);
+  const onSplitDown = (e) => { drag.current = { y: e.clientY, h: split }; e.currentTarget.setPointerCapture(e.pointerId); e.preventDefault(); };
+  const onSplitMove = (e) => { if (drag.current) setSplit(clampSplit(drag.current.h + e.clientY - drag.current.y)); };
+  const onSplitUp = () => { if (!drag.current) return; drag.current = null; try { localStorage.setItem(SPLIT_KEY, String(split)); } catch { /* private mode */ } };
+  const onSplitKey = (e) => { const d = e.key === 'ArrowUp' ? -40 : e.key === 'ArrowDown' ? 40 : 0; if (!d) return; e.preventDefault(); const n = clampSplit(split + d); setSplit(n); try { localStorage.setItem(SPLIT_KEY, String(n)); } catch { /* private mode */ } };
   useEffect(() => {
     load();
     const poll = setInterval(() => { if (!document.hidden) load(); }, POLL_MS);
@@ -148,6 +176,7 @@ export default function BabysitterTab() {
         ))}</div>
       )}
 
+      <div className="bs__running" style={{ height: split }} data-bs-running>
       <table className="bs__table">
         <thead><tr><th>Kanban cards</th><th>Agent · state</th><th title="What is going on — hover an icon for the words">Going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th></tr></thead>
         <tbody>
@@ -160,6 +189,10 @@ export default function BabysitterTab() {
         <span className="bs__dim">click a row (not the agent button): details · double-click the agent button: open its harness · the dot is the agent's live state (blinking = running a turn)</span>
         <span className="bs__dim">{Object.entries(STATES).filter(([k]) => k !== 'unknown').map(([, v]) => v[1]).join(' · ')}</span>
       </div>
+      </div>
+      <div className="bs__split" role="separator" aria-orientation="horizontal" aria-label="drag to resize: running agents above, recurring tasks below" tabIndex={0} title="drag up or down (or use the arrow keys) to give more room to the running agents or to the recurring tasks"
+        onPointerDown={onSplitDown} onPointerMove={onSplitMove} onPointerUp={onSplitUp} onPointerCancel={onSplitUp} onKeyDown={onSplitKey} data-bs-split={split}><span /></div>
+      <RecurringSection renderAgent={renderAgent} />
     </div>
   );
 }
