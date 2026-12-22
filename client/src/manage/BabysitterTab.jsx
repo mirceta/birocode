@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiGet, apiPost, apiPut } from '../api/client';
-import { STATES, stateOf, isAsleep, dur, when, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf, noteIcon } from './babysitterModel';
+import { STATES, stateOf, isAsleep, dur, when, exact, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf, noteIcon } from './babysitterModel';
 import { openAgentHarness, rememberFleet } from '../components/shared/openAgent';
 import AgentStatusDot, { agentDotState } from '../components/shared/AgentStatusDot';
 import { useTaskColors, repoKey } from '../components/taskgraph/useTaskColors';
@@ -26,9 +26,9 @@ function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark }) 
           : <b>{r.name}</b>}
           <div className="bs__under"><span className={`bs__badge bs__badge--${tone}`} title={meaning} data-bs-state>{word}</span>{r.isNew && <span className="bs__badge bs__badge--warn">new</span>}<small>{r.machine}</small></div></td>
         <td className="bs__note" title={r.note} data-bs-note={noteIcon(r)[1]}><span role="img" aria-label={r.note}>{noteIcon(r)[0]}</span></td>
-        <td>{loop ? (<>{loop.head}<span className="bs__bar"><span style={{ width: `${loop.pct}%` }} /></span><small>{loop.turns}</small></>) : <small>none armed</small>}</td>
-        <td>{r.lastTurnAt ? (<>{when(r.lastTurnAt, now)}<small>{dur(now - r.lastTurnAt)} ago</small></>) : '—'}</td>
-        <td>{asleep ? (<><b>{dur(now - r.since)}</b><small>since {when(r.since, now)}</small></>) : '—'}</td>
+        <td className="bs__nowrap" title={loop ? `${loop.head} · ${loop.turns}` : 'no loop armed'}>{loop ? (<>{loop.head} <small className="bs__inline">{r.loop.done}/{r.loop.max}</small><span className="bs__bar"><span style={{ width: `${loop.pct}%` }} /></span></>) : <small>none armed</small>}</td>
+        <td className="bs__nowrap" data-bs-last-turn title={r.lastTurnAt ? `last turn: ${exact(r.lastTurnAt)}` : 'no turn read'}>{r.lastTurnAt ? `${dur(now - r.lastTurnAt)} ago` : '—'}</td>
+        <td className="bs__nowrap" data-bs-asleep title={asleep ? `asleep since ${exact(r.since)}` : 'not asleep'}>{asleep ? <b>{dur(now - r.since)}</b> : '—'}</td>
         <td className="bs__cards" data-bs-cards={cards.length}>
           {cards.length === 0 && <small>none</small>}
           {cards.slice(0, open ? cards.length : 3).map((c) => (

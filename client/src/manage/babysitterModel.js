@@ -33,6 +33,9 @@ export function when(ms, now = Date.now()) {
   return new Date(now).toDateString() === d.toDateString() ? clock(ms) : `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${clock(ms)}`;
 }
 
+/** The exact date and time, for a tooltip: "Mon 21 Dec 2026, 16:01". */
+export const exact = (ms) => (ms ? new Date(ms).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+
 /** 0 = working (asleep for no time), 1 = asleep with a known time, 2 = no asleep time (idle, unknown). */
 const group = (r) => (r.state === 'working' ? 0 : isAsleep(r.state) && r.since ? 1 : 2);
 /** Shortest time asleep first (openspec babysitter-cards-and-order): working agents, then the most
