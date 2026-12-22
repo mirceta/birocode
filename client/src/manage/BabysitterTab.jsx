@@ -31,7 +31,7 @@ function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark }) 
           {!open && cards.length > 3 && <small>+{cards.length - 3} more</small>}
         </td>
         <td>{r.repoId
-          ? <button type="button" className={`bs__agent${color?.cls || ''}`} style={color?.style} data-bs-hue={color?.style?.['--tg-repo-h'] || ''} data-bs-dot={agentDotState(live)} title="double-click: open this agent's harness" data-bs-open={r.repoId} onDoubleClick={(e) => { e.stopPropagation(); onOpenAgent(r); }}><AgentStatusDot state={agentDotState(live)} />{mark && <AgentMark mark={mark} compact />} {r.name}</button>
+          ? <button type="button" className={`bs__agent${color?.cls || ''}`} style={color?.style} data-bs-hue={color?.style?.['--tg-repo-h'] || ''} data-bs-dot={agentDotState(live)} title="double-click: open this agent's harness" data-bs-open={r.repoId} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => { e.stopPropagation(); onOpenAgent(r); }}><AgentStatusDot state={agentDotState(live)} />{mark && <AgentMark mark={mark} compact />} {r.name}</button>
           : <b>{r.name}</b>}
           <div className="bs__under"><span className={`bs__badge bs__badge--${tone}`} title={meaning} data-bs-state>{word}</span>{r.isNew && <span className="bs__badge bs__badge--warn">new</span>}<small>{r.machine}</small></div></td>
         <td className="bs__note" title={r.note} data-bs-note={noteIcon(r)[1]}><span role="img" aria-label={r.note}>{noteIcon(r)[0]}</span></td>
@@ -157,7 +157,7 @@ export default function BabysitterTab() {
       </table>
       <div className="bs__foot">
         {(hidden > 0 || showIdle) && <button type="button" className="bs__link" onClick={() => setShowIdle(!showIdle)} data-bs-idle>{showIdle ? 'hide idle and unknown agents' : `show ${hidden} idle or unknown agent${hidden === 1 ? '' : 's'}`}</button>}
-        <span className="bs__dim">click a row: details · double-click an agent's name: open its harness · the dot is the agent's live state (blinking = running a turn)</span>
+        <span className="bs__dim">click a row (not the agent button): details · double-click the agent button: open its harness · the dot is the agent's live state (blinking = running a turn)</span>
         <span className="bs__dim">{Object.entries(STATES).filter(([k]) => k !== 'unknown').map(([, v]) => v[1]).join(' · ')}</span>
       </div>
     </div>
