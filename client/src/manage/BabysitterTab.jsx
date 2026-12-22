@@ -21,14 +21,6 @@ function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark }) 
   return (
     <>
       <tr className={`bs__row${open ? ' bs__row--open' : ''}`} onClick={onToggle} data-bs-row={r.state}>
-        <td>{r.repoId
-          ? <button type="button" className={`bs__agent${color?.cls || ''}`} style={color?.style} data-bs-hue={color?.style?.['--tg-repo-h'] || ''} data-bs-dot={agentDotState(live)} title="double-click: open this agent's harness" data-bs-open={r.repoId} onDoubleClick={(e) => { e.stopPropagation(); onOpenAgent(r); }}><AgentStatusDot state={agentDotState(live)} />{mark && <AgentMark mark={mark} compact />} {r.name}</button>
-          : <b>{r.name}</b>}
-          <div className="bs__under"><span className={`bs__badge bs__badge--${tone}`} title={meaning} data-bs-state>{word}</span>{r.isNew && <span className="bs__badge bs__badge--warn">new</span>}<small>{r.machine}</small></div></td>
-        <td className="bs__note" title={r.note} data-bs-note={noteIcon(r)[1]}><span role="img" aria-label={r.note}>{noteIcon(r)[0]}</span></td>
-        <td className="bs__nowrap" title={loop ? `${loop.head} · ${loop.turns}` : 'no loop armed'}>{loop ? (<>{loop.head} <small className="bs__inline">{r.loop.done}/{r.loop.max}</small><span className="bs__bar"><span style={{ width: `${loop.pct}%` }} /></span></>) : <small>none armed</small>}</td>
-        <td className="bs__nowrap" data-bs-last-turn title={r.lastTurnAt ? `last turn: ${exact(r.lastTurnAt)}` : 'no turn read'}>{r.lastTurnAt ? `${dur(now - r.lastTurnAt)} ago` : '—'}</td>
-        <td className="bs__nowrap" data-bs-asleep title={asleep ? `asleep since ${exact(r.since)}` : 'not asleep'}>{asleep ? <b>{dur(now - r.since)}</b> : '—'}</td>
         <td className="bs__cards" data-bs-cards={cards.length}>
           {cards.length === 0 && <small>none</small>}
           {cards.slice(0, open ? cards.length : 3).map((c) => (
@@ -38,6 +30,14 @@ function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark }) 
           ))}
           {!open && cards.length > 3 && <small>+{cards.length - 3} more</small>}
         </td>
+        <td>{r.repoId
+          ? <button type="button" className={`bs__agent${color?.cls || ''}`} style={color?.style} data-bs-hue={color?.style?.['--tg-repo-h'] || ''} data-bs-dot={agentDotState(live)} title="double-click: open this agent's harness" data-bs-open={r.repoId} onDoubleClick={(e) => { e.stopPropagation(); onOpenAgent(r); }}><AgentStatusDot state={agentDotState(live)} />{mark && <AgentMark mark={mark} compact />} {r.name}</button>
+          : <b>{r.name}</b>}
+          <div className="bs__under"><span className={`bs__badge bs__badge--${tone}`} title={meaning} data-bs-state>{word}</span>{r.isNew && <span className="bs__badge bs__badge--warn">new</span>}<small>{r.machine}</small></div></td>
+        <td className="bs__note" title={r.note} data-bs-note={noteIcon(r)[1]}><span role="img" aria-label={r.note}>{noteIcon(r)[0]}</span></td>
+        <td className="bs__nowrap" title={loop ? `${loop.head} · ${loop.turns}` : 'no loop armed'}>{loop ? (<>{loop.head} <small className="bs__inline">{r.loop.done}/{r.loop.max}</small><span className="bs__bar"><span style={{ width: `${loop.pct}%` }} /></span></>) : <small>none armed</small>}</td>
+        <td className="bs__nowrap" data-bs-last-turn title={r.lastTurnAt ? `last turn: ${exact(r.lastTurnAt)}` : 'no turn read'}>{r.lastTurnAt ? `${dur(now - r.lastTurnAt)} ago` : '—'}</td>
+        <td className="bs__nowrap" data-bs-asleep title={asleep ? `asleep since ${exact(r.since)}` : 'not asleep'}>{asleep ? <b>{dur(now - r.since)}</b> : '—'}</td>
       </tr>
       {open && (
         <tr className="bs__detail">
@@ -149,7 +149,7 @@ export default function BabysitterTab() {
       )}
 
       <table className="bs__table">
-        <thead><tr><th>Agent · state</th><th title="What is going on — hover an icon for the words">Going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th><th>Kanban cards</th></tr></thead>
+        <thead><tr><th>Kanban cards</th><th>Agent · state</th><th title="What is going on — hover an icon for the words">Going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th></tr></thead>
         <tbody>
           {rows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} onOpenAgent={openAgent} cards={cardsOf(cardMap, r)} live={liveByKey[rowKey(r)] || null} color={colorOf(r)} mark={markOf(r)} />)}
           {rows.length === 0 && <tr><td colSpan={6} className="bs__dim">{report ? 'No agents to show.' : 'No pass has run yet. Press "Run now".'}</td></tr>}

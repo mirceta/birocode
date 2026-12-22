@@ -54,3 +54,7 @@
 .bs__nowrap { white-space: nowrap; }
 .bs__table small.bs__inline { display: inline; }
 .bs__table td[title] { cursor: default; }
+/* The cards column leads the row (openspec babysitter-cards-and-order): capped so it cannot crowd the
+   rest, and a title may run to two lines before it is cut. */
+.bs__table td.bs__cards, .bs__table th:first-child { width: 250px; max-width: 250px; }
+.bs__card { white-space: normal; max-width: 250px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; line-height: 1.3; }
