@@ -411,6 +411,7 @@ export function ChatProvider({ children }) {
     seqRefs.current[key] = 0;
     const handleEvent = makeEventHandler(key, tabId);
     const parse = createSseParser(handleEvent);
+    let handedOff = false;
 
     try {
       // The model of the target repo's engine family. The engine itself is NOT sent:
@@ -425,10 +426,28 @@ export function ChatProvider({ children }) {
       // chrome-per-agent-mode) — never another agent's; the server coerces it off for
       // the ask lane anyway (defense in depth).
       if (sendCarriesBrowser({ map: browserAgentsRef.current, agentKey: agentKeyFor({ tabId, repoId }), lane, provider: repoProviderOf(repoId) })) body.browser = true;
-      await apiStream('/chat', body, parse, { signal: controller.signal, repoId });
+      // The send does not hold a connection for the turn (openspec one-connection-per-browser): the
+      // run is detached on the server, so as soon as its first event has arrived this response is
+      // dropped and the turn is followed over the shared stream — which costs this tab nothing.
+      // Only when that stream is available; otherwise the response is read to the end, as before.
+      const parseThenHandOff = (chunk) => {
+        parse(chunk);
+        if (!handedOff && hubSupported() && (seqRefs.current[key] || 0) > 0 && !stopRefs.current[key]) {
+          handedOff = true;
+          controller.abort();
+        }
+      };
+      await apiStream('/chat', body, parseThenHandOff, { signal: controller.signal, repoId });
     } catch (err) {
       if (err.name === 'AbortError') {
-        // User stop or tab close — nothing to recover.
+        // User stop or tab close — nothing to recover. Our own hand-over: follow the run.
+        if (handedOff && !stopRefs.current[key]) {
+          const followed = await streamRun(key, tabId, repoId, lane);
+          if (!followed && !stopRefs.current[key]) {
+            updateConvo(key, { error: t('chat.sendError') });
+            if (tabId) updateTab(tabId, { status: 'error' });
+          }
+        }
       } else if (err.status === undefined) {
         // Connection lost (screen lock, network drop) — the backend run is
         // still alive. Reattach instead of declaring failure.

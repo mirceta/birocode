@@ -47,8 +47,107 @@ export function hubSupported() {
   return supported;
 }
 
+// ---- the per-BROWSER path (openspec one-connection-per-browser) -------------------------------
+// Everything above and below this block is one connection per PAGE. A browser's 6 connections per
+// origin are shared by every tab, so with a dozen harness tabs that was still too many. When the
+// browser has SharedWorker, subscriptions go to the stream broker (streamBroker.worker.js), which
+// holds ONE stream-multi for all tabs and posts each event to the tabs that asked. The per-page
+// hub below stays as the fallback, taken over without the caller noticing: a sub handed back by
+// the broker is simply re-registered locally with its watermark.
+const PING_MS = 5000;
+const READY_TIMEOUT_MS = 2500;
+const MAX_MISSED_PONGS = 3;
+let broker = null;          // { port, subs: Map<id, sub>, ready, missed } while the shared path is in use
+let brokerState = 'idle';   // idle | on | off  (off = this page uses its own connection from now on)
+
+/** How this page gets its live events: 'shared' (the broker) or 'own' (its own connection). For tests and the console. */
+export function hubMode() { return brokerState === 'on' ? 'shared' : 'own'; }
+
+function brokerOff(reason) {
+  if (brokerState === 'off') return;
+  brokerState = 'off';
+  const b = broker; broker = null;
+  if (b) {
+    clearInterval(b.pinger); clearTimeout(b.readyTimer);
+    try { b.port.postMessage({ t: 'bye' }); b.port.close(); } catch { /* already gone */ }
+    // Nobody is left waiting: every sub the broker carried moves to this page's own connection.
+    for (const [id, sub] of b.subs) subs.set(id, sub);
+    if (b.subs.size > 0) scheduleReopen();
+  }
+  // eslint-disable-next-line no-console
+  console.info(`[stream] this tab uses its own live connection (${reason})`);
+}
+
+function brokerStart() {
+  if (brokerState !== 'idle') return brokerState === 'on';
+  if (typeof SharedWorker === 'undefined') { brokerState = 'off'; return false; }
+  try {
+    const w = new SharedWorker(new URL('./streamBroker.worker.js', import.meta.url), { type: 'module', name: 'harness-stream' });
+    const b = { port: w.port, subs: new Map(), ready: false, missed: 0, pinger: null, readyTimer: null };
+    broker = b;
+    brokerState = 'on';
+    w.onerror = () => brokerOff('the shared worker failed to load');
+    b.port.onmessage = (m) => onBrokerMessage(b, m.data);
+    b.port.start();
+    b.port.postMessage({ t: 'hello' });
+    b.readyTimer = setTimeout(() => { if (!b.ready) brokerOff('the shared worker did not answer'); }, READY_TIMEOUT_MS);
+    const ping = () => {
+      if (broker !== b) return;
+      if (b.ready && b.missed >= MAX_MISSED_PONGS) return brokerOff('the shared worker stopped answering');
+      b.missed += 1;
+      b.port.postMessage({ t: 'ping', subs: [...b.subs].map(([id, s]) => ({ id, repoId: s.repoId, lane: s.lane, after: s.getAfter() || 0 })) });
+    };
+    b.pinger = setInterval(ping, PING_MS);
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); });
+    if (typeof window !== 'undefined') window.addEventListener('pagehide', () => { try { b.port.postMessage({ t: 'bye' }); } catch { /* closing */ } });
+    return true;
+  } catch {
+    brokerState = 'off';
+    broker = null;
+    return false;
+  }
+}
+
+function onBrokerMessage(b, msg) {
+  if (broker !== b || !msg) return;
+  if (msg.t === 'ready') { b.ready = true; clearTimeout(b.readyTimer); if (msg.permanentOff) brokerOff('the harness has no shared stream'); return; }
+  if (msg.t === 'pong') { b.missed = 0; return; }
+  if (msg.t === 'off') { if (msg.permanent) brokerOff('the harness has no shared stream'); return; }
+  const sub = b.subs.get(msg.id);
+  if (!sub) return; // aborted mid-flight
+  if (msg.t === 'evt') {
+    try { sub.onEvent(msg.evt); } catch { /* conversation-level failure */ }
+  } else if (msg.t === 'done') {
+    b.subs.delete(msg.id);
+    if (msg.outcome === 'unsupported') {
+      // The broker cannot carry this run right now (server cap, repeated failures): this page
+      // streams it on its own connection instead — same sub, same watermark, no caller involved.
+      subs.set(msg.id, sub);
+      scheduleReopen();
+    } else sub.resolve(msg.outcome);
+  }
+}
+
 export function hubAttach({ repoId, lane = 'builder', getAfter, onEvent }) {
   const id = ++nextAttachId;
+  if (supported && brokerStart()) {
+    const b = broker;
+    const normLane = lane === 'ask' ? 'ask' : 'builder';
+    let resolveDone;
+    const done = new Promise((r) => { resolveDone = r; });
+    const sub = { repoId, lane: normLane, getAfter, onEvent, resolve: resolveDone };
+    b.subs.set(id, sub);
+    b.port.postMessage({ t: 'attach', id, repoId, lane: normLane, after: getAfter() || 0 });
+    return {
+      done,
+      abort() {
+        // The sub may have moved to this page's own connection since (broker fallback).
+        if (broker === b && b.subs.delete(id)) { try { b.port.postMessage({ t: 'detach', id }); } catch { /* gone */ } }
+        else if (subs.delete(id)) scheduleReopen();
+        sub.resolve('aborted');
+      },
+    };
+  }
   // Normalize exactly like the server (ChatController.NormalizeLane), so the
   // echoed lane can never disagree with what we registered.
   const normLane = lane === 'ask' ? 'ask' : 'builder';
