@@ -24,7 +24,8 @@
 .bs__table small { display: block; color: var(--color-text-muted, #9aa); font-size: 11.5px; }
 .bs__row { cursor: pointer; }
 .bs__row:hover, .bs__row--open { background: var(--color-surface, #14161d); }
-.bs__note { max-width: 420px; overflow-wrap: anywhere; }
+.bs__note { font-size: 18px; line-height: 1; text-align: center; width: 1%; cursor: help; }
+.bs__notefull { margin: 0 0 10px; overflow-wrap: anywhere; }
 .bs__bar { display: block; width: 110px; height: 5px; border-radius: 3px; background: var(--color-border, #333); margin: 3px 0 1px; overflow: hidden; }
 .bs__bar > span { display: block; height: 100%; background: var(--color-accent, #5ea0ef); }
 .bs__detail td { background: var(--color-bg, #101218); }
@@ -37,3 +38,69 @@
 .bs__foot { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
 .bs__agent { font: inherit; font-weight: 700; padding: 1px 8px; margin-left: -8px; border-radius: 6px; border: 1px solid var(--color-border, #444); background: transparent; color: inherit; cursor: pointer; text-align: left; }
 .bs__agent:hover { border-color: var(--color-accent, #5ea0ef); }
+.bs__cards { max-width: 340px; }
+.bs__card { display: block; font-size: 12px; padding: 1px 6px; margin-bottom: 3px; border-radius: 5px; border: 1px solid var(--color-border, #444); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
+.bs__card i { font-style: normal; font-size: 10.5px; text-transform: uppercase; letter-spacing: .03em; color: var(--color-text-muted, #9aa); margin-right: 6px; }
+.bs__card--doing { border-color: #5ea0ef88; } .bs__card--pr-opened, .bs__card--committed { border-color: #d2992288; } .bs__card--pr-merged { border-color: #3fb95088; }
+/* The shared agent colours — the same rules as the Kanban's assignee chip (kanban.css .kb__chip--who). */
+.bs__agent.has-machine { border-width: 2px; border-color: hsl(var(--tg-machine-h) 62% 40%); }
+.bs__agent.has-repo { background: hsl(var(--tg-repo-h) 72% 90%); color: #17181d; }
+@media (prefers-color-scheme: dark) {
+  .bs__agent.has-machine { border-color: hsl(var(--tg-machine-h) 70% 62%); }
+  .bs__agent.has-repo { background: hsl(var(--tg-repo-h) 34% 24%); color: var(--color-text, #eee); }
+}
+.bs__under { display: flex; align-items: center; gap: 2px; margin-top: 4px; white-space: nowrap; }
+.bs__under small { display: inline; margin-left: 2px; }
+.bs__nowrap { white-space: nowrap; }
+.bs__table small.bs__inline { display: inline; }
+.bs__table td[title] { cursor: default; }
+/* The cards column leads the row (openspec babysitter-cards-and-order): capped so it cannot crowd the
+   rest, and a title may run to two lines before it is cut. */
+.bs__table td.bs__cards, .bs__table th:first-child { width: 250px; max-width: 250px; }
+.bs__card { white-space: normal; max-width: 250px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; line-height: 1.3; }
+/* The split (openspec babysitter-recurring-section): running agents above, recurring tasks below; the bar between them is dragged. */
+.bs__running { overflow: auto; min-height: 100px; display: flex; flex-direction: column; gap: 10px; }
+.bs__split { height: 12px; margin: -2px 0; cursor: row-resize; display: flex; align-items: center; justify-content: center; border-top: 1px solid var(--color-border, #444); border-bottom: 1px solid var(--color-border, #444); background: var(--color-surface, #14161d); touch-action: none; user-select: none; }
+.bs__split span { width: 46px; height: 4px; border-radius: 2px; background: var(--color-text-muted, #9aa); opacity: .6; }
+.bs__split:hover span, .bs__split:focus-visible span { background: var(--color-accent, #5ea0ef); opacity: 1; }
+.rs__h { font-size: 14px; }
+.rs__row { cursor: pointer; }
+.rs__row:hover, .rs__row--open { background: var(--color-surface, #14161d); }
+.rs__row--paused { opacity: .65; }
+.rs__task { max-width: 360px; }
+.rs__task small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 340px; }
+.rs__detail td { background: var(--color-bg, #101218); }
+.rs__table .rc__strip { display: inline-flex; margin-left: 8px; vertical-align: middle; }
+.rc.rs { max-width: none; width: 100%; margin: 0; box-sizing: border-box; }
+.rs__table { width: 100%; }
+.rs__table td:nth-child(4) { white-space: nowrap; }
+/* A warning, not an error (openspec babysitter-recurring-warning): this agent looks after a recurring task. */
+.bs__table tr.bs__row--recurring > td { background: #fff3bf; }
+.bs__table tr.bs__row--recurring:hover > td, .bs__table tr.bs__row--recurring.bs__row--open > td { background: #ffec99; }
+.bs__guard { margin-left: 8px; font-size: 11.5px; font-weight: 600; color: #8a5a00; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; }
+@media (prefers-color-scheme: dark) {
+  .bs__table tr.bs__row--recurring > td { background: #3d3410; }
+  .bs__table tr.bs__row--recurring:hover > td, .bs__table tr.bs__row--recurring.bs__row--open > td { background: #4a3f12; }
+  .bs__guard { color: #f0c675; }
+}
+/* Active | History (openspec babysitter-history). The timeline is black on white on purpose, in both themes. */
+.bs__mode { display: inline-flex; border: 1px solid var(--color-border, #444); border-radius: 7px; overflow: hidden; }
+.bs__mode button { font: inherit; padding: 3px 12px; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.bs__mode button.on { background: var(--color-accent, #5ea0ef); color: #fff; font-weight: 600; }
+.bs__tlcell { width: 55%; min-width: 320px; vertical-align: middle !important; }
+.bs__tl { position: relative; height: 22px; background: #fff; border: 1px solid #777; border-radius: 3px; overflow: hidden; }
+.bs__tl i { position: absolute; top: 0; bottom: 0; background: #000; }
+.bs__tl--none { background: repeating-linear-gradient(45deg, #e9e9e9, #e9e9e9 6px, #f6f6f6 6px, #f6f6f6 12px); color: #555; font-size: 11.5px; line-height: 20px; text-align: center; }
+.bs__axis { padding-bottom: 2px !important; }
+.bs__axis-in { position: relative; height: 14px; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.bs__axis-in span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.bs__axis-in span.first { transform: none; } .bs__axis-in span.last { transform: translateX(-100%); }
+/* Contrast by work (openspec babysitter-dim-cardless): an agent on an open Kanban card stands out; one on
+   none is washed out until hovered or opened. */
+.bs__table tr.bs__row--nocards > td { opacity: .42; transition: opacity .12s; }
+.bs__table tr.bs__row--nocards:hover > td, .bs__table tr.bs__row--nocards.bs__row--open > td { opacity: 1; }
+.bs__table tr.bs__row--nocards .bs__agent { filter: saturate(.35); }
+.bs__table tr.bs__row--nocards:hover .bs__agent, .bs__table tr.bs__row--nocards.bs__row--open .bs__agent { filter: none; }
+.bs__table tr.bs__row--carded .bs__agent { font-size: 14px; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); }
+/* The recurring section scrolls on its own, like the running one above the bar. */
+.bs__recurring { overflow: auto; min-height: 140px; }

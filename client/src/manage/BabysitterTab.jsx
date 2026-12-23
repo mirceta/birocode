@@ -1,7 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiGet, apiPost, apiPut } from '../api/client';
-import { STATES, stateOf, isAsleep, dur, when, orderRows, summary, loopLine, rowKey } from './babysitterModel';
+import { STATES, stateOf, isAsleep, dur, when, exact, orderRows, summary, loopLine, rowKey, cardsByAgent, cardsOf, noteIcon, agentRows, recurringByAgent, recurringOf, HISTORY_HOURS, hoursWord, historyIndex, timelineSegments, axisTicks, workedWords } from './babysitterModel';
 import { openAgentHarness, rememberFleet } from '../components/shared/openAgent';
+import AgentStatusDot, { agentDotState } from '../components/shared/AgentStatusDot';
+import { useTaskColors, repoKey } from '../components/taskgraph/useTaskColors';
+import AgentMark from '../components/taskgraph/AgentMark';
+import RecurringSection from './RecurringSection';
+import './recurring.css';
 import './babysitter.css';
 
 // Babysitter tab (openspec babysitter-report): the harness's read-only sweep over every repo
@@ -10,22 +15,47 @@ import './babysitter.css';
 // polls and offers "Run now", the on/off switch and the interval. Pure wording: babysitterModel.js.
 
 const POLL_MS = 15000;
+const SPLIT_KEY = 'bs.split';
+const SPLIT_DEFAULT = 420;
+const REC_MIN = 140;        // the recurring section never shrinks below this (the page then scrolls)
+const REC_BOTTOM_GAP = 12;
+const clampSplit = (n) => Math.max(100, Math.min(3000, Math.round(n || SPLIT_DEFAULT)));
 
-function Row({ r, now, open, onToggle, onOpenAgent }) {
+function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark, recurring, history }) {
+  const guard = recurring.length > 0;
+  const guardWords = guard ? `This agent looks after ${recurring.length === 1 ? 'a recurring task' : `${recurring.length} recurring tasks`}: ${recurring.join(', ')}. Think twice before giving it feature work.` : '';
   const [tone, word, meaning] = stateOf(r.state);
   const loop = loopLine(r.loop);
   const asleep = isAsleep(r.state) && r.since;
   return (
     <>
-      <tr className={`bs__row${open ? ' bs__row--open' : ''}`} onClick={onToggle} data-bs-row={r.state}>
+      <tr className={`bs__row${open ? ' bs__row--open' : ''}${guard ? ' bs__row--recurring' : ''}${cards.length ? ' bs__row--carded' : ' bs__row--nocards'}`} onClick={onToggle} data-bs-row={r.state} data-bs-recurring={recurring.length} title={guard ? guardWords : undefined}>
+        <td className="bs__cards" data-bs-cards={cards.length}>
+          {cards.length === 0 && <small>none</small>}
+          {cards.slice(0, open ? cards.length : 3).map((c) => (
+            <span key={c.id} className={`bs__card bs__card--${c.status}`} title={`${c.ref} · ${c.column}${c.boss ? ' · boss leg' : ''}${c.needsHuman ? ' · needs a human' : ''}\n${c.title}`}>
+              <i>{c.column}</i>{c.boss ? '★ ' : ''}{c.needsHuman ? '🆘 ' : ''}{c.title}
+            </span>
+          ))}
+          {!open && cards.length > 3 && <small>+{cards.length - 3} more</small>}
+        </td>
         <td>{r.repoId
-          ? <button type="button" className="bs__agent" title="double-click: open this agent's harness" data-bs-open={r.repoId} onDoubleClick={(e) => { e.stopPropagation(); onOpenAgent(r); }}>{r.name}</button>
-          : <b>{r.name}</b>}<small>{r.machine}</small></td>
-        <td><span className={`bs__badge bs__badge--${tone}`} title={meaning}>{word}</span>{r.isNew && <span className="bs__badge bs__badge--warn">new</span>}</td>
-        <td className="bs__note">{r.note}</td>
-        <td>{loop ? (<>{loop.head}<span className="bs__bar"><span style={{ width: `${loop.pct}%` }} /></span><small>{loop.turns}</small></>) : <small>none armed</small>}</td>
-        <td>{r.lastTurnAt ? (<>{when(r.lastTurnAt, now)}<small>{dur(now - r.lastTurnAt)} ago</small></>) : '—'}</td>
-        <td>{asleep ? (<><b>{dur(now - r.since)}</b><small>since {when(r.since, now)}</small></>) : '—'}</td>
+          ? <button type="button" className={`bs__agent${color?.cls || ''}`} style={color?.style} data-bs-hue={color?.style?.['--tg-repo-h'] || ''} data-bs-dot={agentDotState(live)} title="double-click: open this agent's harness" data-bs-open={r.repoId} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => { e.stopPropagation(); onOpenAgent(r); }}><AgentStatusDot state={agentDotState(live)} />{mark && <AgentMark mark={mark} compact />} {r.name}</button>
+          : <b>{r.name}</b>}
+          <div className="bs__under"><span className={`bs__badge bs__badge--${tone}`} title={meaning} data-bs-state>{word}</span>{r.isNew && <span className="bs__badge bs__badge--warn">new</span>}<small>{r.machine}</small>{guard && <span className="bs__guard" title={guardWords} data-bs-guard>⚠ recurring: {recurring.join(', ')}</span>}</div></td>
+        {history ? (<>
+          <td colSpan={3} className="bs__tlcell" data-bs-timeline={history.status}>
+            {history.status === 'ok'
+              ? <div className="bs__tl" title={history.segments.length ? undefined : 'not used in this window'}>{history.segments.map((g, i) => <i key={i} style={{ left: `${g.left}%`, width: `${g.width}%` }} title={g.title} />)}</div>
+              : <div className="bs__tl bs__tl--none">{history.status === 'loading' ? 'loading…' : history.status === 'old' ? "no history: this machine's harness is too old" : 'no history from this machine'}</div>}
+          </td>
+          <td className="bs__nowrap" data-bs-worked title={history.status === 'ok' ? `worked ${history.worked.text} of the window (${history.worked.share}%)` : ''}>{history.status === 'ok' ? <><b>{history.worked.text}</b>{history.worked.share > 0 && <small className="bs__inline"> {history.worked.share}%</small>}</> : '—'}</td>
+        </>) : (<>
+        <td className="bs__note" title={r.note} data-bs-note={noteIcon(r)[1]}><span role="img" aria-label={r.note}>{noteIcon(r)[0]}</span></td>
+        <td className="bs__nowrap" title={loop ? `${loop.head} · ${loop.turns}` : 'no loop armed'}>{loop ? (<>{loop.head} <small className="bs__inline">{r.loop.done}/{r.loop.max}</small><span className="bs__bar"><span style={{ width: `${loop.pct}%` }} /></span></>) : <small>none armed</small>}</td>
+        <td className="bs__nowrap" data-bs-last-turn title={r.lastTurnAt ? `last turn: ${exact(r.lastTurnAt)}` : 'no turn read'}>{r.lastTurnAt ? `${dur(now - r.lastTurnAt)} ago` : '—'}</td>
+        <td className="bs__nowrap" data-bs-asleep title={asleep ? `asleep since ${exact(r.since)}` : 'not asleep'}>{asleep ? <b>{dur(now - r.since)}</b> : '—'}</td>
+        </>)}
       </tr>
       {open && (
         <tr className="bs__detail">
@@ -39,6 +69,8 @@ function Row({ r, now, open, onToggle, onOpenAgent }) {
                 ))}
               </div>
               <div>
+                <h4>What is going on</h4>
+                <p className="bs__notefull">{noteIcon(r)[0]} {r.note}</p>
                 <h4>How this was decided</h4>
                 <ol>{(r.why || []).map((w, i) => <li key={i}>{w}</li>)}</ol>
               </div>
@@ -59,14 +91,113 @@ export default function BabysitterTab() {
   const [showIdle, setShowIdle] = useState(false);
 
   const load = useCallback(() => apiGet('/babysitter').then((d) => { setData(d); setError(null); }).catch((e) => setError(e?.message || 'could not load')), []);
-  // The same open-in-a-tab the Status tab's agent buttons use (it needs the fleet's addresses).
+  // The fleet snapshot: addresses for open-in-a-tab, and each agent's LIVE state for the same dot the
+  // Kanban and Status tabs show (5 s, like the board's own fleet poll).
+  const [fleet, setFleet] = useState(null);
+  const liveByKey = useMemo(() => {
+    const m = {};
+    for (const mc of fleet?.machines || []) for (const a of mc.agents || []) m[`${mc.self ? 'self' : mc.sourceId}|${a.repoId}`] = a;
+    return m;
+  }, [fleet]);
   useEffect(() => {
-    const fl = () => { if (!document.hidden) apiGet('/arch/fleet/status').then(rememberFleet).catch(() => {}); };
+    const fl = () => { if (!document.hidden) apiGet('/arch/fleet/status').then((d) => { rememberFleet(d); setFleet(d); }).catch(() => {}); };
     fl();
-    const t = setInterval(fl, 30000);
+    const t = setInterval(fl, 5000);
     return () => clearInterval(t);
   }, []);
+  // The agent's open Kanban cards, from the board the dashboard already serves (a 304 when unchanged).
+  const [cardMap, setCardMap] = useState({});
+  useEffect(() => {
+    const tg = () => { if (!document.hidden) apiGet('/taskgraph').then((b) => setCardMap(cardsByAgent(b?.nodes))).catch(() => {}); };
+    tg();
+    const t = setInterval(tg, 30000);
+    return () => clearInterval(t);
+  }, []);
+  // Active | History (openspec babysitter-history): the same rows in the same order; in history mode
+  // the data cells give way to a timeline of when each agent was running a turn.
+  const [mode, setMode] = useState('now');
+  const [hours, setHours] = useState(24);
+  const [hist, setHist] = useState(null);
+  const [histError, setHistError] = useState(null);
+  useEffect(() => {
+    if (mode !== 'history') return undefined;
+    let dead = false;
+    setHist(null);
+    const get = () => {
+      const to = Date.now();
+      apiGet(`/babysitter/history?from=${to - hours * 3600000}&to=${to}`).then((d) => { if (!dead) { setHist(historyIndex(d)); setHistError(null); } }).catch((e) => { if (!dead) setHistError(e?.message || 'failed'); });
+    };
+    get();
+    const t = setInterval(() => { if (!document.hidden) get(); }, 60000);
+    return () => { dead = true; clearInterval(t); };
+  }, [mode, hours]);
+  const historyOf = (r) => {
+    if (mode !== 'history') return null;
+    if (!hist) return { status: 'loading' };
+    const m = hist.machines[r.sourceId === 'self' ? 'self' : r.sourceId];
+    const h = hist.rows[rowKey(r)];
+    if (!h) return { status: m && m.status !== 'ok' ? m.status : 'none' };
+    return { status: 'ok', segments: timelineSegments(h.spans, hist.from, hist.to), worked: workedWords(h.workedMs, hist.from, hist.to) };
+  };
+  // Which agents carry a recurring card (the same store the section below shows): their rows are
+  // painted as a warning.
+  const [recurringMap, setRecurringMap] = useState({});
+  useEffect(() => {
+    const rc = () => { if (!document.hidden) apiGet('/recurring').then((d) => setRecurringMap(recurringByAgent(d?.tasks))).catch(() => {}); };
+    rc();
+    const t = setInterval(rc, 15000);
+    return () => clearInterval(t);
+  }, []);
+  // The ONE shared machine/repo palette (the Kanban's assignee chips and the Status tab's agent
+  // buttons): same keys, same per-device slots, so an agent has the same colour and mark here.
+  // Keys come from EVERY agent the fleet reports (as on the Status tab), so the recurring section's
+  // agents — which may have no Babysitter row — are coloured too.
+  const mkOf = (r) => (r.sourceId === 'self' ? 'self' : r.sourceId);
+  const rkOf = (r) => { const a = liveByKey[rowKey(r)]; return a ? repoKey({ repoId: r.repoId }, () => a.remoteUrl) : null; };
+  const colorRows = Object.keys(liveByKey).map((k) => ({ sourceId: k.slice(0, k.indexOf('|')), repoId: k.slice(k.indexOf('|') + 1) }));
+  const colors = useTaskColors(colorRows.map(mkOf), colorRows.map(rkOf));
+  const colorOf = (r) => (rkOf(r) ? colors.chip(mkOf(r), rkOf(r)) : null);
+  const markOf = (r) => { const a = liveByKey[rowKey(r)]; return a ? colors.mark(mkOf(r), rkOf(r), r.machine, a.handle || a.name) : null; };
   const openAgent = useCallback((r) => openAgentHarness({ sourceId: r.sourceId === 'self' ? null : r.sourceId, repoId: r.repoId, label: `${r.machine}/${r.name}` }), []);
+  // The same agent button for a row that is not a Babysitter row (the recurring section).
+  const renderAgent = ({ sourceId, repoId, name, machine, onOpen }) => {
+    const r = { sourceId: sourceId || 'self', repoId, machine };
+    const live = liveByKey[rowKey(r)] || null;
+    const color = colorOf(r);
+    const mark = markOf(r);
+    return (
+      <button type="button" className={`bs__agent${color?.cls || ''}`} style={color?.style} title="double-click: open this agent's harness" data-rs-open={repoId}
+        onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => { e.stopPropagation(); onOpen(); }}>
+        <AgentStatusDot state={agentDotState(live)} />{mark && <AgentMark mark={mark} compact />} {live?.name || name}
+      </button>
+    );
+  };
+  // The split between the running section and the recurring section: the running section's height,
+  // dragged by the bar between them and kept per browser.
+  const [split, setSplit] = useState(() => clampSplit(Number(typeof localStorage === 'undefined' ? 0 : localStorage.getItem(SPLIT_KEY)) || SPLIT_DEFAULT));
+  const drag = useRef(null);
+  const onSplitDown = (e) => { drag.current = { y: e.clientY, h: split }; e.currentTarget.setPointerCapture(e.pointerId); e.preventDefault(); };
+  const onSplitMove = (e) => { if (drag.current) setSplit(clampSplit(drag.current.h + e.clientY - drag.current.y)); };
+  const onSplitUp = () => { if (!drag.current) return; drag.current = null; try { localStorage.setItem(SPLIT_KEY, String(split)); } catch { /* private mode */ } };
+  const onSplitKey = (e) => { const d = e.key === 'ArrowUp' ? -40 : e.key === 'ArrowDown' ? 40 : 0; if (!d) return; e.preventDefault(); const n = clampSplit(split + d); setSplit(n); try { localStorage.setItem(SPLIT_KEY, String(n)); } catch { /* private mode */ } };
+  // The recurring section takes what is left of the window below the bar and scrolls on its own, so
+  // each section has its scroll bar and the page as a whole needs none.
+  const recRef = useRef(null);
+  const [recHeight, setRecHeight] = useState(260);
+  useEffect(() => {
+    const fit = () => {
+      const el = recRef.current;
+      if (!el) return;
+      const room = window.innerHeight - el.getBoundingClientRect().top - REC_BOTTOM_GAP;
+      setRecHeight((h) => { const n = Math.max(REC_MIN, Math.round(room)); return Math.abs(n - h) > 1 ? n : h; });
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+    if (ro && recRef.current?.parentElement) ro.observe(recRef.current.parentElement);
+    const t = setInterval(fit, 2000);   // a tile row or an error line appearing above moves the section
+    return () => { window.removeEventListener('resize', fit); if (ro) ro.disconnect(); clearInterval(t); };
+  }, [split, mode]);
   useEffect(() => {
     load();
     const poll = setInterval(() => { if (!document.hidden) load(); }, POLL_MS);
@@ -77,10 +208,11 @@ export default function BabysitterTab() {
   const act = async (fn) => { setBusy(true); try { setData(await fn()); setError(null); } catch (e) { setError(e?.message || 'failed'); } finally { setBusy(false); setNow(Date.now()); } };
   const report = data?.report;
   const settings = data?.settings || { enabled: true, everyMinutes: 5 };
-  const all = useMemo(() => orderRows(report?.rows), [report]);
+  // Repo agents only: a machine that did not answer is not a row (it stays a small chip above the table).
+  const all = useMemo(() => orderRows(agentRows(report?.rows)), [report]);
   const rows = showIdle ? all : all.filter((r) => r.state !== 'idle' && r.state !== 'unknown');
   const hidden = all.length - rows.length;
-  const s = useMemo(() => summary(report?.rows, now), [report, now]);
+  const s = useMemo(() => summary(agentRows(report?.rows), now), [report, now]);
   const offMachines = (report?.machines || []).filter((m) => m.status !== 'ok');
 
   if (!data && !error) return <div className="bs bs--empty">loading…</div>;
@@ -94,8 +226,14 @@ export default function BabysitterTab() {
           {[1, 2, 5, 10, 15, 30, 60].map((n) => <option key={n} value={n}>{n}</option>)}</select> min</label>
         <span className="bs__dim" data-bs-last>{report ? `last pass ${when(report.at, now)} (${dur(now - report.at)} ago, took ${report.tookMs} ms)` : 'no pass yet'}</span>
         <button type="button" className="bs__btn" disabled={busy} data-bs-run onClick={() => act(() => apiPost('/babysitter/run', {}))}>{busy ? 'reading…' : 'Run now'}</button>
+        <span className="bs__mode" role="group" aria-label="what the table shows" data-bs-mode={mode}>
+          <button type="button" className={mode === 'now' ? 'on' : ''} onClick={() => setMode('now')} data-bs-mode-now>Active</button>
+          <button type="button" className={mode === 'history' ? 'on' : ''} onClick={() => setMode('history')} data-bs-mode-history>History</button>
+        </span>
+        {mode === 'history' && <label>show <select value={hours} onChange={(e) => setHours(Number(e.target.value))} data-bs-hours>{HISTORY_HOURS.map((h) => <option key={h} value={h}>{hoursWord(h)}</option>)}</select></label>}
         <span className="bs__dim bs__right">reads only · no prompt is ever sent to an agent · no model calls</span>
       </div>
+      {mode === 'history' && histError && <div className="bs__error" data-bs-history-error>The history could not be loaded ({histError}). The running harness is probably older than this dashboard and needs a deploy.</div>}
       {error && <div className="bs__error" data-bs-error>{data ? error : `The Babysitter does not answer on this harness (${error}). The running harness is probably older than this dashboard and needs a deploy.`}</div>}
 
       <div className="bs__tiles">
@@ -107,21 +245,34 @@ export default function BabysitterTab() {
 
       {offMachines.length > 0 && (
         <div className="bs__machines">{offMachines.map((m) => (
-          <span key={m.sourceId} className={`bs__badge bs__badge--${m.status === 'dark' ? 'bad' : 'dim'}`} title={m.detail || ''}>{m.label}: {m.status === 'old' ? 'older harness, partial rows' : m.status}</span>
+          <span key={m.sourceId} className={`bs__badge bs__badge--${m.status === 'dark' ? 'bad' : 'dim'}`} title={m.detail || ''}>{m.label}: {m.status === 'old' ? 'older harness, partial rows' : m.status === 'dark' ? 'not answering, its agents are not listed' : m.status}</span>
         ))}</div>
       )}
 
+      <div className="bs__running" style={{ height: split }} data-bs-running>
       <table className="bs__table">
-        <thead><tr><th>Agent</th><th>State</th><th>What is going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th></tr></thead>
+        {mode === 'history' ? (
+          <thead><tr><th>Kanban cards</th><th>Agent · state</th><th colSpan={3} className="bs__axis" title="black = the agent was running a turn · white = it was not">
+            <div className="bs__axis-in">{hist ? axisTicks(hist.from, hist.to).map((k, i) => <span key={i} style={{ left: `${k.left}%` }} className={i === 0 ? 'first' : k.left === 100 ? 'last' : ''}>{k.label}</span>) : <span>loading…</span>}</div>
+          </th><th>Worked</th></tr></thead>
+        ) : (
+  <thead><tr><th>Kanban cards</th><th>Agent · state</th><th title="What is going on — hover an icon for the words">Going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th></tr></thead>
+        )}
         <tbody>
-          {rows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} onOpenAgent={openAgent} />)}
+          {rows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} onOpenAgent={openAgent} cards={cardsOf(cardMap, r)} live={liveByKey[rowKey(r)] || null} color={colorOf(r)} mark={markOf(r)} recurring={recurringOf(recurringMap, r)} history={historyOf(r)} />)}
           {rows.length === 0 && <tr><td colSpan={6} className="bs__dim">{report ? 'No agents to show.' : 'No pass has run yet. Press "Run now".'}</td></tr>}
         </tbody>
       </table>
       <div className="bs__foot">
         {(hidden > 0 || showIdle) && <button type="button" className="bs__link" onClick={() => setShowIdle(!showIdle)} data-bs-idle>{showIdle ? 'hide idle and unknown agents' : `show ${hidden} idle or unknown agent${hidden === 1 ? '' : 's'}`}</button>}
-        <span className="bs__dim">click a row: details · double-click an agent's name: open its harness</span>
-        <span className="bs__dim">{Object.entries(STATES).filter(([k]) => k !== 'unknown').map(([, v]) => v[1]).join(' · ')}</span>
+        <span className="bs__dim">click a row (not the agent button): details · double-click the agent button: open its harness · the dot is the agent's live state (blinking = running a turn) · a faded row: the agent is on no open Kanban card · a yellow row: the agent looks after a recurring task · History: black = running a turn, white = not</span>
+        <span className="bs__dim">{Object.entries(STATES).filter(([k]) => k !== 'unknown' && k !== 'dark').map(([, v]) => v[1]).join(' · ')}</span>
+      </div>
+      </div>
+      <div className="bs__split" role="separator" aria-orientation="horizontal" aria-label="drag to resize: running agents above, recurring tasks below" tabIndex={0} title="drag up or down (or use the arrow keys) to give more room to the running agents or to the recurring tasks"
+        onPointerDown={onSplitDown} onPointerMove={onSplitMove} onPointerUp={onSplitUp} onPointerCancel={onSplitUp} onKeyDown={onSplitKey} data-bs-split={split}><span /></div>
+      <div className="bs__recurring" ref={recRef} style={{ height: recHeight }} data-bs-recurring-pane={recHeight}>
+        <RecurringSection renderAgent={renderAgent} />
       </div>
     </div>
   );
