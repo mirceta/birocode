@@ -1,7 +1,8 @@
 # One harness connection per browser, however many tabs are open
 
-Status: **proposal — not implemented.** Written from `handoff-browser-connection-cap.md`
-(2026-12-23). The Operator sees this before any code is written.
+Status: **steps 1 to 3 built on 2026-12-23** on the Operator's word (shared stream, send without a
+held connection); shared polls (step 4) are not built. Written from
+`handoff-browser-connection-cap.md`.
 
 ## Why
 

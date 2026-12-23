@@ -97,3 +97,30 @@ deserves its own small change (`stop-polling-on-401`); D6 covers only broker tra
   phone remote does relay peer calls through this origin (`/api/remote/relay/…`).
 - The split of the six sockets (see "Measure first").
 - SharedWorker on the Operator's phone browser.
+
+## As built (2026-12-23) — where the code differs from the plan above
+
+- **Measured, in a headless Chrome instead of on the Operator's computer.** 12 harness tabs in
+  one browser, one agent mid-turn (a fake CLI that talks for 90 s), on an isolated harness.
+  Before: 7 sockets held, and a plain `GET /api/health` from an idle tab waited **67 s** (twice).
+  After: 4 sockets, the same request took **3 ms**. So the cause is confirmed for streams; the
+  Operator's own computer was still not looked at.
+- **D2: the worker is not at a fixed URL.** Vite emits it as a hashed chunk of each bundle
+  (`new SharedWorker(new URL('./streamBroker.worker.js', import.meta.url))`). Consequences: the
+  studio tabs share one worker and the Management dashboard has its own, so a browser holds at
+  most two streams, not one; and a new build is a new URL, so two builds never share a worker
+  without a version in the name.
+- **D4: no server change.** The run is already detached, and a dropped response only ends that
+  attachment (`ChatController.AttachAsync`). So the page drops the `POST /api/chat` response
+  itself once the first event has arrived and follows the run over the shared stream from its
+  watermark. Works against an older harness too. No `detach` flag, no `chat` delta spec.
+- **One wire entry per run, not per subscription.** Twelve tabs watching one run are one entry
+  at the lowest watermark; the broker drops for each tab the events it has already seen.
+- **A broker that gives up is temporary.** After five failures it hands the subscriptions back
+  to the tabs (each then uses its own connection for those runs) and takes new ones again after
+  a minute. Only a 404 / 400 from the server turns the shared path off for good.
+- **Tab liveness** is a ping every 5 s carrying the tab's full list of subscriptions, which the
+  broker reconciles; a tab silent for 150 s is dropped (a hidden tab's timers may fire once a
+  minute). A tab that gets no answer to three pings goes back to its own connection.
+- **Not built:** shared polls (D3), the broker's own connection limit for polls (D5), the 401
+  rule (D6, third bullet).
