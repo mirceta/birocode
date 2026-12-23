@@ -39,3 +39,17 @@ h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;c
 .box{border-radius:8px;padding:10px 12px;font-size:13px;text-align:center}
 .box.h{background:#17324d;border:1px solid #2f557c}
 .box.b{background:#15291f;border:1px solid #2c6b4c}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.card{background:#202833;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.card.ok{border-color:#2c6b4c}.card.warn{border-color:#7a5a1c}
+.card .q{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+.card .a{font-size:14px}
+.un{color:#f0c675}
+.wrow{display:grid;grid-template-columns:230px 1fr 1fr;gap:12px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.wrow:first-child{border-top:0}
+.wrow .nm b{display:block}.wrow .nm small{color:var(--mut)}
+.meter{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut)}
+.meter .tr{flex:1;height:12px;background:#222a35;border-radius:6px;overflow:hidden}
+.meter .tr div{height:100%}
+.meter.gain .tr div{background:var(--free)}.meter.cost .tr div{background:var(--send)}
+@media(max-width:860px){.wrow{grid-template-columns:1fr}}

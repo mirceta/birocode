@@ -12,6 +12,63 @@
   <p class="sub">A proposal, not built yet: <code>openspec/changes/one-connection-per-browser</code>. The numbers below come from reading the code; the split of the six connections on your computer is not measured yet.</p>
 </header>
 <main>
+  <section class="panel verdictbox">
+    <h2>The short answer</h2>
+    <div class="cards">
+      <div class="card"><div class="q">What is it?</div><div class="a">A fix in the web page, not in the harness. Today every tab keeps its own lines open to the harness. The proposal gives the whole browser one shared line.</div></div>
+      <div class="card ok"><div class="q">Is it a good idea?</div><div class="a"><b>Yes, in steps.</b> The direction is right. Built all at once it is a big, risky change to the path every chat uses. Two of its four parts carry most of the gain.</div></div>
+      <div class="card warn"><div class="q">Will the hanging stop?</div><div class="a"><b>Probably, for this kind of hang.</b> The harness is not what hangs: it answers in 0.2 s. The browser makes your click wait in a queue. The proposal empties that queue.</div></div>
+      <div class="card"><div class="q">How sure?</div><div class="a"><b>Fairly, not fully.</b> Three devices sit at exactly 6 connections right now, which is the browser's limit. What those six are doing has not been looked at from inside a browser.</div></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>What the evidence says</h2>
+    <table class="t wide">
+      <tr><th>Observed</th><th>When</th><th>Points to</th></tr>
+      <tr><td>The harness answers in 0.2 s, at about 5% of one processor core</td><td>23 Dec, by the other agent</td><td>The harness is healthy. The wait is somewhere else.</td></tr>
+      <tr><td>Three devices each hold exactly 6 connections to the harness: this PC's browser, the living-room screen, and one more</td><td>counted now</td><td>6 is the browser's limit per site. Sitting exactly on it means requests are queueing.</td></tr>
+      <tr><td>Your other computer (192.168.0.215) holds 8</td><td>counted now</td><td>Not clean evidence: that computer also runs a fleet harness, whose own traffic is in the count.</td></tr>
+      <tr><td>Each tab opens its own live stream; a sent prompt stays open for the whole turn; each tab runs about 20 timers</td><td>read in the code</td><td>Tabs add up. Three agents started from three tabs already take all six.</td></tr>
+      <tr><td class="un">Which of the six are busy and which are idle</td><td class="un">not measured</td><td class="un">The one missing piece. Ten minutes in Chrome's dev tools on your computer settles it.</td></tr>
+    </table>
+  </section>
+
+  <section class="panel">
+    <h2>Is it worth it? Part by part</h2>
+    <p class="note">Gain and effort are my estimates from the code. Longer green is better; longer red is more work or more risk.</p>
+    <div id="worth"></div>
+    <p class="note" style="margin-top:10px"><b>My recommendation:</b> measure, then do part B alone and look again. It is the smallest change with the largest expected gain. Parts C and D follow only if tabs still pile up.</p>
+  </section>
+
+  <section class="panel">
+    <h2>What it will and will not fix</h2>
+    <div class="cols">
+      <div class="col"><h3>Gets better</h3><table class="t wide">
+        <tr><td>Clicks, saves and panel loads that hang with many tabs open</td></tr>
+        <tr><td>"Loading…" that never ends while agents are mid-turn</td></tr>
+        <tr><td>The number of open tabs stops mattering</td></tr>
+        <tr><td>Far fewer requests to the harness: with 8 tabs, roughly an eighth of today's polling</td></tr>
+      </table></div>
+      <div class="col"><h3>Stays as it is</h3><table class="t wide">
+        <tr><td>Anything slow inside the harness itself, such as the first Babysitter pass after a restart</td></tr>
+        <tr><td>A slow or broken network to another machine</td></tr>
+        <tr><td>Agents that stop or wait: that is the Babysitter's subject, not this</td></tr>
+        <tr><td>A phone browser without the shared worker: works as today, no gain</td></tr>
+      </table></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Cheaper ways, and why not just those</h2>
+    <table class="t wide">
+      <tr><th>Instead</th><th>Cost</th><th>Catch</th></tr>
+      <tr><td>Keep fewer tabs open; open agents inside the dashboard</td><td>None</td><td>Works today, but it is you working around the tool.</td></tr>
+      <tr><td>Only part B: a sent prompt no longer holds a connection</td><td>Small</td><td>May be enough on its own. The measurement tells.</td></tr>
+      <tr><td>Secure connection (HTTPS), which lifts the limit of 6 entirely</td><td>Large</td><td>A certificate on every device and every machine. Ruled out for now.</td></tr>
+    </table>
+  </section>
+
   <section class="panel">
     <h2>Try it</h2>
     <p class="note">Your browser allows 6 connections to the harness, shared by every tab. Move the sliders and compare.</p>

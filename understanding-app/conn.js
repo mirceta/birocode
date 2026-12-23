@@ -59,6 +59,18 @@
     verdict($('#vNew'), drawSlots($('#slotsNew'), next)); table($('#tNew'), next);
     wire($('#wireNow'), tabs, false); wire($('#wireNew'), tabs, true);
   }
+  // Worth: estimated gain against effort and risk, per part (0-10, the author's estimate).
+  const PARTS = [
+    ['A · Measure', 'Chrome dev tools, 8 tabs, 10 minutes', 0, 'decides the rest', 1, 'no code'],
+    ['B · Send without a held connection', 'one request flag on the server, the send path in the page', 8, 'frees one connection per running agent', 4, 'small, on the chat path'],
+    ['C · Shared stream for all tabs', 'the broker (a shared worker), both page bundles', 6, 'frees one more per running tab', 8, 'large, on the chat path'],
+    ['D · Shared polls', 'a poll hook, moved one poll at a time', 5, 'cuts background traffic to an eighth', 5, 'medium, low risk, many small edits'],
+  ];
+  const meter = (cls, v, words) => `<div class="meter ${cls}"><div class="tr"><div style="width:${v * 10}%"></div></div><span>${words}</span></div>`;
+  const w = $('#worth');
+  if (w) w.innerHTML = '<div class="wrow"><div class="nm"><small>Part</small></div><div class="meter"><span>Gain</span></div><div class="meter"><span>Effort and risk</span></div></div>' +
+    PARTS.map((p) => `<div class="wrow"><div class="nm"><b>${p[0]}</b><small>${p[1]}</small></div>${meter('gain', p[2], p[3])}${meter('cost', p[4], p[5])}</div>`).join('');
+
   ['tabs', 'busy', 'sent'].forEach((id) => { $('#' + id).oninput = render; });
   render();
 })();
