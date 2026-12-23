@@ -3,141 +3,70 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agents that stop while the Operator is away — which idea fits the harness</title>
-<link rel="stylesheet" href="./babysitter.css">
-<link rel="stylesheet" href="./ideas.css">
+<title>Why many harness tabs wedge the UI — and the proposed fix</title>
+<link rel="stylesheet" href="./conn.css">
 </head>
 <body>
 <header>
-  <h1>Agents that stop while you are away</h1>
-  <p class="sub">The Babysitter, and the ideas it was picked from. Step 1 (look and report) is built on the branch feat/babysitter-report and is not deployed yet. The first tab is still the invented mock.</p>
-  <nav id="tabs">
-    <button data-tab="tabmock" class="on">Babysitter tab · live mock</button>
-    <button data-tab="step1">Babysitter · step 1 plan</button>
-    <button data-tab="answer">Earlier ranking</button>
-    <button data-tab="top10">Top 10 ideas, written out</button>
-    <button data-tab="compare">Compare · 23 ideas</button>
-    <button data-tab="today">What the harness does today</button>
-  </nav>
+  <h1>Why many harness tabs wedge the UI</h1>
+  <p class="sub">A proposal, not built yet: <code>openspec/changes/one-connection-per-browser</code>. The numbers below come from reading the code; the split of the six connections on your computer is not measured yet.</p>
 </header>
-
 <main>
-<section id="tabmock" class="tab on"></section>
-
-<section id="step1" class="tab"></section>
-
-<section id="answer" class="tab">
-  <p class="warnline">Out of date. This ranking put Arch Wake Rules first. The Operator rejected it on 2026-12-20: wake-ups can be lost and interrupt the arch. The chosen direction is the Babysitter, polling, report first. See the first tab.</p>
-  <div class="verdict">
-    <div class="big">Build the Babysitter in three small steps</div>
-    <div>Not as one new agent. The harness already notices every stop. It just does nothing useful with it.</div>
-  </div>
-
-  <h2>The three steps</h2>
-  <div class="steps">
-    <div class="step">
-      <div class="n">Step 1</div>
-      <h3>13 · Arch Wake Rules</h3>
-      <div class="score"><b>62</b>/75</div>
-      <p>One pinned rule in the <b>Memory</b> tab. It tells the arch what to do when a stop wakes it.</p>
-      <table class="mini">
-        <tr><td>Error</td><td>send "continue"</td></tr>
-        <tr><td>Turn limit</td><td>arm the loop again</td></tr>
-        <tr><td>Finished</td><td>send the next waiting card</td></tr>
-        <tr><td>Question</td><td>answer from memory, else flag the card</td></tr>
-      </table>
-      <div class="tag good">New code: maybe none</div>
+  <section class="panel">
+    <h2>Try it</h2>
+    <p class="note">Your browser allows 6 connections to the harness, shared by every tab. Move the sliders and compare.</p>
+    <div class="controls">
+      <label>Harness tabs open <input type="range" id="tabs" min="1" max="12" value="8"> <b id="tabsV"></b></label>
+      <label>of which with an agent mid-turn <input type="range" id="busy" min="0" max="12" value="4"> <b id="busyV"></b></label>
+      <label><input type="checkbox" id="sent" checked> those turns were started from their own tab</label>
     </div>
-    <div class="arrow">→</div>
-    <div class="step">
-      <div class="n">Step 2</div>
-      <h3>12 · Stopped List</h3>
-      <div class="score"><b>61</b>/75</div>
-      <p>A new <b>Management tab</b>. One row per stopped conversation.</p>
-      <table class="mini">
-        <tr><td>Who</td><td>repo agent</td></tr>
-        <tr><td>Why</td><td>question · error · limit · finished</td></tr>
-        <tr><td>Asleep</td><td>hours and minutes</td></tr>
-        <tr><td>Answer</td><td>a box that sends to the agent</td></tr>
-      </table>
-      <div class="tag good">New code: one tab, reads existing events</div>
+    <div class="cols">
+      <div class="col">
+        <h3>Today</h3>
+        <div class="slots" id="slotsNow"></div>
+        <div class="verdict" id="vNow"></div>
+        <table class="t" id="tNow"></table>
+      </div>
+      <div class="col">
+        <h3>Proposed</h3>
+        <div class="slots" id="slotsNew"></div>
+        <div class="verdict" id="vNew"></div>
+        <table class="t" id="tNew"></table>
+      </div>
     </div>
-    <div class="arrow">→</div>
-    <div class="step">
-      <div class="n">Step 3</div>
-      <h3>14 · Phone Ping</h3>
-      <div class="score"><b>54</b>/75</div>
-      <p>One small sender. It messages your phone when a watched conversation stops.</p>
-      <table class="mini">
-        <tr><td>Carries</td><td>who, why, a link to answer</td></tr>
-        <tr><td>Channel</td><td>your choice: email, WhatsApp or push</td></tr>
-      </table>
-      <div class="tag warn">New code: the only truly new part. The harness can send nothing out today.</div>
+    <div class="legend"><span class="sw stream"></span>live-update stream <span class="sw send"></span>a sent prompt, held open for the whole turn <span class="sw poll"></span>polls in flight <span class="sw free"></span>free for your click, save or panel load</div>
+  </section>
+
+  <section class="panel">
+    <h2>How it would be wired</h2>
+    <div class="cols">
+      <div class="col"><h3>Today: every tab talks to the harness by itself</h3><div class="wire" id="wireNow"></div></div>
+      <div class="col"><h3>Proposed: one broker for the whole browser</h3><div class="wire" id="wireNew"></div></div>
     </div>
-  </div>
+  </section>
 
-  <h2>Your example day, with each step added</h2>
-  <p class="note">Estimates by the agent that did the rating, not measurements. The stop at 14:00 is taken as an error or a turn limit for steps 1 and 2.</p>
-  <div id="days"></div>
-  <div class="legend"><span class="sw work"></span>working <span class="sw sleep"></span>asleep <span class="sw maybe"></span>working only if the arch's rule covers that stop</div>
+  <section class="panel">
+    <h2>The four changes</h2>
+    <table class="t wide">
+      <tr><th>#</th><th>Change</th><th>What it removes</th><th>Risk</th></tr>
+      <tr><td>1</td><td>A broker shared by all tabs (a SharedWorker) owns the one live-update stream</td><td>One stream per tab</td><td>High: every live chat goes through it. The per-tab path stays as the fallback.</td></tr>
+      <tr><td>2</td><td>Sending a prompt returns at once; the turn arrives over the shared stream</td><td>One held request per agent started from a tab</td><td>High, same path. Behind a flag, so an older page keeps working.</td></tr>
+      <tr><td>3</td><td>Polls are asked of the broker: one request per interval for all tabs, only while a tab that wants it is visible</td><td>N tabs meaning N times the polling</td><td>Low. Moved one poll at a time.</td></tr>
+      <tr><td>4</td><td>The broker never uses more than 2 connections</td><td>Clicks queued behind background traffic</td><td>Low</td></tr>
+    </table>
+  </section>
 
-  <h2>Round 2: nine more ideas from five subagents</h2>
-  <p class="note">They read the code and found three holes the first round missed. Full ratings are on the Compare tab, marked "round 2".</p>
-  <div class="scroll"><table class="facts wide found">
-    <tr><th>What they found in the code</th><th>Why it matters</th><th>Idea that closes it</th><th>Score</th></tr>
-    <tr><td>A deploy kills the harness hard. A cut turn leaves its loop marked "running" forever. No event, no retry.</td><td>Nothing built on events would ever see this stop. Checked in <code>swap.ps1</code> and <code>AutopilotService.cs</code>.</td><td><b>15 · Boot Reconciler</b></td><td><b>62</b></td></tr>
-    <tr><td>The Recurring engine already runs on a timer and survives restarts.</td><td>It can nudge a stopped agent with your own words, without the arch guessing.</td><td><b>20 · Watch Card</b></td><td><b>61</b></td></tr>
-    <tr><td>The Policeman already sorts each agent's last words, but only flags a card after 2 hours.</td><td>The reading exists; it just reaches nobody in time.</td><td><b>21 · Policeman Knocks</b></td><td><b>60</b></td></tr>
-    <tr><td>No panel says when a running agent will hit its turn limit.</td><td>Most stops by limit can be seen before you leave.</td><td><b>22 · Runs-Dry Forecast</b></td><td><b>59</b></td></tr>
-    <tr><td>Stop reasons are overwritten and the event history holds 1000 events in memory only.</td><td>Hours asleep cannot be measured today. The Stopped List (step 2) needs this file too.</td><td><b>23 · Stop Cause Ledger</b></td><td><b>57</b></td></tr>
-    <tr><td>A hung agent has no timeout, and nothing stops the PC from sleeping.</td><td>Silent stops with no event.</td><td><b>16 · Silence Clock</b></td><td><b>56</b></td></tr>
-    <tr><td>GitHub on this box is a separate agents account, so a mention of you should buzz the GitHub phone app.</td><td>A phone channel with replies and no new sender. Not tested.</td><td><b>18 · GitHub Stop Thread</b></td><td><b>53</b></td></tr>
-  </table></div>
-  <p class="note">The three steps above still stand. Round 2 suggests two additions: Boot Reconciler before anything else if you deploy while agents run, and GitHub Stop Thread as a ready candidate for step 3.</p>
-
-  <h2>Read this before trusting it</h2>
-  <table class="facts">
-    <tr><td class="k">Round 2 claims</td><td>The round 2 facts are the subagents' reading of the code. Only the deploy kill, the stuck loop and the 1000-event limit were checked again.</td></tr>
-    <tr><td class="k">Bias</td><td>Ideas 12, 13 and 14 come from the same agent that gave the stars. Check their stars hardest.</td></tr>
-    <tr><td class="k">Not checked</td><td>Whether the arch is woken for conversations it did not start itself. That decides how much of step 1 is free.</td></tr>
-    <tr><td class="k">Out of scope</td><td>Ideas 2, 3, 4, 6, 8 and 10 change how agents work or how tasks are written. Idea 8 led the old table and is now ninth.</td></tr>
-    <tr><td class="k">First move</td><td>Write one rule in Memory for errors and turn limits only. Watch it for a day. An opinion; nothing is decided.</td></tr>
-  </table>
-</section>
-
-<section id="top10" class="tab"></section>
-
-<section id="compare" class="tab">
-  <div class="controls">
-    <label><input type="checkbox" id="hideOut"> Hide ideas that are out of scope</label>
-    <label>Sort by <select id="sort">
-      <option value="total">Total score</option>
-      <option value="fit">Fit only</option>
-      <option value="rest">Everything except fit</option>
-    </select></label>
-  </div>
-  <h2>Score out of 75</h2>
-  <p class="note">Fit can give 40 points, everything else 35. Each fit column and "Solves the problem" count twice.</p>
-  <div id="bars"></div>
-  <div class="legend"><span class="sw fit"></span>fit with the harness <span class="sw rest"></span>everything else</div>
-
-  <h2>The stars</h2>
-  <p class="note">Click a row for what the idea is.</p>
-  <div class="scroll"><table id="stars"></table></div>
-  <div id="dims"></div>
-</section>
-
-<section id="today" class="tab">
-  <h2>How an agent stops, and what the harness does about it</h2>
-  <div class="scroll"><table class="facts wide" id="stops"></table></div>
-
-  <h2>Pieces the Babysitter could reuse</h2>
-  <div class="scroll"><table class="facts wide" id="pieces"></table></div>
-</section>
+  <section class="panel">
+    <h2>Before anything is built</h2>
+    <table class="t wide">
+      <tr><th>Open point</th><th>Why it matters</th></tr>
+      <tr><td>Measure on your computer with 8 tabs: which requests sit in "Stalled" in Chrome's dev tools</td><td>The six connections were counted from the server side only. If they are mostly idle, this is not the cause and the plan changes.</td></tr>
+      <tr><td>The shared worker on your phone's browser</td><td>Not verified. It does not decide the design: without it a tab behaves exactly as today, and a phone rarely has many tabs.</td></tr>
+      <tr><td>Agents on other machines</td><td>Their tabs open at that machine's own address, so they have their own six. Read in the code, not observed.</td></tr>
+      <tr><td>The tab that got "not signed in" twice a second for a day</td><td>A separate small change: a tab that is signed out should stop polling and show the sign-in screen.</td></tr>
+    </table>
+  </section>
 </main>
-<script src="./babysitter.js"></script>
-<script src="./ideas.js"></script>
-<script src="./step1.js"></script>
-<script src="./tabmock.js"></script>
+<script src="./conn.js"></script>
 </body>
 </html>
