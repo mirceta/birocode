@@ -43,13 +43,14 @@ public class ArchPeerController : ControllerBase
         return Ok(_arch.PeerDescribe());
     }
 
-    public sealed record PeerSendRequest(string? RepoId, string? Text, string? Branch, string? From, bool? Override = null);
+    public sealed record PeerSendRequest(string? RepoId, string? Text, string? Branch, string? From, bool? Override = null, string? RequestId = null, string? Kind = null);
 
     [HttpPost("send")]
     public IActionResult Send([FromBody] PeerSendRequest? req)
     {
         _logger.CountRequest();
-        var o = _arch.PeerSendTask(req?.From, req?.RepoId, req?.Text, req?.Branch, req?.Override == true);
+        var meta = req?.RequestId is null && req?.Kind is null ? null : new ArchAgentService.SendMeta(req.RequestId, string.Equals(req.Kind, "brief", StringComparison.OrdinalIgnoreCase));
+        var o = _arch.PeerSendTask(req?.From, req?.RepoId, req?.Text, req?.Branch, req?.Override == true, meta);
         return Ok(new { ok = o.Ok, status = o.Status, detail = o.Detail, data = o.Data });
     }
 
@@ -183,14 +184,18 @@ public class ArchPeerController : ControllerBase
         return Ok(new { ok = o.Ok, status = o.Status, detail = o.Detail, data = o.Data });
     }
 
-    public sealed record PeerDecisionRequest(string? Id, string? Status, string? From, long? DecidedAt);
+    /// <summary>What happened to a send-as-written request after the decision (openspec send-as-written).</summary>
+    public sealed record PeerProgress(string? Mode = null, string? Delivery = null, string? DeliveryDetail = null, string? TargetLabel = null, string? Answer = null, long? AnswerAt = null);
+    public sealed record PeerDecisionRequest(string? Id, string? Status, string? From, long? DecidedAt, PeerProgress? Progress = null);
 
     /// <summary>A hub's Operator decided on a request recorded here; behind the accept-sends opt-in.</summary>
     [HttpPost("requests/decision")]
     public IActionResult RequestDecision([FromBody] PeerDecisionRequest? req)
     {
         _logger.CountRequest();
-        var o = _arch.PeerAgentRequestDecision(req?.From, req?.Id, req?.Status, req?.DecidedAt);
+        var p = req?.Progress;
+        var o = _arch.PeerAgentRequestDecision(req?.From, req?.Id, req?.Status, req?.DecidedAt,
+            p is null ? null : new Services.Agents.AgentRequestStore.Progress(p.Mode, p.Delivery, p.DeliveryDetail, p.TargetLabel, p.Answer, p.AnswerAt));
         return Ok(new { ok = o.Ok, status = o.Status, detail = o.Detail, data = o.Data });
     }
 

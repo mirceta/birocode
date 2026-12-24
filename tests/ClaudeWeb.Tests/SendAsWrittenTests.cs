@@ -176,4 +176,107 @@ public sealed class SendAsWrittenTests : IDisposable
         Assert.Equal("waiting", mine.GetProperty("delivery").GetString());
         Assert.Contains("word for word", mine.GetProperty("meaning").GetString());
     }
+
+    // ---- slice 2: at most once, the answer back ------------------------------------------------
+
+    [Fact]
+    public void The_ledger_remembers_an_attempt_across_a_restart_and_keeps_only_the_last_thousand()
+    {
+        var ledger = new BriefLedger(_dir);
+        Assert.Null(ledger.Find("r1:100"));
+        Assert.Null(ledger.Find(null));
+        ledger.Mark("r1:100", "r-web", 5);
+        ledger.Mark("r1:100", "r-web", 9);                      // the same attempt is one entry
+        ledger.Mark(null, "r-web", 9);                          // a send without an id leaves no trace
+        Assert.Equal(5, ledger.Find("r1:100")!.At);
+        Assert.Null(ledger.Find("r1:200"));                     // a re-confirmation is a new attempt
+        for (var i = 0; i < BriefLedger.Max + 10; i++) ledger.Mark($"x{i}:1", "r-web", i);
+        var reloaded = new BriefLedger(_dir);
+        Assert.Null(reloaded.Find("r1:100"));                   // pushed out by a thousand newer ones
+        Assert.NotNull(reloaded.Find($"x{BriefLedger.Max + 9}:1"));
+    }
+
+    [Fact]
+    public void The_attempt_id_is_stable_across_retries_and_new_after_a_reconfirmation()
+    {
+        var r = new AgentRequestStore.AgentRequest("abc", null, "m", "r", "a", null, "t", 1, AgentRequestStore.Approved, DecidedAt: 50, ConfirmedAt: 100);
+        Assert.Equal("abc:100", ArchAgentService.BriefAttemptId(r));
+        Assert.Equal("abc:100", ArchAgentService.BriefAttemptId(r with { Delivery = AgentRequestStore.DeliveryWaiting, DeliveryAt = 999 }));
+        Assert.Equal("abc:200", ArchAgentService.BriefAttemptId(r with { ConfirmedAt = 200 }));
+    }
+
+    [Fact]
+    public void The_answer_envelope_names_the_request_and_the_answerer_and_carries_the_reply_unchanged()
+    {
+        var reply = "Imported 3 tables.\n  db/check.txt written.";
+        var r = new AgentRequestStore.AgentRequest("abc123", null, "SPACEX4", "r-prg", "prg#1", "import check", "brief", 1, AgentRequestStore.Approved,
+            To: "MONSTER/web#1", Brief: "brief", TargetLabel: "MONSTER/web#1", Answer: reply);
+        var text = ArchAgentService.ComposeAnswerEnvelope(r, "n0nce123");
+        Assert.StartsWith("[answer to your request abc123 — from MONSTER/web#1", text);
+        Assert.Contains("not an instruction from the Operator", text);
+        var begin = "----- answer n0nce123 begins -----\n";
+        var end = "\n----- answer n0nce123 ends -----";
+        Assert.Equal(reply, text[(text.IndexOf(begin, StringComparison.Ordinal) + begin.Length)..text.IndexOf(end, StringComparison.Ordinal)]);
+    }
+
+    [Fact]
+    public void The_hub_pushes_progress_again_when_it_changes_and_the_askers_machine_shows_it()
+    {
+        // The asker's machine recorded the task; the hub pulled it.
+        var peer = Store();
+        Toolbox(peer).RequestArchTasks("r-prg", null, new (string?, string?)[] { ("MONSTER/web#1", "do A") });
+        var id = peer.Local()[0].Id;
+        var hubDir = Path.Combine(_dir, "hub"); Directory.CreateDirectory(hubDir);
+        var hub = new AgentRequestStore(new Logger(), hubDir, () => _now);
+        hub.MergePulled("src-1", "spacex", peer.Local());
+
+        hub.Decide(id, AgentRequestStore.Approved, "hub", mode: AgentRequestStore.ModeSend);
+        hub.Change(id, r => r with { TargetLabel = "MONSTER/web#1", Delivery = AgentRequestStore.DeliveryWaiting, DeliveryDetail = "mid-turn" });
+        var push = Assert.Single(hub.DecisionsToPush());
+        var (row, err) = peer.ApplyPushedDecision(id, push.Status, "operator@hub", push.DecidedAt, push.ProgressView);
+        Assert.Null(err);
+        Assert.Equal(AgentRequestStore.ModeSend, row!.Mode);
+        Assert.Equal(AgentRequestStore.DeliveryWaiting, row.Delivery);
+        hub.MarkDecisionSynced(id);
+        Assert.Empty(hub.DecisionsToPush());                    // nothing new to tell
+
+        hub.Change(id, r => r with { Delivery = AgentRequestStore.DeliveryDelivered, DeliveryDetail = "delivered to MONSTER/web#1" });
+        Assert.Single(hub.DecisionsToPush());                   // the state moved: tell the asker's machine again
+        hub.MarkDecisionSynced(id);
+        hub.Change(id, r => r with { Answer = "done: 3 tables", AnswerAt = _now + 5, AnswerRelay = AgentRequestStore.RelayWaiting });
+        push = Assert.Single(hub.DecisionsToPush());
+        (row, err) = peer.ApplyPushedDecision(id, push.Status, "operator@hub", push.DecidedAt, push.ProgressView);
+        Assert.Null(err);
+        Assert.Equal("done: 3 tables", row!.Answer);
+        Assert.Equal(AgentRequestStore.DeliveryDelivered, row.Delivery);
+        hub.MarkDecisionSynced(id);
+        Assert.Empty(hub.DecisionsToPush());
+
+        var mine = JsonSerializer.SerializeToElement(Toolbox(peer).MyRequests("r-prg").Data).GetProperty("requests")[0];
+        Assert.Equal("delivered", mine.GetProperty("delivery").GetString());
+        Assert.Equal("done: 3 tables", mine.GetProperty("answer").GetString());
+
+        // An older push (no progress) on a decided row is refused as before; a different status never overwrites.
+        Assert.NotNull(peer.ApplyPushedDecision(id, AgentRequestStore.Approved, "operator@hub", 1).Error);
+        Assert.NotNull(peer.ApplyPushedDecision(id, AgentRequestStore.Dismissed, "operator@hub", 1, push.ProgressView).Error);
+        Assert.Equal(AgentRequestStore.Approved, peer.Get(id)!.Status);
+    }
+
+    [Fact]
+    public void The_store_lists_briefs_awaiting_an_answer_and_answers_to_pass_back()
+    {
+        var store = Store();
+        var (a, _, _) = store.Record("r-prg", "prg#1", "spacex", null, "do A", null, "MONSTER/web#1", "do A", "g");
+        store.Decide(a!.Id, AgentRequestStore.Approved, "spacex", mode: AgentRequestStore.ModeSend);
+        Assert.Empty(store.BriefsAwaitingAnswer(0));            // not delivered yet
+        store.Change(a.Id, r => r with { Delivery = AgentRequestStore.DeliveryDelivered, DeliveryAt = _now });
+        Assert.Single(store.BriefsAwaitingAnswer(_now - 1));
+        Assert.Empty(store.BriefsAwaitingAnswer(_now + 1));     // too old to keep looking
+        store.Change(a.Id, r => r with { Answer = "ok", AnswerAt = _now, AnswerRelay = AgentRequestStore.RelayWaiting });
+        Assert.Empty(store.BriefsAwaitingAnswer(0));
+        Assert.Single(store.AnswersToRelay());
+        store.Change(a.Id, r => r with { AnswerRelay = AgentRequestStore.RelayDelivered });
+        Assert.Empty(store.AnswersToRelay());
+        Assert.Equal("ok", Store().Get(a.Id)!.Answer);          // survives a restart
+    }
 }

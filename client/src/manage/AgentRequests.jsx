@@ -20,7 +20,9 @@ const POLL_MS = 5000;
 // exact text for it. Approving it that way has the harness deliver the text word for word — no
 // arch turn. The delivery then has its own state beside the (final) decision.
 const OPEN_DELIVERY = ['waiting', 'reconfirm', 'failed'];
-export const onTheWay = (r) => r.status === 'approved' && r.mode === 'send' && OPEN_DELIVERY.includes(r.delivery);
+// Still moving: the brief is not delivered yet, or its answer is not back with the asker yet.
+export const onTheWay = (r) => r.status === 'approved' && r.mode === 'send'
+  && (OPEN_DELIVERY.includes(r.delivery) || (r.delivery === 'delivered' && !!r.answer && (r.answerRelay === 'waiting' || r.answerRelay === 'failed')));
 
 function Row({ r, goal, now, busy, onApprove, onApproveGoal, onDismiss, onSend, onDeliver, onCancel, t }) {
   const pending = r.status === 'pending';
@@ -64,6 +66,18 @@ function Row({ r, goal, now, busy, onApprove, onApproveGoal, onDismiss, onSend, 
           {r.meanwhile && <><dt>{t('rq.field.meanwhile')}</dt><dd data-rq-field="meanwhile">{r.meanwhile}</dd></>}
         </dl>
       )}
+      {sent && r.delivery === 'delivered' && (
+        <div className={`rq__answer rq__answer--${r.answer ? (r.answerRelay || 'stored') : 'none'}`} data-rq-answer={r.id} data-rq-answer-state={r.answer ? (r.answerRelay || 'stored') : 'none'}>
+          <div className="rq__answer-head">
+            <span className="rq__route-who rq__route-who--to">{r.targetLabel || r.to}</span>
+            <span className="rq__route-arrow">→</span>
+            <span className="rq__route-who">{r.machine}/{r.agent}</span>
+            <span className="rq__dim">· {r.answer ? t(`rq.answer.${r.answerRelay || 'stored'}`) : t('rq.answer.none')}</span>
+            {r.answer && r.answerRelayDetail && r.answerRelay !== 'delivered' && <span className="rq__dim" data-rq-answer-detail={r.id}>· {r.answerRelayDetail}</span>}
+          </div>
+          {r.answer && <pre className="rq__text rq__text--answer">{open || r.answer.length <= 400 ? r.answer : `${r.answer.slice(0, 400)}…`}</pre>}
+        </div>
+      )}
       {long && <button type="button" className="rq__more" onClick={() => setOpen((v) => !v)}>{open ? t('rq.less') : t('rq.more')}</button>}
       <footer className="rq__foot">
         {pending ? (
@@ -79,8 +93,9 @@ function Row({ r, goal, now, busy, onApprove, onApproveGoal, onDismiss, onSend, 
             {r.delivery === 'waiting' && <button type="button" className="rq__btn" disabled={busy} onClick={() => onDeliver(r, false)} data-rq-deliver={r.id}>{t('rq.tryNow')}</button>}
             {r.delivery === 'failed' && <button type="button" className="rq__btn rq__btn--send" disabled={busy} onClick={() => onDeliver(r, false)} data-rq-deliver={r.id}>{t('rq.retry')}</button>}
             {r.delivery === 'reconfirm' && <button type="button" className="rq__btn rq__btn--send" disabled={busy} onClick={() => onDeliver(r, true)} data-rq-deliver={r.id}>{t('rq.deliverAnyway')}</button>}
-            <button type="button" className="rq__btn rq__btn--dismiss" disabled={busy} onClick={() => onCancel(r)} data-rq-cancel={r.id}>{t('rq.cancelDelivery')}</button>
-            <span className="rq__hint" data-rq-delivery-detail={r.id}>{r.deliveryDetail}</span>
+            {r.delivery !== 'delivered' && <button type="button" className="rq__btn rq__btn--dismiss" disabled={busy} onClick={() => onCancel(r)} data-rq-cancel={r.id}>{t('rq.cancelDelivery')}</button>}
+            {r.delivery === 'delivered' && r.answerRelay === 'failed' && <button type="button" className="rq__btn rq__btn--send" disabled={busy} onClick={() => onDeliver(r, false)} data-rq-deliver={r.id}>{t('rq.answerAgain')}</button>}
+            {r.delivery !== 'delivered' && <span className="rq__hint" data-rq-delivery-detail={r.id}>{r.deliveryDetail}</span>}
           </>
         ) : (
           <span className="rq__hint">

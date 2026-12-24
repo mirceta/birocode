@@ -270,7 +270,7 @@ public partial class ArchAgentService
         var pushed = 0;
         foreach (var r in _agentRequests.DecisionsToPush())
         {
-            var o = _fleet.AgentRequestDecision(r.SourceId!, r.Id, r.Status, SelfLabel, r.DecidedAt);
+            var o = _fleet.AgentRequestDecision(r.SourceId!, r.Id, r.Status, SelfLabel, r.DecidedAt, r.Mode == AgentRequestStore.ModeSend ? r.ProgressView : null);
             // A peer that no longer has the row, or refuses, is settled too: nothing more to push.
             if (o.Ok || o.Status is "error" or "not-accepting" or "no-peer-api") { _agentRequests.MarkDecisionSynced(r.Id); pushed++; }
             else _logger.Info($"[REQUESTS] decision on {r.Id} not yet on {r.Machine}: {o.Status} — {o.Detail}");
@@ -309,13 +309,13 @@ public partial class ArchAgentService
 
     /// <summary>The peer API's decision push: a hub's Operator decided on a request recorded
     /// here. Behind this harness's accept-sends opt-in like every write a fleet arch may do.</summary>
-    public ToolOutcome PeerAgentRequestDecision(string? from, string? id, string? status, long? decidedAt)
+    public ToolOutcome PeerAgentRequestDecision(string? from, string? id, string? status, long? decidedAt, AgentRequestStore.Progress? progress = null)
     {
         if (_agentRequests is null) return new ToolOutcome(false, "unavailable", $"{SelfLabel} has no request store");
         var sender = SanitizeMachine(from);
         if (sender is null) return new ToolOutcome(false, "error", "from (the deciding machine's label) is required");
         if (!AcceptFleetSends) return new ToolOutcome(false, "not-accepting", $"{SelfLabel} does not accept fleet sends (its operator has not opted in)");
-        var (row, err) = _agentRequests.ApplyPushedDecision(id, status, $"operator@{sender}", decidedAt);
+        var (row, err) = _agentRequests.ApplyPushedDecision(id, status, $"operator@{sender}", decidedAt, progress);
         if (row is null) return new ToolOutcome(false, "error", err!);
         return new ToolOutcome(true, row.Status, $"request {row.Id} {row.Status} by {sender}", RequestView.Row(row));
     }

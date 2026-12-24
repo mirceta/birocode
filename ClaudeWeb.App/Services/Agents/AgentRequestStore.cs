@@ -51,11 +51,26 @@ public sealed class AgentRequestStore
         // Pinned when the Operator approves it as "send as written": the resolved target and the branch it was on.
         string? TargetSourceId = null, string? TargetRepoId = null, string? TargetLabel = null, string? TargetBranch = null,
         // Delivery of a send-as-written row, beside the (final) decision: waiting | delivered | reconfirm | failed | cancelled.
-        string? Delivery = null, string? DeliveryDetail = null, long? DeliveryAt = null, long? ConfirmedAt = null)
+        string? Delivery = null, string? DeliveryDetail = null, long? DeliveryAt = null, long? ConfirmedAt = null,
+        // The receiving agent's reply, and its way back to the asker: waiting | delivered | failed.
+        string? Answer = null, long? AnswerAt = null, string? AnswerRelay = null, string? AnswerRelayDetail = null, long? AnswerRelayAt = null,
+        // Hub side, for a row pulled from a peer: the progress last pushed to the asker's machine.
+        string? PushedSig = null)
     {
+        /// <summary>What the asker's machine should know beyond the decision.</summary>
+        public Progress ProgressView => new(Mode, Delivery, DeliveryDetail, TargetLabel, Answer, AnswerAt);
+        public string ProgressSig => Mode != ModeSend ? "" : $"{Delivery}|{DeliveryDetail}|{TargetLabel}|{AnswerAt}";
         /// <summary>A request that names a recipient and the exact text for it.</summary>
         public bool IsTask => !string.IsNullOrWhiteSpace(To) && !string.IsNullOrWhiteSpace(Brief);
     }
+
+    /// <summary>The progress of a send-as-written request, as the hub pushes it to the asker's machine.</summary>
+    public sealed record Progress(string? Mode, string? Delivery, string? DeliveryDetail, string? TargetLabel, string? Answer, long? AnswerAt);
+
+    public const string RelayWaiting = "waiting";
+    public const string RelayDelivered = "delivered";
+    public const string RelayFailed = "failed";
+    public const int MaxAnswerChars = 4000;
 
     /// <summary>The optional structured fields of a request; each capped at <see cref="MaxFieldChars"/>.</summary>
     public sealed record Fields(string? Probe = null, string? IfFits = null, string? IfNone = null, string? Meanwhile = null)
@@ -147,7 +162,8 @@ public sealed class AgentRequestStore
     /// <summary>Pulled rows whose decision has not reached the agent's harness yet.</summary>
     public IReadOnlyList<AgentRequest> DecisionsToPush()
     {
-        lock (_gate) return _rows.Where(r => r.SourceId is not null && r.Status != Pending && !r.DecisionSynced).ToList();
+        // Also when a send-as-written row's progress changed since the last push (openspec send-as-written).
+        lock (_gate) return _rows.Where(r => r.SourceId is not null && r.Status != Pending && (!r.DecisionSynced || (r.PushedSig ?? "") != r.ProgressSig)).ToList();
     }
 
     public int PendingCount(string? repoId = null)
@@ -235,8 +251,8 @@ public sealed class AgentRequestStore
         lock (_gate)
         {
             var i = _rows.FindIndex(r => r.Id == id);
-            if (i < 0 || _rows[i].DecisionSynced) return;
-            _rows[i] = _rows[i] with { DecisionSynced = true };
+            if (i < 0 || (_rows[i].DecisionSynced && (_rows[i].PushedSig ?? "") == _rows[i].ProgressSig)) return;
+            _rows[i] = _rows[i] with { DecisionSynced = true, PushedSig = _rows[i].ProgressSig };
             Save();
         }
     }
@@ -276,12 +292,40 @@ public sealed class AgentRequestStore
     }
 
     /// <summary>Apply a decision a hub pushed for a row recorded here (the peer side).</summary>
-    public (AgentRequest? Row, string? Error) ApplyPushedDecision(string? id, string? status, string decidedBy, long? decidedAt)
+    public (AgentRequest? Row, string? Error) ApplyPushedDecision(string? id, string? status, string decidedBy, long? decidedAt, Progress? progress = null)
     {
         var row = Get(id);
         if (row is null) return (null, $"no request {id} on this harness");
         if (row.SourceId is not null) return (null, $"request {id} was not recorded on this harness");
-        return Decide(id, status ?? "", decidedBy, decidedAt);
+        AgentRequest? decided = row;
+        if (row.Status == Pending)
+        {
+            (decided, var err) = Decide(id, status ?? "", decidedBy, decidedAt, mode: progress?.Mode);
+            if (decided is null) return (null, err);
+        }
+        else if (progress is null) return (null, $"request {id} is already {row.Status}");
+        else if (row.Status != status) return (null, $"request {id} is already {row.Status}");
+        if (progress is null) return (decided, null);
+        // The hub's later news about the same decision: where the brief is, and the answer.
+        var after = Change(row.Id, r => r with
+        {
+            Mode = progress.Mode ?? r.Mode, Delivery = progress.Delivery ?? r.Delivery, DeliveryDetail = progress.DeliveryDetail ?? r.DeliveryDetail,
+            TargetLabel = progress.TargetLabel ?? r.TargetLabel,
+            Answer = progress.Answer is { Length: > MaxAnswerChars } a ? a[..MaxAnswerChars] : progress.Answer ?? r.Answer, AnswerAt = progress.AnswerAt ?? r.AnswerAt,
+        });
+        return (after ?? decided, null);
+    }
+
+    /// <summary>Delivered briefs whose receiver has not answered yet, oldest delivery first.</summary>
+    public IReadOnlyList<AgentRequest> BriefsAwaitingAnswer(long notBefore)
+    {
+        lock (_gate) return _rows.Where(r => r.Status == Approved && r.Mode == ModeSend && r.Delivery == DeliveryDelivered && r.Answer is null && (r.DeliveryAt ?? 0) >= notBefore).OrderBy(r => r.DeliveryAt).ToList();
+    }
+
+    /// <summary>Answers still to be passed to the asker.</summary>
+    public IReadOnlyList<AgentRequest> AnswersToRelay()
+    {
+        lock (_gate) return _rows.Where(r => r.Mode == ModeSend && r.Answer is not null && r.AnswerRelay == RelayWaiting).OrderBy(r => r.AnswerRelayAt ?? r.AnswerAt).ToList();
     }
 
     // ---- persistence ---------------------------------------------------------------------------

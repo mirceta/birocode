@@ -58,3 +58,11 @@
 .rq__delivery--reconfirm { color: #e3812b; }
 .rq__delivery--failed { color: #e5484d; }
 .rq__delivery--cancelled { color: #999; }
+
+/* The receiving agent's reply and its way back to the asker. */
+.rq__answer { margin: 4px 0 6px; padding: 6px 8px; border-left: 3px solid #3fb950; border-radius: 4px; background: rgba(63, 185, 80, .06); }
+.rq__answer--none { border-left-color: #777; background: rgba(127, 127, 127, .06); }
+.rq__answer--waiting { border-left-color: #d29922; }
+.rq__answer--failed { border-left-color: #e5484d; }
+.rq__answer-head { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; font-size: 12.5px; }
+.rq__text--answer { margin-bottom: 0; }

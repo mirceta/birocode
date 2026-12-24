@@ -260,12 +260,13 @@ public class FleetClient
     /// <summary>Deliver a task to a repo agent on a peer. The caller has already
     /// applied this harness's own checks (armed, managed, allow-sends);
     /// the peer applies its own and answers with the shared outcome vocabulary.</summary>
-    public ArchAgentService.ToolOutcome Send(string sourceId, string repoId, string text, string? branch, string from, bool overrideClaimed = false)
+    public ArchAgentService.ToolOutcome Send(string sourceId, string repoId, string text, string? branch, string from, bool overrideClaimed = false, ArchAgentService.SendMeta? meta = null)
     {
         // `override` (openspec claimed-operator-override): the hub's operator explicitly
         // asked to reach this repo although it sits on someone's branch. A peer that
         // predates the field ignores it and still answers `claimed`.
-        var body = new { repoId, text, branch = string.IsNullOrWhiteSpace(branch) ? null : branch.Trim(), from, @override = overrideClaimed };
+        // requestId + kind (openspec send-as-written): a peer that predates them ignores both.
+        var body = new { repoId, text, branch = string.IsNullOrWhiteSpace(branch) ? null : branch.Trim(), from, @override = overrideClaimed, requestId = meta?.RequestId, kind = meta?.Brief == true ? "brief" : null };
         return Post(sourceId, PeerPath + "/send", body);
     }
 
@@ -354,8 +355,8 @@ public class FleetClient
     public ArchAgentService.ToolOutcome PeerSubagents(string sourceId, string? repoId, string? id, int tail) =>
         Get(sourceId, $"{PeerPath}/subagents?tail={tail}" + (string.IsNullOrWhiteSpace(repoId) ? "" : $"&repoId={Uri.EscapeDataString(repoId)}") + (string.IsNullOrWhiteSpace(id) ? "" : $"&id={Uri.EscapeDataString(id)}"));
 
-    public ArchAgentService.ToolOutcome AgentRequestDecision(string sourceId, string id, string status, string from, long? decidedAt) =>
-        Post(sourceId, PeerPath + "/requests/decision", new { id, status, from, decidedAt });
+    public ArchAgentService.ToolOutcome AgentRequestDecision(string sourceId, string id, string status, string from, long? decidedAt, object? progress = null) =>
+        Post(sourceId, PeerPath + "/requests/decision", new { id, status, from, decidedAt, progress });
 
     // A second client for file bodies (openspec hubfs-large-files-tree): no timeout — a multi-GB
     // transfer streams for minutes; the peer's request/response data-rate guards and the job's

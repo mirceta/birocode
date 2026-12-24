@@ -43,3 +43,26 @@ enforcement.
 No kinds, rules or automatic delivery: a tool's name cannot bound what free text asks of an
 agent with a shell (two critics, independently). No origin chain: every brief needs the
 Operator's click.
+
+## Slice 2 — at most once, and the answer back
+
+**Attempt id.** `<request id>:<confirmed-at>` travels with the send (`requestId` on the peer
+send body). The harness that starts the turn writes it to `brief-ledger.json` (last 1000) and
+answers a repeat as `sent` with `duplicate: true`. Tick retries keep the id; the Operator's
+"deliver now" makes a new one. An older peer ignores the field — there a timed-out send still
+needs a look before retrying, and the delivery detail says so.
+
+**Brief kind.** `kind: "brief"` on the send. The turn start keeps the stamps that stop the turn
+being read as a human's (`_archSentAt`, `NoteArchSend`) but skips the one `my_requests` reads
+as "the arch answered" and skips `RecordAssignment`.
+
+**Answer.** On the tick, one delivered request at a time (each at most every 20 s): when the
+target is not busy, `LastReply(target, since delivery)` — the lookup recurring cards already
+use, local transcript or the peer transcript route — is stored as `Answer` (first 4000
+characters). The relay to the asker is the same send path with kind brief, attempt id
+`<request id>:answer`, `requireArmed: false`, claimed override (the Operator approved a request
+from that agent; its answer belongs in that chat). Busy → waits; 12 hours → gives up, shown.
+
+**The asker's machine.** The decision push gains `mode`, `delivery`, `deliveryDetail`,
+`targetLabel`, `answer`; the hub pushes again whenever that set changes (a signature on the
+row). An older peer answers "already decided", which the hub already treats as settled.

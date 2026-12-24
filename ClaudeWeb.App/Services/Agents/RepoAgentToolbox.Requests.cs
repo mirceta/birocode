@@ -72,7 +72,7 @@ public sealed partial class RepoAgentToolbox
             rows.Add(RequestView.Row(row));
         }
         return new ToolOutcome(true, "recorded",
-            $"{recorded} task(s) recorded for the Operator, {tasks.Count - recorded} already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD — no arch rewrite, no goal conversation — when that agent is free. my_requests shows each task's delivery state (waiting / delivered / needs re-confirm / failed). The other agent's reply is not passed back to you yet: say in the brief where it should leave its result.",
+            $"{recorded} task(s) recorded for the Operator, {tasks.Count - recorded} already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD — no arch rewrite, no goal conversation — when that agent is free. my_requests shows each task's delivery state (waiting / delivered / needs re-confirm / failed). When that agent's turn ends, its final reply is stored on the request (my_requests → answer) and sent to you as one message tagged with the request id — say in the brief what the reply should contain.",
             new { group, requests = rows, pendingForYou = env.Requests.PendingCount(repoId) });
     }
 
@@ -93,6 +93,7 @@ public sealed partial class RepoAgentToolbox
                 id = r.Id, title = r.Title, text = r.Text, probe = r.Probe, ifFits = r.IfFits, ifNone = r.IfNone, meanwhile = r.Meanwhile,
                 createdAt = r.CreatedAt, status, decidedAt = r.DecidedAt, decidedBy = r.DecidedBy, mode = r.Mode,
                 to = r.To, group = r.GroupId, delivery = r.Delivery, deliveryDetail = r.DeliveryDetail,
+                answer = r.Answer, answerAt = r.AnswerAt,
                 meaning = r.Mode == AgentRequestStore.ModeSend ? DeliveryMeaning(r.Delivery) : StatusMeaning(status),
             };
         }).Where(x => includeDecided || x.status == AgentRequestStore.Pending).ToList();
@@ -118,7 +119,7 @@ public sealed partial class RepoAgentToolbox
     public static string DeliveryMeaning(string? delivery) => delivery switch
     {
         AgentRequestStore.DeliveryWaiting => "approved; the brief waits for the other agent to be free and is then delivered word for word",
-        AgentRequestStore.DeliveryDelivered => "the other agent received your brief word for word; its reply is not passed back to you automatically",
+        AgentRequestStore.DeliveryDelivered => "the other agent received your brief word for word; when its turn ends its reply appears here as `answer` and is sent to you as one message",
         AgentRequestStore.DeliveryReconfirm => "approved, but the Operator must confirm the delivery again (the target changed, is in use by the Operator, or too much time passed)",
         AgentRequestStore.DeliveryFailed => "approved, but the delivery failed — see deliveryDetail; the Operator can retry it",
         AgentRequestStore.DeliveryCancelled => "the Operator cancelled the delivery; the brief was not sent",
@@ -148,6 +149,7 @@ public static class RequestView
         to = r.To, brief = r.Brief, groupId = r.GroupId, isTask = r.IsTask,
         targetLabel = r.TargetLabel, targetBranch = r.TargetBranch,
         delivery = r.Delivery, deliveryDetail = r.DeliveryDetail, deliveryAt = r.DeliveryAt,
+        answer = r.Answer, answerAt = r.AnswerAt, answerRelay = r.AnswerRelay, answerRelayDetail = r.AnswerRelayDetail,
     };
 
     public static string When(long at, long now)

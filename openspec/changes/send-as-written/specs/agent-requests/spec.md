@@ -50,3 +50,43 @@ not been delivered.
 #### Scenario: Cancel
 - **WHEN** the Operator cancels a waiting request
 - **THEN** it is never delivered and shows as cancelled
+
+### Requirement: A brief is delivered at most once per confirmation
+Every delivery attempt of a send-as-written request SHALL carry an attempt id made of the
+request id and the Operator's last confirmation. A harness that started a turn for an attempt
+id SHALL remember it across restarts and SHALL answer a second send with the same id as
+already delivered without starting another turn. A re-confirmation by the Operator is a new
+attempt. A peer that predates attempt ids SHALL keep working as before.
+
+#### Scenario: The same attempt arrives twice
+- **WHEN** a peer receives a send whose attempt id it already started a turn for
+- **THEN** it starts no turn and answers that the brief was already delivered
+
+#### Scenario: A lost answer from another machine
+- **WHEN** a delivery to another machine times out and the harness tries the same attempt again
+- **THEN** the agent on that machine has received the brief exactly once
+
+### Requirement: A brief is not an arch answer
+A delivered brief SHALL NOT mark the receiving agent's own requests as answered by the arch
+and SHALL NOT be recorded as an arch assignment of that agent's branch. The turn it starts
+SHALL still not count as a turn by the human.
+
+#### Scenario: The receiver has its own approved request
+- **WHEN** a brief is delivered to an agent that has an approved request of its own
+- **THEN** that request does not show as answered because of the brief
+
+### Requirement: The answer comes back to the asker
+After a brief is delivered and the receiving agent's turn has ended, the harness SHALL read
+that agent's reply, store it on the request and show it on the Requests tab and in
+`my_requests`. The harness SHALL then deliver the reply to the asking agent as one message,
+marked as the answer to that request, when the asking agent is free; a busy asker SHALL make
+it wait. The reply SHALL be delivered at most once. The asker's machine SHALL receive the
+delivery state and the answer of its request, so `my_requests` there shows them.
+
+#### Scenario: The receiver replies
+- **WHEN** the receiving agent's turn ends with a reply
+- **THEN** the request shows the reply, and the asking agent receives it as one message naming the request
+
+#### Scenario: The asker is busy
+- **WHEN** the reply is ready while the asking agent is mid-turn
+- **THEN** the reply waits and is delivered when the asking agent is free

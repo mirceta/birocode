@@ -9,9 +9,17 @@
 - [x] 1.7 Unit tests; `dotnet test`, `npm test`, both bundles, `openspec validate --strict`.
 - [x] 1.8 Isolated harness with a fake CLI: a brief delivered to a free agent; a busy agent waits then gets it.
 
-## 2. Later slices (not in this change's code yet)
+## 2. Other machines and the answer
 
-- [ ] 2.1 Peer contract: request id + at-most-once on the peer send route, a kind that skips the arch "answered" stamp, a reply lookup.
-- [ ] 2.2 The approve card in the asking agent's dock.
-- [ ] 2.3 The answer stored on the row and passed back to the asker.
+- [x] 2.1 Peer contract: attempt id + at-most-once ledger on the turn start, kind `brief` (no "answered" stamp, no assignment), the reply lookup; older peers keep working.
+- [x] 2.3 The answer stored on the request, shown, relayed once to the asker; delivery state and answer pushed to the asker's machine.
+
+## 3. Where the Operator and the agents see it
+
+- [ ] 2.2 The approve card in the asking agent's dock (embedded dock chat included).
 - [ ] 2.4 Babysitter state word in `my_peers`.
+
+## 4. Measurement
+
+- [ ] 4.1 The 47 self-verified loop records: did the "done" hold? Reported as a table.
+- [ ] 4.2 Understanding app: the Final plan tab shows what is built.
