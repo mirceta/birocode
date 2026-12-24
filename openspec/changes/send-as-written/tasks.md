@@ -17,7 +17,7 @@
 ## 3. Where the Operator and the agents see it
 
 - [ ] 2.2 The approve card in the asking agent's dock (embedded dock chat included).
-- [ ] 2.4 Babysitter state word in `my_peers`.
+- [x] 2.4 Babysitter state word in `my_peers`.
 
 ## 4. Measurement
 

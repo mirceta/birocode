@@ -76,6 +76,10 @@ public sealed class RepoAgentToolsService : IHostedService
             // depends on the arch at construction; the arch reads its snapshot and cached describes only.
             Peers = () => (services?.GetService(typeof(Arch.ArchAgentService)) as Arch.ArchAgentService)?.PeerFleet(),
             ArchSentAt = repoId => (services?.GetService(typeof(Arch.ArchAgentService)) as Arch.ArchAgentService)?.ArchSentAt(repoId),
+            // The Babysitter's stored report (openspec send-as-written): read only, resolved lazily.
+            PeerStates = () => (services?.GetService(typeof(Babysitter.BabysitterService)) as Babysitter.BabysitterService)?.LastReport is { } rep
+                ? new PeerStates(rep.At, rep.Rows.Select(r => new PeerState(r.Machine, r.RepoId, r.State, r.Note, r.Since)).ToList())
+                : null,
             // Subagents (openspec repo-agent-subagents), resolved lazily like the arch.
             SubagentsFactory = () => services?.GetService(typeof(RepoSubagentService)) as RepoSubagentService,
             MainSession = id => (services?.GetService(typeof(MainConversationStore)) as MainConversationStore)?.Get(id),

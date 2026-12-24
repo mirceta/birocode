@@ -90,3 +90,18 @@ delivery state and the answer of its request, so `my_requests` there shows them.
 #### Scenario: The asker is busy
 - **WHEN** the reply is ready while the asking agent is mid-turn
 - **THEN** the reply waits and is delivered when the asking agent is free
+
+### Requirement: my_peers shows what each agent is doing
+`my_peers` SHALL show, for every agent the Babysitter's last report covers, the Babysitter's
+state word (working, question, error, capped, waiting-send, stuck, finished, idle), its
+one-line note and since when, and SHALL say when that report was made. It SHALL be read from
+the stored report only: no agent is prompted and no machine is called for it. An agent the
+report does not cover SHALL show no state rather than a guessed one.
+
+#### Scenario: A stuck peer
+- **WHEN** an agent calls `my_peers` and the last Babysitter report says a peer is stuck
+- **THEN** that peer's row carries the state "stuck" with the note, and the answer says how old the report is
+
+#### Scenario: No report yet
+- **WHEN** the Babysitter has not made a report on this harness
+- **THEN** `my_peers` answers as before and says no state is known

@@ -279,4 +279,60 @@ public sealed class SendAsWrittenTests : IDisposable
         Assert.Empty(store.AnswersToRelay());
         Assert.Equal("ok", Store().Get(a.Id)!.Answer);          // survives a restart
     }
+
+    // ---- my_peers: what each agent is doing ----------------------------------------------------
+
+    private RepoAgentToolbox PeersToolbox(PeerStates? states) =>
+        new(new TaskGraphService(new Logger(), Path.Combine(_dir, "graph2")), (src, repo) => src is null ? repo + "#1" : src + "/" + repo, () => _now)
+        {
+            Environment = new RepoAgentEnvironment
+            {
+                Repo = id => id == "r-prg" ? new RepoFacts("r-prg", "prg", Path.Combine(_dir, "prg"), "prg#1") : null,
+                Machine = "spacex",
+                Peers = () => new[]
+                {
+                    new PeerMachine("spacex", true, true, "ok", null, "1", false, true, true, true, Array.Empty<PeerRepoRow>(), new[]
+                    {
+                        new PeerAgent("spacex", true, "r-prg", "prg", "prg#1", null, "main", false, "available", null, "none", null, true),
+                        new PeerAgent("spacex", true, "r-web", "web", "web#1", null, "main", false, "available", null, "none", null, true),
+                    }),
+                    new PeerMachine("MONSTER", false, true, "ok", null, "1", false, true, true, true, Array.Empty<PeerRepoRow>(), new[]
+                    {
+                        new PeerAgent("MONSTER", false, "r-api", "api", "api#1", null, "main", false, "available", null, "none", null, true),
+                    }),
+                },
+                PeerStates = states is null ? null : () => states,
+            },
+        };
+
+    [Fact]
+    public void My_peers_carries_the_babysitters_state_for_the_agents_its_report_covers()
+    {
+        var report = new PeerStates(_now - 4 * 60000, new[]
+        {
+            new PeerState("spacex", "r-web", "stuck", "no output for 22 min", _now - 22 * 60000),
+            new PeerState("monster", "r-api", "question", "asks which branch", _now - 60000),   // machine labels match without case
+        });
+        var o = PeersToolbox(report).MyPeers("r-prg");
+        Assert.True(o.Ok);
+        Assert.Contains("4 min ago", o.Detail);
+        var data = JsonSerializer.SerializeToElement(o.Data);
+        Assert.Equal(_now - 4 * 60000, data.GetProperty("statesAt").GetInt64());
+        var agents = data.GetProperty("machines").EnumerateArray().SelectMany(m => m.GetProperty("agents").EnumerateArray()).ToDictionary(a => a.GetProperty("repoId").GetString()!);
+        Assert.Equal("stuck", agents["r-web"].GetProperty("state").GetString());
+        Assert.Equal("no output for 22 min", agents["r-web"].GetProperty("stateNote").GetString());
+        Assert.Equal("question", agents["r-api"].GetProperty("state").GetString());
+        Assert.Equal(JsonValueKind.Null, agents["r-prg"].GetProperty("state").ValueKind);   // not covered: no guess
+    }
+
+    [Fact]
+    public void My_peers_without_a_report_answers_as_before_and_says_no_state_is_known()
+    {
+        var o = PeersToolbox(null).MyPeers("r-prg");
+        Assert.True(o.Ok);
+        Assert.Contains("is not known", o.Detail);
+        var data = JsonSerializer.SerializeToElement(o.Data);
+        Assert.Equal(JsonValueKind.Null, data.GetProperty("statesAt").ValueKind);
+        Assert.All(data.GetProperty("machines").EnumerateArray().SelectMany(m => m.GetProperty("agents").EnumerateArray()), a => Assert.Equal(JsonValueKind.Null, a.GetProperty("state").ValueKind));
+    }
 }
