@@ -21,6 +21,7 @@ import { apiGet, apiPost } from '../api/client';
 import { useChat } from '../context/ChatContext';
 import { useDock } from '../context/DockContext';
 import { useFeature } from '../context/UiModeContext';
+import RequestApprovals from '../components/chat/RequestApprovals';
 import useQueueLoopStatus from '../hooks/useQueueLoopStatus';
 import { useT } from '../i18n/LanguageContext';
 import '../components/chat/chat.css';
@@ -110,6 +111,7 @@ export default function Chat({
   const queueLoop = embedded ? queueLoopProp : polledQueueLoop;
 
   const showContextMeter = useFeature('contextMeter');
+  const showRequestApprovals = useFeature('requestApprovals');
   const showDualChat = useFeature('dualChat');
   const showBrowserMode = useFeature('browserMode');
   const showUnderstanding = useFeature('understandingPanel');
@@ -461,6 +463,10 @@ export default function Chat({
           />
         )}
       </div>
+
+      {/* What this agent asked for and the Operator has not decided yet (openspec send-as-written):
+          the same card in the main chat and in an embedded dock chat. Nothing waiting = nothing shown. */}
+      {showRequestApprovals && !composerOnly && activeRepoId && <RequestApprovals repoId={activeRepoId} />}
 
       <ChatInput
         value={draft}

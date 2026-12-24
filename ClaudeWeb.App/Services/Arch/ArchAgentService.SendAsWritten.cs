@@ -39,6 +39,20 @@ public sealed partial class ArchAgentService
         return sb.ToString();
     }
 
+    /// <summary>The requests that wait for the Operator (the approve card in an agent's chat): pending
+    /// ones, and approved send-as-written ones whose brief or answer is not through yet.</summary>
+    public object OpenAgentRequestsView()
+    {
+        var rows = (_agentRequests?.All() ?? Array.Empty<AgentRequestStore.AgentRequest>()).Where(NeedsOperator).OrderBy(r => r.CreatedAt).Select(RequestView.Row).ToList();
+        return new { hub = SelfLabel, gateOpen = _gate.Enabled, requests = rows };
+    }
+
+    public static bool NeedsOperator(AgentRequestStore.AgentRequest r) =>
+        r.Status == AgentRequestStore.Pending
+        || (r.Status == AgentRequestStore.Approved && r.Mode == AgentRequestStore.ModeSend
+            && (r.Delivery is AgentRequestStore.DeliveryWaiting or AgentRequestStore.DeliveryReconfirm or AgentRequestStore.DeliveryFailed
+                || (r.Delivery == AgentRequestStore.DeliveryDelivered && r.Answer is not null && r.AnswerRelay == AgentRequestStore.RelayFailed)));
+
     /// <summary>The attempt id of a delivery (openspec send-as-written): the request and the
     /// Operator's last confirmation. Tick retries keep it; a re-confirmation makes a new one.</summary>
     public static string BriefAttemptId(AgentRequestStore.AgentRequest r) => $"{r.Id}:{r.ConfirmedAt ?? r.DecidedAt ?? 0}";

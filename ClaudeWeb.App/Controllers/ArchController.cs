@@ -683,6 +683,16 @@ public class ArchController : ControllerBase
         return Ok(_arch.AgentRequestsView());
     }
 
+    /// <summary>What waits for the Operator, for the approve card in an agent's chat (openspec
+    /// send-as-written): pending requests, and approved send-as-written ones still on their way. One
+    /// cheap read for every chat on a page — no peer is pulled for it.</summary>
+    [HttpGet("requests/open")]
+    public IActionResult OpenRequests()
+    {
+        _logger.CountRequest();
+        return Ok(_arch.OpenAgentRequestsView());
+    }
+
     /// <summary>Approve: the request is posted into the Operator-facing arch conversation (now, or on
     /// the next engine tick when the arch is mid-turn). Gated like a send — it starts an arch turn.</summary>
     public sealed record ApproveRequestBody(bool? Drive = null, int? MaxIterations = null, string? Mode = null);

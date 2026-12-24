@@ -105,3 +105,25 @@ report does not cover SHALL show no state rather than a guessed one.
 #### Scenario: No report yet
 - **WHEN** the Babysitter has not made a report on this harness
 - **THEN** `my_peers` answers as before and says no state is known
+
+### Requirement: The Operator can approve in the asking agent's chat
+A repo agent's chat SHALL show, above the composer, every request of that agent that waits
+for the Operator, both on the full chat page and in the embedded dock chat on the Dashboard: the
+pending ones, and the approved send-as-written ones whose delivery is waiting, needs a
+re-confirm or failed. For a task it SHALL show the recipient, let the Operator read the brief,
+and offer "Send as written" and "Dismiss"; for a plain request "Approve → arch chat" and
+"Dismiss"; for one on the way its delivery state with the same actions as the Requests tab.
+With nothing waiting it SHALL show nothing. All chats on a page SHALL share one request to
+the harness for this, made only while the page is visible. The card is an Advanced-mode feature.
+
+#### Scenario: A task appears where the Operator is
+- **WHEN** the agent the Operator is chatting with records a task for another agent
+- **THEN** a card with the recipient and "Send as written" appears above that chat's composer within seconds
+
+#### Scenario: Approving from the dock
+- **WHEN** the Operator clicks "Send as written" on the card in an embedded dock chat
+- **THEN** the brief is delivered as from the Requests tab, and the card shows its delivery state until it is delivered
+
+#### Scenario: Nothing waits
+- **WHEN** the agent has no request waiting for the Operator
+- **THEN** the chat shows no card
