@@ -21,5 +21,14 @@
 
 ## 4. Measurement
 
-- [ ] 4.1 The 47 self-verified loop records: did the "done" hold? Reported as a table.
-- [ ] 4.2 Understanding app: the Final plan tab shows what is built.
+- [x] 4.1 The self-verified loop records (48 on 2026-12-25): 30 verdicts readable, 21 name an unchecked part; 9 had a later Operator prompt, 4 of them asking whether it was really done. Table in the Understanding app (Final plan · built). The work of the loops was not redone.
+- [x] 4.2 Understanding app: the Final plan tab opens with what is built, the state diagram of one brief, the checks, the gaps and the steps that need the Operator.
+
+## Evidence
+
+- `dotnet test`: 1199 pass (14 new: `SendAsWrittenTests`). `npm test`: 441 pass (3 new: `requestApprovalsModel.test.mjs`). Both bundles built. `openspec validate send-as-written --strict`: valid.
+- Isolated harness (`.preview-test/start-preview.sh`, fake CLI, own data folder, port 5200):
+  free agent → delivered, transcript text equals the brief; busy agent → waiting → delivered on the tick; cancel → never sent;
+  unknown recipient / plain request → refused, still pending; same attempt id twice on `POST /api/arch/peer/send` → second answers `duplicate`, no turn;
+  answer read ~30 s after the receiver's turn and delivered to the asker; Requests tab and the approve card (plain chat, embedded dock chat, hidden in Basic mode, one poll per page) driven headless.
+- Not shown by that harness: a send between two real machines, a peer on an older build, `my_peers` through the MCP route (unit-tested only).
