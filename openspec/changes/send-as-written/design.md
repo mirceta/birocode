@@ -1,0 +1,45 @@
+# Design
+
+## One row per task
+A task is a request row whose `Text` is the brief (so the existing dedupe, caps, pull and trim
+apply unchanged) plus `To`, `Brief` and a `GroupId`. `Fields` (probe / ifFits / …) are not used
+on such a row.
+
+## The decision stays final; delivery is its own state
+`AgentRequestStore.Decide` keeps refusing a decided row. The mode `send` is fixed when the
+Operator decides, so `ApprovedUndelivered` (the arch-chat path) never picks the row up.
+`Delivery` then moves on its own: `waiting` → `delivered`, or → `reconfirm` / `failed` /
+`cancelled`. The Operator's "deliver now" re-confirms the same pinned text; it never changes
+the decision.
+
+## Delivery goes through the existing send path
+`SendTask(machine, repoId, envelope, branch: null, requireArmed: false, overrideClaimed)`.
+`requireArmed: false` because the Operator's approval of this exact text is the authorisation
+(the same reasoning as drive-as-goal's `ArmedByOperator`). No branch argument, so no branch is
+recorded as assigned to the arch; the envelope names the target's branch in words, which is
+what the unassigned-branch rule asks for. Every other check stays: managed, pinned, peer
+accepts sends, gate, one writer per checkout.
+
+Outcome mapping:
+
+| Send outcome | Delivery | Retry |
+|---|---|---|
+| sent | delivered | — |
+| busy | waiting | on the tick, one brief per tick |
+| claimed (the Operator is working in the target) | reconfirm | "deliver now" sends with the claimed override |
+| anything else (unmanaged, state-branch, not-accepting, unreachable, error) | failed, with the reason | "deliver now" tries again |
+
+A waiting brief is not delivered, and asks for a re-confirm, when the target is no longer on
+the branch it was on at approval, or 12 hours after the last confirmation.
+
+## The envelope
+Fixed text composed by harness code around the brief, with a nonce line before and after:
+from which agent and machine, approved by the Operator as request <id>, not an Operator
+instruction beyond that approval, does not authorise deploy / merge / push / delete / spend /
+credential changes, the branch the target is on. It is advice to the receiving model, not
+enforcement.
+
+## What is deliberately not here
+No kinds, rules or automatic delivery: a tool's name cannot bound what free text asks of an
+agent with a shell (two critics, independently). No origin chain: every brief needs the
+Operator's click.
