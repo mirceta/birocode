@@ -39,3 +39,12 @@ automatic delivery, nothing removed.
 - A peer on an older build ignores the attempt id; after a lost answer the Operator should look at that agent before trying again (the delivery detail says so).
 - The answer relay needs the asking agent to be in the arch scope of the deciding harness; otherwise the answer stays on the request and in `my_requests`.
 - Not exercised between two real machines yet; the isolated check used the peer route on one harness.
+
+## Impact
+
+Server: `Services/Agents/AgentRequestStore.cs`, `RepoAgentToolbox.Requests.cs`, `RepoAgentToolbox.Peers.cs`,
+`RepoAgentMcpServer.cs`, `RepoAgentToolsService.cs`; new `Services/Arch/ArchAgentService.SendAsWritten.cs`
+and `BriefLedger.cs`; `ArchAgentService.cs` (send options, turn start), `ArchAgentService.Requests.cs`,
+`FleetClient.cs`; `Controllers/ArchController.cs`, `ArchPeerController.cs`; `Services/Autopilot/AutopilotService.cs` (tick).
+Client: `client/src/manage/AgentRequests.jsx`; new `client/src/components/chat/RequestApprovals.jsx` in `pages/Chat.jsx`.
+Both approve modes that exist today are unchanged.
