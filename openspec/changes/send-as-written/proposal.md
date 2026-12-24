@@ -28,24 +28,14 @@ automatic delivery, nothing removed.
   working in, or 12 hours, ask for one click to **deliver now**.
 - The row, the Requests tab and `my_requests` show that state.
 
-## Not in this change (later slices of the same plan)
+## Also in this change (added after the first slice)
+- At most once per confirmation: an attempt id on the send, remembered by the harness that starts the turn.
+- A brief is not an arch answer: no "answered" stamp, no branch assignment.
+- The receiving agent's reply is stored on the request, shown, pushed to the asker's machine and passed to the asker as one message.
+- The approve card above the asking agent's composer (full chat and embedded dock chat).
+- The Babysitter's state word in `my_peers`.
 
-The approve card in the asking agent's dock; storing the other agent's reply and passing it
-back; the hardened peer contract (request id on the peer send route, at-most-once, a reply
-lookup); a Babysitter state word in `my_peers`.
-
-## Known limits of this slice
-
-- The brief is sent with the arch's actor stamp, so on the receiving harness `my_requests`
-  may show an unrelated approved request of the receiver as "answered". Fixed by the peer
-  contract slice.
-- A requester on a peer can only use `tasks` once that peer runs this build.
-- The answer still reaches the asker only if the other agent is told to report (the envelope
-  says its reply is not relayed yet).
-
-## Impact
-
-`Services/Agents/AgentRequestStore.cs`, `RepoAgentToolbox.Requests.cs`, `RepoAgentMcpServer.cs`;
-new `Services/Arch/ArchAgentService.SendAsWritten.cs`; `ArchAgentService.Requests.cs` (pull
-parser); `Controllers/ArchController.cs`; `Services/Autopilot/AutopilotService.cs` (tick);
-`client/src/manage/AgentRequests.jsx`. Both approve modes that exist today are unchanged.
+## Known limits
+- A peer on an older build ignores the attempt id; after a lost answer the Operator should look at that agent before trying again (the delivery detail says so).
+- The answer relay needs the asking agent to be in the arch scope of the deciding harness; otherwise the answer stays on the request and in `my_requests`.
+- Not exercised between two real machines yet; the isolated check used the peer route on one harness.
