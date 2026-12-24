@@ -16,8 +16,16 @@ import './agentRequests.css';
 
 const POLL_MS = 5000;
 
-function Row({ r, goal, now, busy, onApprove, onApproveGoal, onDismiss, t }) {
+// Send as written (openspec send-as-written): the request names its recipient and carries the
+// exact text for it. Approving it that way has the harness deliver the text word for word — no
+// arch turn. The delivery then has its own state beside the (final) decision.
+const OPEN_DELIVERY = ['waiting', 'reconfirm', 'failed'];
+export const onTheWay = (r) => r.status === 'approved' && r.mode === 'send' && OPEN_DELIVERY.includes(r.delivery);
+
+function Row({ r, goal, now, busy, onApprove, onApproveGoal, onDismiss, onSend, onDeliver, onCancel, t }) {
   const pending = r.status === 'pending';
+  const task = !!r.isTask;
+  const sent = r.mode === 'send';
   const [open, setOpen] = useState(pending);
   const long = (r.text || '').length > 280;
   const text = open || !long ? r.text : `${r.text.slice(0, 280)}…`;
@@ -30,11 +38,23 @@ function Row({ r, goal, now, busy, onApprove, onApproveGoal, onDismiss, t }) {
         <span className="rq__when" title={new Date(r.createdAt).toLocaleString()}>{ago(now - r.createdAt)} {t('rq.ago')}</span>
         <span className={`rq__status rq__status--${r.status}`} data-rq-badge={r.id}>
           {t(`rq.status.${r.status}`)}
-          {r.status === 'approved' && (r.mode === 'goal'
+          {r.status === 'approved' && (sent
+            ? ''
+            : r.mode === 'goal'
             ? ` · ${t('rq.goal', { state: goal?.state || 'running' })}`
             : r.deliveredAt ? ` · ${t('rq.delivered')}` : ` · ${t('rq.waiting')}`)}
         </span>
+        {sent && r.delivery && <span className={`rq__delivery rq__delivery--${r.delivery}`} data-rq-delivery={r.id} data-rq-delivery-state={r.delivery}>{t(`rq.delivery.${r.delivery}`)}</span>}
       </header>
+      {task && (
+        <div className="rq__route" data-rq-route={r.id}>
+          <span className="rq__route-who">{r.machine}/{r.agent}</span>
+          <span className="rq__route-arrow">→</span>
+          <span className="rq__route-who rq__route-who--to" data-rq-to={r.id}>{r.targetLabel || r.to}</span>
+          {r.targetBranch && <span className="rq__dim">· {r.targetBranch}</span>}
+          {r.delivery !== 'cancelled' && r.delivery !== 'failed' && <span className="rq__dim">· {t('rq.asWritten')}</span>}
+        </div>
+      )}
       <pre className="rq__text" data-rq-text={r.id}>{text}</pre>
       {(r.probe || r.ifFits || r.ifNone || r.meanwhile) && (
         <dl className="rq__fields" data-rq-fields={r.id}>
@@ -48,15 +68,25 @@ function Row({ r, goal, now, busy, onApprove, onApproveGoal, onDismiss, t }) {
       <footer className="rq__foot">
         {pending ? (
           <>
+            {task && <button type="button" className="rq__btn rq__btn--send" disabled={busy} onClick={() => onSend(r)} data-rq-send={r.id} title={t('rq.sendHint')}>{t('rq.send', { to: r.to })}</button>}
             <button type="button" className="rq__btn rq__btn--approve" disabled={busy} onClick={() => onApprove(r)} data-rq-approve={r.id}>{t('rq.approve')}</button>
             <button type="button" className="rq__btn rq__btn--goal" disabled={busy} onClick={() => onApproveGoal(r)} data-rq-approve-goal={r.id} title={t('rq.goalHint')}>{t('rq.approveGoal')}</button>
             <button type="button" className="rq__btn rq__btn--dismiss" disabled={busy} onClick={() => onDismiss(r)} data-rq-dismiss={r.id}>{t('rq.dismiss')}</button>
-            <span className="rq__hint">{t('rq.pendingHint')}</span>
+            <span className="rq__hint">{task ? t('rq.sendPendingHint') : t('rq.pendingHint')}</span>
+          </>
+        ) : onTheWay(r) ? (
+          <>
+            {r.delivery === 'waiting' && <button type="button" className="rq__btn" disabled={busy} onClick={() => onDeliver(r, false)} data-rq-deliver={r.id}>{t('rq.tryNow')}</button>}
+            {r.delivery === 'failed' && <button type="button" className="rq__btn rq__btn--send" disabled={busy} onClick={() => onDeliver(r, false)} data-rq-deliver={r.id}>{t('rq.retry')}</button>}
+            {r.delivery === 'reconfirm' && <button type="button" className="rq__btn rq__btn--send" disabled={busy} onClick={() => onDeliver(r, true)} data-rq-deliver={r.id}>{t('rq.deliverAnyway')}</button>}
+            <button type="button" className="rq__btn rq__btn--dismiss" disabled={busy} onClick={() => onCancel(r)} data-rq-cancel={r.id}>{t('rq.cancelDelivery')}</button>
+            <span className="rq__hint" data-rq-delivery-detail={r.id}>{r.deliveryDetail}</span>
           </>
         ) : (
           <span className="rq__hint">
             {t('rq.decidedBy', { who: r.decidedBy || '?', when: r.decidedAt ? `${ago(now - r.decidedAt)} ${t('rq.ago')}` : '' })}
             {r.mode === 'goal' && goal && <span data-rq-goal={r.id}> · {t('rq.goalLine', { name: goal.name || goal.conversation || '', n: goal.iterations ?? 0, cap: goal.cap ?? '?' })}</span>}
+            {sent && r.deliveryDetail && <span data-rq-delivery-detail={r.id}> · {r.deliveryDetail}</span>}
             {r.sourceId && !r.decisionSynced && ` · ${t('rq.notSynced')}`}
           </span>
         )}
@@ -107,7 +137,13 @@ export default function AgentRequests() {
   if (!data && !error) return <div className="mg__status rq"><div className="rq__sec">{t('rq.loading')}</div></div>;
   const rows = (data?.requests || []).map((x) => (x && x.request ? { r: x.request, goal: x.goal } : { r: x, goal: null }));
   const pending = rows.filter((x) => x.r.status === 'pending');
-  const decided = rows.filter((x) => x.r.status !== 'pending');
+  const moving = rows.filter((x) => onTheWay(x.r));
+  const decided = rows.filter((x) => x.r.status !== 'pending' && !onTheWay(x.r));
+  const noop = () => {};
+  const acts = {
+    onApprove: (x) => decide(x, 'approve'), onApproveGoal: (x) => decide(x, 'approve', { drive: true }), onDismiss: (x) => setConfirm(x),
+    onSend: (x) => decide(x, 'approve', { mode: 'send' }), onDeliver: (x, override) => decide(x, 'deliver', { override }), onCancel: (x) => decide(x, 'cancel'),
+  };
   const peers = data?.peers || [];
   const howTo = data?.howTo;
 
@@ -125,10 +161,16 @@ export default function AgentRequests() {
         {pending.length === 0
           ? <div className="rq__empty" data-rq-empty>{t('rq.none')}</div>
           : pending.map(({ r, goal }) => (
-            <Row key={r.id} r={r} goal={goal} now={now} busy={busy === r.id} t={t}
-              onApprove={(x) => decide(x, 'approve')} onApproveGoal={(x) => decide(x, 'approve', { drive: true })} onDismiss={(x) => setConfirm(x)} />
+            <Row key={r.id} r={r} goal={goal} now={now} busy={busy === r.id} t={t} {...acts} />
           ))}
       </section>
+
+      {moving.length > 0 && (
+        <section className="rq__sec" data-rq-moving>
+          <h3 className="rq__h3">{t('rq.moving', { n: moving.length })}</h3>
+          {moving.map(({ r, goal }) => <Row key={r.id} r={r} goal={goal} now={now} busy={busy === r.id} t={t} {...acts} />)}
+        </section>
+      )}
 
       {confirm && (
         <div className="rq__modal" role="dialog" data-rq-confirm>
@@ -151,7 +193,7 @@ export default function AgentRequests() {
         </h3>
         {showDecided && (decided.length === 0
           ? <div className="rq__empty">{t('rq.noneDecided')}</div>
-          : decided.map(({ r, goal }) => <Row key={r.id} r={r} goal={goal} now={now} busy={false} t={t} onApprove={() => {}} onApproveGoal={() => {}} onDismiss={() => {}} />))}
+          : decided.map(({ r, goal }) => <Row key={r.id} r={r} goal={goal} now={now} busy={false} t={t} onApprove={noop} onApproveGoal={noop} onDismiss={noop} onSend={noop} onDeliver={noop} onCancel={noop} />))}
       </section>
 
       <section className="rq__sec">
