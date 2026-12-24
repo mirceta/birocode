@@ -50,7 +50,7 @@
   const stack = (rows, total) => `<div class="stack tall">${rows.map((r) => `<div style="width:${(r[1] / total) * 100}%;background:${r[2]}" title="${r[0]}: ${r[1]}">${r[1]}</div>`).join('')}</div><div class="bleg">${rows.map((r) => `<span><i style="background:${r[2]}"></i>${r[0]} · <b>${r[1]}</b></span>`).join('')}</div>`;
 
   const html =
-    `<section class="panel phead"><div><div class="pn">Built · 25 December · branch feat/send-as-written</div><h2>The whole fast lane is built and tested. It is not live yet.</h2><p class="lead">Eight commits on one branch. Nothing is pushed, merged or deployed: those four steps are yours, listed at the end of this section. The plan below this section is unchanged.</p></div></section>` +
+    `<section class="panel phead"><div><div class="pn">Built · 25 December · branch feat/send-as-written</div><h2>The whole fast lane is built and tested. It is not live yet.</h2><p class="lead">Nothing is pushed, merged or deployed: those four steps are yours, listed at the end of this section. The plan below this section is unchanged.</p></div></section>` +
     panel('What is built, part by part', table(['Part', 'What you see or get', 'State'], PARTS.map((p) => [`<b>${p[0]}</b>`, p[1], P(p[2], p[3])]))) +
     panel('The life of one brief', `${svg}<div id="bStInfo" class="bsinfo"></div>`, 'Click a state. The decision (approve) is final; the delivery has its own state beside it.') +
     panel('How it was checked', table(['Check', 'Result'], [
@@ -85,7 +85,7 @@
       ['Is a separate checker agent justified yet?', 'Not by this data. 4 doubts in 9 is a small sample, and all 4 were about unclear reports, not proven wrong work'],
     ]), 'Not built. It is a suggestion for a later change, outside this branch.') +
     panel('What still needs your word', `<div class="bsteps">${[
-      ['1', 'Push the branch and open a pull request', 'feat/send-as-written, 8 commits'],
+      ['1', 'Push the branch and open a pull request', 'branch feat/send-as-written'],
       ['2', 'Deploy on the hub and try it', 'your usual order: branch → live → you test → merge'],
       ['3', 'Merge', 'after your OK'],
       ['4', 'Update each fleet machine', 'one goal conversation on the arch: every machine pulls main and redeploys; until then hand-overs to that machine work but are not protected against a double delivery'],
