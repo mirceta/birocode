@@ -47,8 +47,8 @@ public static class TrafficLog
                     };
                 var reply = r.Delivery != AgentRequestStore.DeliveryDelivered ? null : r.Answer is null ? "no reply yet" : "replied";
                 list.Add(new Message(r.Id, r.DeliveryAt ?? r.DecidedAt ?? r.CreatedAt, KindBrief, asker, to, r.Title, r.Brief ?? r.Text,
-                    r.Status == AgentRequestStore.Pending ? "pending" : r.Status == AgentRequestStore.Dismissed ? "dismissed" : "operator", r.DecidedBy,
-                    state, r.DeliveryDetail, reply, r.AnswerAt, r.Answer, r.Id));
+                    r.Status == AgentRequestStore.Pending ? "pending" : r.Status == AgentRequestStore.Dismissed ? "dismissed" : r.IsAuto ? "auto" : "operator", r.DecidedBy,
+                    state, r.DeliveryDetail ?? r.AutoNote, reply, r.AnswerAt, r.Answer, r.Id));
                 if (r.Answer is not null)
                     list.Add(new Message(r.Id + ":answer", r.AnswerRelayAt ?? r.AnswerAt ?? r.CreatedAt, KindAnswer, to, asker, r.Title, r.Answer,
                         "with-brief", r.DecidedBy,

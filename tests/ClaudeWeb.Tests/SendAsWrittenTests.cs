@@ -384,4 +384,59 @@ public sealed class SendAsWrittenTests : IDisposable
         Assert.Equal(new[] { ("OTHERHUB/arch", "HUB/api"), ("HUB/arch", "MONSTER/r-x"), ("HUB/arch", "HUB/api") }, tasks.Select(m => (m.From, m.To)));
         Assert.Equal(2, TrafficLog.Build(new[] { answered, silent, waiting, plain }, audit, "HUB", 2).Count);
     }
+
+    // ---- the approval switch -------------------------------------------------------------------
+
+    [Fact]
+    public void The_switch_is_off_by_default_remembers_who_changed_it_and_survives_a_restart()
+    {
+        var store = Store();
+        Assert.False(store.Auto.Enabled);
+        Assert.Equal(AgentRequestStore.DefaultAutoPerHour, store.Auto.MaxPerHour);
+        var on = store.SetAuto(true, 3, "operator");
+        Assert.Equal((true, 3, "operator", _now), (on.Enabled, on.MaxPerHour, on.ChangedBy, on.ChangedAt!.Value));
+        Assert.True(Store().Auto.Enabled);
+        Assert.Equal(60, store.SetAuto(null, 999, "operator").MaxPerHour);   // clamped
+        Assert.False(store.SetAuto(false, null, "operator").Enabled);
+        Assert.False(Store().Auto.Enabled);
+    }
+
+    [Fact]
+    public void Without_approval_a_brief_is_held_by_the_cap_and_by_the_return_leg_rule()
+    {
+        AgentRequestStore.AgentRequest Auto(string id, string asker, string target, long at) =>
+            new(id, null, "HUB", asker, asker, null, "t", at, AgentRequestStore.Approved, DecidedAt: at, DecidedBy: "auto@HUB", Mode: AgentRequestStore.ModeSend,
+                To: target, Brief: "t", TargetSourceId: "self", TargetRepoId: target);
+        var pending = new AgentRequestStore.AgentRequest("p", null, "HUB", "r-a", "a", null, "t", _now, AgentRequestStore.Pending, To: "b", Brief: "t");
+        var hour = AgentRequestStore.AutoWindowMs;
+
+        Assert.Null(AgentRequestStore.AutoRefusal(pending, "self", "r-b", Array.Empty<AgentRequestStore.AgentRequest>(), _now, 2));
+        var two = new[] { Auto("1", "r-a", "r-c", _now - 1000), Auto("2", "r-a", "r-c", _now - 2000) };
+        Assert.Contains("cap was reached", AgentRequestStore.AutoRefusal(pending, "self", "r-b", two, _now, 2));
+        Assert.Null(AgentRequestStore.AutoRefusal(pending, "self", "r-b", two, _now, 3));
+        Assert.Null(AgentRequestStore.AutoRefusal(pending, "self", "r-b", new[] { Auto("1", "r-a", "r-c", _now - hour - 1), Auto("2", "r-a", "r-c", _now - hour - 2) }, _now, 2));   // older than an hour
+
+        // r-b sent an automatic brief to r-a within the hour; now r-a wants to send one back to r-b.
+        var leg = new[] { Auto("9", "r-b", "r-a", _now - 5000) };
+        Assert.Contains("answers an automatic brief", AgentRequestStore.AutoRefusal(pending, "self", "r-b", leg, _now, 6));
+        Assert.Null(AgentRequestStore.AutoRefusal(pending, "self", "r-c", leg, _now, 6));                      // a different receiver is fine
+        // A brief the Operator approved himself is not an automatic one: it neither counts nor blocks.
+        var byHand = leg.Select(r => r with { DecidedBy = "HUB" }).ToArray();
+        Assert.Null(AgentRequestStore.AutoRefusal(pending, "self", "r-b", byHand, _now, 6));
+        Assert.False(byHand[0].IsAuto);
+        Assert.True(leg[0].IsAuto);
+    }
+
+    [Fact]
+    public void The_message_log_says_when_a_brief_went_without_approval()
+    {
+        var auto = new AgentRequestStore.AgentRequest("x1", null, "HUB", "r-a", "a", null, "t", 10, AgentRequestStore.Approved, DecidedAt: 11, DecidedBy: "auto@HUB",
+            Mode: AgentRequestStore.ModeSend, To: "b", Brief: "t", TargetLabel: "HUB/b", Delivery: AgentRequestStore.DeliveryDelivered, DeliveryAt: 12);
+        var hand = auto with { Id = "x2", DecidedBy = "HUB" };
+        var held = new AgentRequestStore.AgentRequest("x3", null, "HUB", "r-a", "a", null, "t", 20, AgentRequestStore.Pending, To: "b", Brief: "t", AutoNote: "the cap was reached");
+        var log = TrafficLog.Build(new[] { auto, hand, held }, Array.Empty<AutopilotAuditLog.Entry>(), "HUB");
+        Assert.Equal("auto", log.Single(m => m.Id == "x1").Approval);
+        Assert.Equal("operator", log.Single(m => m.Id == "x2").Approval);
+        Assert.Equal(("pending", "the cap was reached"), (log.Single(m => m.Id == "x3").Approval, log.Single(m => m.Id == "x3").Detail));
+    }
 }

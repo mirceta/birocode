@@ -86,7 +86,7 @@ public sealed partial class ArchAgentService
     /// <summary>Approve a task request as "send as written": resolve and pin the named agent
     /// and its branch, fix the decision, then try the delivery once. A recipient that cannot be
     /// resolved leaves the request pending, with the reason.</summary>
-    public ToolOutcome ApproveSendAsWritten(string? id)
+    public ToolOutcome ApproveSendAsWritten(string? id, string? decidedBy = null)
     {
         if (_agentRequests is null) return new ToolOutcome(false, "unavailable", "this harness has no request store");
         var row = _agentRequests.Get(id);
@@ -103,7 +103,7 @@ public sealed partial class ArchAgentService
         var view = FindAgentView(sourceId, agent.RepoId);
         var label = view?.Label(SelfLabel) ?? $"{agent.MachineLabel(SelfLabel)}/{row.To}";
 
-        var (decided, err) = _agentRequests.Decide(id, AgentRequestStore.Approved, SelfLabel, mode: AgentRequestStore.ModeSend);
+        var (decided, err) = _agentRequests.Decide(id, AgentRequestStore.Approved, decidedBy ?? SelfLabel, mode: AgentRequestStore.ModeSend);
         if (decided is null) return new ToolOutcome(false, "error", err!);
         var now = Now();
         _agentRequests.Change(decided.Id, r => r with
@@ -111,7 +111,7 @@ public sealed partial class ArchAgentService
             TargetSourceId = sourceId, TargetRepoId = agent.RepoId, TargetLabel = label, TargetBranch = view?.Branch,
             Delivery = AgentRequestStore.DeliveryWaiting, DeliveryDetail = "approved; not sent yet", DeliveryAt = now, ConfirmedAt = now,
         });
-        _logger.Info($"[REQUESTS] request {decided.Id} from {row.Machine}/{row.Agent} approved as send-as-written to {label}");
+        _logger.Info($"[REQUESTS] request {decided.Id} from {row.Machine}/{row.Agent} {(decidedBy is null ? "approved" : "sent WITHOUT approval (switch on)")} as send-as-written to {label}");
         var after = DeliverBrief(decided.Id, overrideClaimed: false) ?? decided;
         PushDecisions();
         return BriefOutcome(after);
@@ -173,11 +173,64 @@ public sealed partial class ArchAgentService
     public void DeliverAgentBriefs()
     {
         if (_agentRequests is null) return;
-        var changed = false;
+        var changed = AutoApproveBriefs();
         if (_agentRequests.BriefsWaiting().FirstOrDefault() is { } next) { DeliverBrief(next.Id, overrideClaimed: false); changed = true; }
         if (CollectOneAnswer()) changed = true;
         if (_agentRequests.AnswersToRelay().FirstOrDefault() is { } relay) { RelayAnswer(relay.Id); changed = true; }
         if (changed) PushDecisions();   // the asker's machine learns where its brief is
+    }
+
+    /// <summary>The approval switch's state for the Requests tab.</summary>
+    public object AutoSendView()
+    {
+        var a = _agentRequests?.Auto ?? new AgentRequestStore.AutoSend();
+        var now = Now();
+        var lastHour = (_agentRequests?.All() ?? Array.Empty<AgentRequestStore.AgentRequest>()).Count(r => r.IsAuto && now - (r.DecidedAt ?? 0) < AgentRequestStore.AutoWindowMs);
+        return new { enabled = a.Enabled, maxPerHour = a.MaxPerHour, changedAt = a.ChangedAt, changedBy = a.ChangedBy, sentLastHour = lastHour };
+    }
+
+    public ToolOutcome SetAutoSend(bool? enabled, int? maxPerHour, string by)
+    {
+        if (_agentRequests is null) return new ToolOutcome(false, "unavailable", "this harness has no request store");
+        var a = _agentRequests.SetAuto(enabled, maxPerHour, by);
+        _logger.Info($"[REQUESTS] approval switch: briefs {(a.Enabled ? "go WITHOUT approval" : "need approval")} (cap {a.MaxPerHour}/agent/hour), set by {by}");
+        return new ToolOutcome(true, a.Enabled ? "on" : "off", a.Enabled ? $"briefs between agents in scope now go without approval, up to {a.MaxPerHour} per asking agent per hour" : "every brief needs your approval again", AutoSendView());
+    }
+
+    /// <summary>Engine tick, with the approval switch on: send up to one pending task without
+    /// approval, looking at a few per tick. One that may not go keeps a note with the reason and
+    /// waits for the Operator.</summary>
+    private bool AutoApproveBriefs()
+    {
+        var store = _agentRequests!;
+        var auto = store.Auto;
+        if (!auto.Enabled || !_gate.Enabled) return false;
+        foreach (var row in store.PendingTasks().Take(5))
+        {
+            string? refusal;
+            try { refusal = AutoRefusalFor(row, auto.MaxPerHour); }
+            catch (Exception ex) { refusal = $"could not be checked: {ex.Message}"; }
+            if (refusal is null)
+            {
+                var o = ApproveSendAsWritten(row.Id, AgentRequestStore.AutoPrefix + SelfLabel);
+                if (o.Ok) return true;                   // one send per tick
+                refusal = o.Detail;
+            }
+            if (row.AutoNote != refusal) store.Change(row.Id, r => r.Status == AgentRequestStore.Pending ? r with { AutoNote = refusal } : r);
+        }
+        return false;
+    }
+
+    private string? AutoRefusalFor(AgentRequestStore.AgentRequest row, int maxPerHour)
+    {
+        var askerInScope = row.SourceId is null ? IsManaged(row.RepoId) : IsManagedFleet(row.SourceId, row.RepoId);
+        if (!askerInScope) return $"{row.Machine}/{row.Agent} is outside the arch's scope";
+        var agent = ResolveAgentRef(null, row.To);
+        if (agent.Error is not null || agent.RepoId is null) return $"cannot tell which agent \"{row.To}\" is";
+        var sourceId = agent.Target.IsSelf ? CollectorService.SelfId : agent.Target.Source!.Id;
+        var targetInScope = agent.Target.IsSelf ? IsManaged(agent.RepoId) : IsManagedFleet(sourceId, agent.RepoId);
+        if (!targetInScope) return $"\"{row.To}\" is outside the arch's scope";
+        return AgentRequestStore.AutoRefusal(row, sourceId, agent.RepoId, _agentRequests!.All(), Now(), maxPerHour);
     }
 
     /// <summary>How long after delivery the harness keeps looking for the receiver's reply.</summary>

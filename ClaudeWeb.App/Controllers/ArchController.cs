@@ -693,6 +693,21 @@ public class ArchController : ControllerBase
         return Ok(_arch.OpenAgentRequestsView());
     }
 
+    public sealed record AutoSendBody(bool? Enabled = null, int? MaxPerHour = null);
+
+    /// <summary>The approval switch (openspec send-as-written): on = briefs between agents in scope go
+    /// without the Operator's approval, within the cap. Gated like every arch action.</summary>
+    [HttpPost("requests/auto-send")]
+    public IActionResult SetAutoSend([FromBody] AutoSendBody? body)
+    {
+        _logger.CountRequest();
+        if (body?.Enabled is null && body?.MaxPerHour is null) return BadRequest(new { error = "enabled (true|false) or maxPerHour is required" });
+        if (body.Enabled == true && GateClosed() is { } closed) return closed;
+        var o = _arch.SetAutoSend(body.Enabled, body.MaxPerHour, "operator");
+        if (!o.Ok) return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = o.Detail });
+        return Ok(new { ok = true, status = o.Status, detail = o.Detail, autoSend = o.Data });
+    }
+
     /// <summary>The message log (openspec send-as-written): every message that went between agents
     /// through this hub. Read-only; built from what the hub already records.</summary>
     [HttpGet("traffic")]

@@ -88,7 +88,7 @@ export default function MessageLog() {
                       <td className="ml__who">{m.to}</td>
                       <td><span className={`ml__kind ml__kind--${m.kind}`}>{t(`ml.kind.${m.kind}`)}</span></td>
                       <td className="ml__what">{what}</td>
-                      <td className="ml__approved">{t(`ml.approval.${m.approval}`)}{m.approvedBy && m.approval === 'operator' ? ` · ${m.approvedBy}` : ''}</td>
+                      <td className={`ml__approved${m.approval === 'auto' ? ' ml__approved--auto' : ''}`} data-ml-approved={m.id}>{t(`ml.approval.${m.approval}`)}{m.approvedBy && m.approval === 'operator' ? ` · ${m.approvedBy}` : ''}</td>
                       <td><span className={`ml__state ml__state--${stateTone(m.state)}`} data-ml-state={m.id}>{m.state}</span></td>
                       <td data-ml-reply={m.id}>{m.reply ? <span className={`ml__state ml__state--${m.reply === 'replied' ? 'ok' : 'wait'}`}>{t(m.reply === 'replied' ? 'ml.replied' : 'ml.noReply')}</span> : <span className="rq__dim">—</span>}</td>
                     </tr>

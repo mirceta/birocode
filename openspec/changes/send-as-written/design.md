@@ -66,3 +66,18 @@ from that agent; its answer belongs in that chat). Busy → waits; 12 hours → 
 **The asker's machine.** The decision push gains `mode`, `delivery`, `deliveryDetail`,
 `targetLabel`, `answer`; the hub pushes again whenever that set changes (a signature on the
 row). An older peer answers "already decided", which the hub already treats as settled.
+
+## The approval switch (the Operator's decision of 2026-12-25)
+
+"What is deliberately not here" above ruled out automatic delivery; two critics had argued that
+free text to an agent with a shell cannot be bounded by a rule. The Operator overrode that after
+using the feature: with a message log he can watch, having to approve every brief brings the
+babysitting back, and he can switch it off again. So automatic delivery exists, as ONE switch,
+off by default, with the bounds that can be enforced in code: both agents in the arch's scope,
+a cap per asking agent per hour (default 6), no return leg of an automatic brief within the hour,
+and every "re-confirm" case unchanged. The critics' point stands as a known limit: the bounds
+limit how much and between whom, not what a brief asks for.
+
+It runs on the engine tick (the same poll that delivers waiting briefs), a few pending tasks
+per tick. The decision is recorded as `auto@<hub>`, which is how the log tells it from the
+Operator's own approval. A task the switch does not let through keeps a note with the reason.

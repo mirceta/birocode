@@ -55,17 +55,44 @@ public sealed class AgentRequestStore
         // The receiving agent's reply, and its way back to the asker: waiting | delivered | failed.
         string? Answer = null, long? AnswerAt = null, string? AnswerRelay = null, string? AnswerRelayDetail = null, long? AnswerRelayAt = null,
         // Hub side, for a row pulled from a peer: the progress last pushed to the asker's machine.
-        string? PushedSig = null)
+        string? PushedSig = null,
+        // Why the approval switch did not let this task through by itself (it then waits for the Operator).
+        string? AutoNote = null)
     {
         /// <summary>What the asker's machine should know beyond the decision.</summary>
         public Progress ProgressView => new(Mode, Delivery, DeliveryDetail, TargetLabel, Answer, AnswerAt);
         public string ProgressSig => Mode != ModeSend ? "" : $"{Delivery}|{DeliveryDetail}|{TargetLabel}|{AnswerAt}";
         /// <summary>A request that names a recipient and the exact text for it.</summary>
         public bool IsTask => !string.IsNullOrWhiteSpace(To) && !string.IsNullOrWhiteSpace(Brief);
+        /// <summary>Approved by the switch, not by the Operator.</summary>
+        public bool IsAuto => DecidedBy is { } by && by.StartsWith(AutoPrefix, StringComparison.Ordinal);
     }
 
     /// <summary>The progress of a send-as-written request, as the hub pushes it to the asker's machine.</summary>
     public sealed record Progress(string? Mode, string? Delivery, string? DeliveryDetail, string? TargetLabel, string? Answer, long? AnswerAt);
+
+    /// <summary>The approval switch (openspec send-as-written): off = the Operator approves every
+    /// brief; on = briefs between agents in scope go by themselves, up to <see cref="MaxPerHour"/>
+    /// per asking agent per hour.</summary>
+    public sealed record AutoSend(bool Enabled = false, int MaxPerHour = DefaultAutoPerHour, long? ChangedAt = null, string? ChangedBy = null);
+    public const int DefaultAutoPerHour = 6;
+    public const string AutoPrefix = "auto@";
+    public const long AutoWindowMs = 3_600_000;
+
+    /// <summary>Why a pending task may NOT be sent without approval, or null when it may. Pure:
+    /// the cap per asking agent per hour, and no return leg of an automatic brief within the hour.
+    /// Scope is the caller's check (it needs the arch's managed set).</summary>
+    public static string? AutoRefusal(AgentRequest row, string targetSourceId, string targetRepoId, IEnumerable<AgentRequest> all, long now, int maxPerHour)
+    {
+        static string Src(string? s) => string.IsNullOrWhiteSpace(s) ? "self" : s;
+        var recent = all.Where(r => r.IsAuto && r.Mode == ModeSend && now - (r.DecidedAt ?? 0) < AutoWindowMs).ToList();
+        var mine = recent.Count(r => Src(r.SourceId) == Src(row.SourceId) && r.RepoId == row.RepoId);
+        if (mine >= maxPerHour) return $"the cap was reached: {mine} brief(s) from this agent went without approval in the last hour (cap {maxPerHour})";
+        var back = recent.FirstOrDefault(r => Src(r.SourceId) == Src(targetSourceId) && r.RepoId == targetRepoId
+            && Src(r.TargetSourceId) == Src(row.SourceId) && r.TargetRepoId == row.RepoId);
+        if (back is not null) return $"it answers an automatic brief from {back.Machine}/{back.Agent} (request {back.Id}) sent within the last hour; two agents replying to each other need you";
+        return null;
+    }
 
     public const string RelayWaiting = "waiting";
     public const string RelayDelivered = "delivered";
@@ -93,7 +120,26 @@ public sealed class AgentRequestStore
     public const int MaxBriefChars = 3000;
     public const int MaxTasksPerRequest = 5;
 
-    private sealed record Persisted(List<AgentRequest> Requests);
+    private sealed record Persisted(List<AgentRequest> Requests, AutoSend? Auto = null);
+    private AutoSend _auto = new();
+
+    public AutoSend Auto { get { lock (_gate) return _auto; } }
+
+    public AutoSend SetAuto(bool? enabled, int? maxPerHour, string by)
+    {
+        lock (_gate)
+        {
+            _auto = new AutoSend(enabled ?? _auto.Enabled, Math.Clamp(maxPerHour ?? _auto.MaxPerHour, 1, 60), _now(), by);
+            Save();
+            return _auto;
+        }
+    }
+
+    /// <summary>Pending tasks, oldest first: what the approval switch looks at.</summary>
+    public IReadOnlyList<AgentRequest> PendingTasks()
+    {
+        lock (_gate) return _rows.Where(r => r.Status == Pending && r.IsTask).OrderBy(r => r.CreatedAt).ToList();
+    }
 
     private static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };
 
@@ -344,6 +390,7 @@ public sealed class AgentRequestStore
             if (!File.Exists(_path)) return;
             var p = JsonSerializer.Deserialize<Persisted>(File.ReadAllText(_path), JsonOpts);
             _rows = p?.Requests?.Where(r => r is { Id.Length: > 0 }).ToList() ?? new List<AgentRequest>();
+            _auto = p?.Auto ?? new AutoSend();
         }
         catch (Exception ex)
         {
@@ -358,7 +405,7 @@ public sealed class AgentRequestStore
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             var tmp = _path + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(new Persisted(_rows), JsonOpts));
+            File.WriteAllText(tmp, JsonSerializer.Serialize(new Persisted(_rows, _auto), JsonOpts));
             File.Move(tmp, _path, overwrite: true);
         }
         catch (Exception ex) { _logger.Error($"[REQUESTS] could not write {_path}: {ex.Message}"); }

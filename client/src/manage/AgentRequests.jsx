@@ -88,6 +88,7 @@ function Row({ r, goal, now, busy, onApprove, onApproveGoal, onDismiss, onSend, 
             <button type="button" className="rq__btn rq__btn--goal" disabled={busy} onClick={() => onApproveGoal(r)} data-rq-approve-goal={r.id} title={t('rq.goalHint')}>{t('rq.approveGoal')}</button>
             <button type="button" className="rq__btn rq__btn--dismiss" disabled={busy} onClick={() => onDismiss(r)} data-rq-dismiss={r.id}>{t('rq.dismiss')}</button>
             <span className="rq__hint">{task ? t('rq.sendPendingHint') : t('rq.pendingHint')}</span>
+            {r.autoNote && <span className="rq__autonote" data-rq-autonote={r.id}>{t('rq.auto.held', { why: r.autoNote })}</span>}
           </>
         ) : onTheWay(r) ? (
           <>
@@ -100,6 +101,7 @@ function Row({ r, goal, now, busy, onApprove, onApproveGoal, onDismiss, onSend, 
           </>
         ) : (
           <span className="rq__hint">
+            {r.auto && <span className="rq__autotag" data-rq-autotag={r.id}>{t('rq.auto.tag')}</span>}
             {t('rq.decidedBy', { who: r.decidedBy || '?', when: r.decidedAt ? `${ago(now - r.decidedAt)} ${t('rq.ago')}` : '' })}
             {r.mode === 'goal' && goal && <span data-rq-goal={r.id}> · {t('rq.goalLine', { name: goal.name || goal.conversation || '', n: goal.iterations ?? 0, cap: goal.cap ?? '?' })}</span>}
             {sent && r.deliveryDetail && <span data-rq-delivery-detail={r.id}> · {r.deliveryDetail}</span>}
@@ -118,6 +120,7 @@ export default function AgentRequests() {
   const [busy, setBusy] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [showDecided, setShowDecided] = useState(false);
+  const [askAuto, setAskAuto] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   // Two views of the same tab: what waits for a decision, and the log of what travelled.
   const [view, setView] = useState(() => { try { return localStorage.getItem('claudeweb_rq_view') === 'log' ? 'log' : 'decide'; } catch { return 'decide'; } });
@@ -166,6 +169,52 @@ export default function AgentRequests() {
   const peers = data?.peers || [];
   const howTo = data?.howTo;
 
+  // The approval switch (openspec send-as-written): on = briefs between agents in scope go without a click.
+  const auto = data?.autoSend;
+  const setAuto = async (body) => {
+    try { await apiPost('/arch/requests/auto-send', body); await load(); }
+    catch (e) { setError(e.message || String(e)); }
+    finally { setAskAuto(false); }
+  };
+  const approvalBar = auto && (
+    <div className={`rq__auto rq__auto--${auto.enabled ? 'on' : 'off'}`} data-rq-auto={auto.enabled ? 'on' : 'off'}>
+      <button type="button" role="switch" aria-checked={!auto.enabled} className="rq__auto-switch" onClick={() => (auto.enabled ? setAuto({ enabled: false }) : setAskAuto(true))} data-rq-auto-switch>
+        <span className="rq__auto-knob" />
+      </button>
+      <div className="rq__auto-text">
+        <b>{auto.enabled ? t('rq.auto.onTitle') : t('rq.auto.offTitle')}</b>
+        <span>{auto.enabled ? t('rq.auto.onLine', { n: auto.maxPerHour, sent: auto.sentLastHour }) : t('rq.auto.offLine')}</span>
+      </div>
+      {auto.enabled && (
+        <label className="rq__auto-cap">{t('rq.auto.cap')}
+          <select value={auto.maxPerHour} onChange={(e) => setAuto({ maxPerHour: Number(e.target.value) })} data-rq-auto-cap>
+            {[...new Set([1, 3, 6, 12, 30, 60, auto.maxPerHour])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+      )}
+      {auto.changedAt && <span className="rq__dim rq__auto-who" data-rq-auto-who>{t('rq.auto.changed', { who: auto.changedBy || '?', when: `${ago(now - auto.changedAt)} ${t('rq.ago')}` })}</span>}
+    </div>
+  );
+  const autoModal = askAuto && (
+    <div className="rq__modal" role="dialog" data-rq-auto-confirm>
+      <div className="rq__modal-box">
+        <p><b>{t('rq.auto.confirmTitle')}</b></p>
+        <table className="rq__auto-table">
+          <tbody>
+            <tr><th>{t('rq.auto.c.goes')}</th><td>{t('rq.auto.c.goesText')}</td></tr>
+            <tr><th>{t('rq.auto.c.stays')}</th><td>{t('rq.auto.c.staysText', { n: auto?.maxPerHour ?? 6 })}</td></tr>
+            <tr><th>{t('rq.auto.c.not')}</th><td>{t('rq.auto.c.notText')}</td></tr>
+            <tr><th>{t('rq.auto.c.see')}</th><td>{t('rq.auto.c.seeText')}</td></tr>
+          </tbody>
+        </table>
+        <div className="rq__modal-actions">
+          <button type="button" className="rq__btn rq__btn--dismiss" onClick={() => setAuto({ enabled: true })} data-rq-auto-yes>{t('rq.auto.yes')}</button>
+          <button type="button" className="rq__btn" onClick={() => setAskAuto(false)} data-rq-auto-no>{t('rq.cancel')}</button>
+        </div>
+      </div>
+    </div>
+  );
+
   const switcher = (
     <div className="rq__views" role="tablist" data-rq-views>
       <button type="button" role="tab" aria-selected={view === 'decide'} className={`rq__view${view === 'decide' ? ' rq__view--on' : ''}`} onClick={() => pickView('decide')} data-rq-view="decide">{t('rq.view.decide')}{pending.length > 0 ? ` · ${pending.length}` : ''}</button>
@@ -178,7 +227,10 @@ export default function AgentRequests() {
         <section className="rq__sec">
           <div className="rq__headline"><h2 className="rq__h">{t('ml.title', { hub: data?.hub || '' })}</h2>{switcher}</div>
           <p className="rq__lead">{t('ml.lead')}</p>
+          {error && <div className="rq__err" data-rq-error>{error}</div>}
+          {approvalBar}
         </section>
+        {autoModal}
         <MessageLog />
       </div>
     );
@@ -194,6 +246,8 @@ export default function AgentRequests() {
         </div>
         <p className="rq__lead">{t('rq.lead')}</p>
         {error && <div className="rq__err" data-rq-error>{error}</div>}
+        {approvalBar}
+        {autoModal}
         {data && data.available === false && <div className="rq__err">{t('rq.unavailable')}</div>}
         {data && data.gateOpen === false && <div className="rq__warn" data-rq-gate-closed>{t('rq.gateClosed')}</div>}
         {pending.length === 0

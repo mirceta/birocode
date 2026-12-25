@@ -151,3 +151,33 @@ other machine.
 #### Scenario: An arch task
 - **WHEN** the arch sent a task to a repo agent from a goal conversation
 - **THEN** the log shows a row from the arch to that agent with the task text
+
+### Requirement: The Operator can switch approval off for briefs
+The Repo Agent Requests tab SHALL carry one switch, off by default, that lets briefs between
+agents go without the Operator's approval. While it is on, the harness SHALL approve a pending
+task by itself and deliver it as written when all of these hold: the asking agent and the
+receiving agent are both in the arch's scope; the asking agent has had fewer automatic sends in
+the last hour than the cap shown beside the switch; and the brief is not the return leg of an
+automatic brief the receiving agent sent to the asking agent within the last hour. A task that
+fails one of these SHALL stay pending for the Operator with the reason shown on its card.
+Everything that asks for a re-confirm of a delivery SHALL keep asking. A message sent this way
+SHALL be recorded and shown as sent without approval, never as approved by the Operator. The
+tab SHALL show who changed the switch and when, and turning it on SHALL ask for a confirmation
+that names what it allows. Requests to the arch without a recipient SHALL keep needing the
+Operator.
+
+#### Scenario: Approval off, a normal brief
+- **WHEN** the switch is on and an agent in scope records a task for another agent in scope
+- **THEN** the brief is delivered without a click, and the message log shows it as sent without approval
+
+#### Scenario: Too many in an hour
+- **WHEN** an agent has reached the cap of automatic sends in the last hour
+- **THEN** its next task stays pending and its card says the cap was reached
+
+#### Scenario: Two agents answering each other
+- **WHEN** agent B, having just received an automatic brief from agent A, records a task back to A
+- **THEN** that task stays pending for the Operator
+
+#### Scenario: Switched back
+- **WHEN** the Operator turns the switch off
+- **THEN** every task recorded from then on waits for approval again

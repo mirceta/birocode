@@ -106,3 +106,23 @@
 .ml__cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
 .ml__cols h4 { margin: 0 0 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-muted, #9aa); }
 .ml__foot { font-size: 12px; margin-top: 8px; }
+
+/* The approval switch (openspec send-as-written): green = you approve, red = agents send without you. */
+.rq__auto { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid #3fb950; background: rgba(63, 185, 80, .06); }
+.rq__auto--on { border-color: #e5484d; background: rgba(229, 72, 77, .09); }
+.rq__auto-switch { width: 40px; height: 22px; border-radius: 999px; border: 0; background: #3fb950; position: relative; cursor: pointer; flex: 0 0 auto; padding: 0; }
+.rq__auto--on .rq__auto-switch { background: #777; }
+.rq__auto-knob { position: absolute; top: 2px; left: 20px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
+.rq__auto--on .rq__auto-knob { left: 2px; }
+.rq__auto-text { display: flex; flex-direction: column; flex: 1 1 260px; font-size: 12.5px; }
+.rq__auto-text b { font-size: 13.5px; } .rq__auto--on .rq__auto-text b { color: #e5484d; }
+.rq__auto-text span { color: var(--color-text-muted, #9aa); }
+.rq__auto-cap { font-size: 12px; display: inline-flex; gap: 6px; align-items: center; }
+.rq__auto-cap select { font: inherit; background: transparent; color: inherit; border: 1px solid var(--color-border, #444); border-radius: 6px; padding: 1px 4px; }
+.rq__auto-who { font-size: 12px; }
+.rq__auto-table { border-collapse: collapse; font-size: 12.5px; margin: 6px 0 10px; }
+.rq__auto-table th { text-align: left; vertical-align: top; white-space: nowrap; padding: 4px 10px 4px 0; }
+.rq__auto-table td { padding: 4px 0; }
+.rq__autonote { display: block; width: 100%; font-size: 12px; color: #e3812b; }
+.rq__autotag { color: #e5484d; font-weight: 600; }
+.ml__approved--auto { color: #e5484d; font-weight: 600; }

@@ -30,6 +30,13 @@
 - [x] 5.2 Repo Agent Requests tab: "To decide" / "Message log" switch; tiles, busiest pairs, kind and agent filters, a row per message with arrived / replied, the exact text and the reply on click.
 - [x] 5.3 Tests (1200 server, 444 client), both bundles, headless check on the isolated harness with seeded traffic.
 
+## 6. The approval switch (the Operator's decision of 2026-12-25)
+
+- [x] 6.1 Store: the switch (off by default, cap per asking agent per hour, who changed it and when), `AutoRefusal` (cap, return leg), the note on a held task.
+- [x] 6.2 Tick: with the switch on, a pending task between agents in scope is approved as `auto@<hub>` and delivered; others keep waiting with the reason.
+- [x] 6.3 Requests tab: the switch with a confirmation that names what it allows and what it cannot stop; "sent without approval" on the card and in the message log.
+- [x] 6.4 Tests (1203 server, 444 client); isolated harness: off → nothing moves; on → one brief sent and answered by itself, the capped one, the return leg and the out-of-scope one held with their reasons, a plain request still pending.
+
 ## Evidence
 
 - `dotnet test`: 1199 pass (14 new: `SendAsWrittenTests`). `npm test`: 441 pass (3 new: `requestApprovalsModel.test.mjs`). Both bundles built. `openspec validate send-as-written --strict`: valid.

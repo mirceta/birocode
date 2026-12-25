@@ -112,6 +112,7 @@ public partial class ArchAgentService
             pulledAt = Interlocked.Read(ref _requestsPulledAt),
             requests = rows.Select(RequestRowView).ToList(),
             defaultGoalCap = DefaultGoalCap,
+            autoSend = AutoSendView(),
             pending = rows.Count(r => r.Status == AgentRequestStore.Pending),
             peers,
             howTo = AgentRequestsHowTo(SelfLabel),

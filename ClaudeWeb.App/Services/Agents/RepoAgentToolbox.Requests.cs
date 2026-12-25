@@ -150,6 +150,7 @@ public static class RequestView
         targetLabel = r.TargetLabel, targetBranch = r.TargetBranch,
         delivery = r.Delivery, deliveryDetail = r.DeliveryDetail, deliveryAt = r.DeliveryAt,
         answer = r.Answer, answerAt = r.AnswerAt, answerRelay = r.AnswerRelay, answerRelayDetail = r.AnswerRelayDetail,
+        auto = r.IsAuto, autoNote = r.AutoNote,
     };
 
     public static string When(long at, long now)
