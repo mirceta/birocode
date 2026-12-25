@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ClaudeWeb.Services.Agents;
 using ClaudeWeb.Services.Arch;
+using ClaudeWeb.Services.Autopilot;
 using ClaudeWeb.Services.Logging;
 using ClaudeWeb.Services.TaskGraph;
 using Xunit;
@@ -334,5 +335,53 @@ public sealed class SendAsWrittenTests : IDisposable
         var data = JsonSerializer.SerializeToElement(o.Data);
         Assert.Equal(JsonValueKind.Null, data.GetProperty("statesAt").ValueKind);
         Assert.All(data.GetProperty("machines").EnumerateArray().SelectMany(m => m.GetProperty("agents").EnumerateArray()), a => Assert.Equal(JsonValueKind.Null, a.GetProperty("state").ValueKind));
+    }
+
+    // ---- the message log -----------------------------------------------------------------------
+
+    [Fact]
+    public void The_message_log_lists_briefs_answers_arch_tasks_and_requests_newest_first_without_doubles()
+    {
+        AgentRequestStore.AgentRequest Row(string id, long at, string status, string? mode = null) =>
+            new(id, null, "HUB", "r-prg", "prg#1", "title " + id, "text " + id, at, status, DecidedAt: status == AgentRequestStore.Pending ? null : at + 1, DecidedBy: status == AgentRequestStore.Pending ? null : "HUB", Mode: mode);
+        var answered = Row("b1", 100, AgentRequestStore.Approved, AgentRequestStore.ModeSend) with
+        {
+            To = "web#1", Brief = "do A", TargetLabel = "MONSTER/web#1", Delivery = AgentRequestStore.DeliveryDelivered, DeliveryAt = 110,
+            Answer = "done A", AnswerAt = 150, AnswerRelay = AgentRequestStore.RelayDelivered, AnswerRelayAt = 160,
+        };
+        var silent = Row("b2", 200, AgentRequestStore.Approved, AgentRequestStore.ModeSend) with { To = "web#1", Brief = "do B", TargetLabel = "MONSTER/web#1", Delivery = AgentRequestStore.DeliveryDelivered, DeliveryAt = 210 };
+        var waiting = Row("b3", 300, AgentRequestStore.Pending) with { To = "api#1", Brief = "do C" };
+        var plain = Row("q1", 400, AgentRequestStore.Approved, AgentRequestStore.ModeGoal);
+        AutopilotAuditLog.Entry Sent(long at, string repoId, string name, string text, string phase = "work") =>
+            new(at, repoId, name, text, 1.0, "", ArchAgentService.AuditOutcomeSend, false, 0, ArchAgentService.AuditKind, phase);
+        var audit = new[]
+        {
+            Sent(111, "r-web", "web", TrafficLog.BriefPrefix + "HUB/prg#1 — approved…]\ndo A"),         // the delivery of b1: not a second row
+            Sent(161, "r-prg", "prg", TrafficLog.AnswerPrefix + "b1 — from MONSTER/web#1…]\ndone A"),    // the answer's delivery: not a second row
+            Sent(500, "r-api", "api", "Arch task: run the census"),
+            Sent(510, "src-1/r-x", "MONSTER/r-x", "Arch task to a peer", "fleet:MONSTER"),
+            Sent(520, "r-api", "api", "Task from another hub", "fleet:OTHERHUB"),
+            new(530, "r-api", "api", "", 1.0, "busy", "tool", false, 0, ArchAgentService.AuditKind, "send_task"),   // a tool note, not a message
+        };
+
+        var log = TrafficLog.Build(new[] { answered, silent, waiting, plain }, audit, "HUB");
+        Assert.Equal(new[] { "arch-task", "arch-task", "arch-task", "request", "brief", "brief", "answer", "brief" }, log.Select(m => m.Kind));
+        Assert.Equal(log.OrderByDescending(m => m.At).Select(m => m.Id), log.Select(m => m.Id));
+
+        var b1 = log.Single(m => m.Id == "b1");
+        Assert.Equal(("HUB/prg#1", "MONSTER/web#1", "delivered", "replied"), (b1.From, b1.To, b1.State, b1.Reply));
+        Assert.Equal("do A", b1.Text);
+        Assert.Equal("done A", b1.ReplyText);
+        var a1 = log.Single(m => m.Kind == "answer");
+        Assert.Equal(("MONSTER/web#1", "HUB/prg#1", "delivered", "done A"), (a1.From, a1.To, a1.State, a1.Text));
+        Assert.Equal("no reply yet", log.Single(m => m.Id == "b2").Reply);
+        var b3 = log.Single(m => m.Id == "b3");
+        Assert.Equal(("waiting for approval", "pending", "api#1"), (b3.State, b3.Approval, b3.To));
+        Assert.Null(b3.Reply);
+        var q1 = log.Single(m => m.Kind == "request");
+        Assert.Equal(("HUB/prg#1", "HUB/arch", "driven as a goal"), (q1.From, q1.To, q1.State));
+        var tasks = log.Where(m => m.Kind == "arch-task").ToList();
+        Assert.Equal(new[] { ("OTHERHUB/arch", "HUB/api"), ("HUB/arch", "MONSTER/r-x"), ("HUB/arch", "HUB/api") }, tasks.Select(m => (m.From, m.To)));
+        Assert.Equal(2, TrafficLog.Build(new[] { answered, silent, waiting, plain }, audit, "HUB", 2).Count);
     }
 }

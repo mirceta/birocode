@@ -127,3 +127,27 @@ the harness for this, made only while the page is visible. The card is an Advanc
 #### Scenario: Nothing waits
 - **WHEN** the agent has no request waiting for the Operator
 - **THEN** the chat shows no card
+
+### Requirement: The Operator can read every message that travelled between agents through the hub
+The Repo Agent Requests tab SHALL offer a message log: one row per message that went, or was
+asked to go, from one agent to another through this hub, newest first. It SHALL cover a brief
+sent as written, the answer passed back for it, a task the arch sent to a repo agent (goal
+conversations included), a task that arrived from another machine's arch, and a request an
+agent made to the arch. Each row SHALL show when, from which agent, to which agent, what kind
+it is, who approved it, whether it was delivered, and — for a brief — whether the receiving
+agent replied and whether that reply reached the asker. The Operator SHALL be able to open a
+row to read the exact text and the reply, and to narrow the log by kind and by agent. The log
+SHALL be built from what the hub already records; opening it SHALL prompt no agent and call no
+other machine.
+
+#### Scenario: A brief and its answer
+- **WHEN** a brief was delivered and the receiving agent replied
+- **THEN** the log shows the brief with "replied" and a second row for the answer going back to the asker
+
+#### Scenario: A brief that got no reply
+- **WHEN** a brief was delivered and the receiving agent has not replied
+- **THEN** its row says no reply yet
+
+#### Scenario: An arch task
+- **WHEN** the arch sent a task to a repo agent from a goal conversation
+- **THEN** the log shows a row from the arch to that agent with the task text

@@ -24,6 +24,12 @@
 - [x] 4.1 The self-verified loop records (48 on 2026-12-25): 30 verdicts readable, 21 name an unchecked part; 9 had a later Operator prompt, 4 of them asking whether it was really done. Table in the Understanding app (Final plan · built). The work of the loops was not redone.
 - [x] 4.2 Understanding app: the Final plan tab opens with what is built, the state diagram of one brief, the checks, the gaps and the steps that need the Operator.
 
+## 5. The message log
+
+- [x] 5.1 `TrafficLog.Build` + `GET /api/arch/traffic`: briefs, answers, arch tasks and requests to the arch from the request store and the send audit; no doubles for a brief's own delivery.
+- [x] 5.2 Repo Agent Requests tab: "To decide" / "Message log" switch; tiles, busiest pairs, kind and agent filters, a row per message with arrived / replied, the exact text and the reply on click.
+- [x] 5.3 Tests (1200 server, 444 client), both bundles, headless check on the isolated harness with seeded traffic.
+
 ## Evidence
 
 - `dotnet test`: 1199 pass (14 new: `SendAsWrittenTests`). `npm test`: 441 pass (3 new: `requestApprovalsModel.test.mjs`). Both bundles built. `openspec validate send-as-written --strict`: valid.

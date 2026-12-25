@@ -693,6 +693,15 @@ public class ArchController : ControllerBase
         return Ok(_arch.OpenAgentRequestsView());
     }
 
+    /// <summary>The message log (openspec send-as-written): every message that went between agents
+    /// through this hub. Read-only; built from what the hub already records.</summary>
+    [HttpGet("traffic")]
+    public IActionResult Traffic([FromQuery] int limit = 400)
+    {
+        _logger.CountRequest();
+        return Ok(_arch.TrafficView(limit));
+    }
+
     /// <summary>Approve: the request is posted into the Operator-facing arch conversation (now, or on
     /// the next engine tick when the arch is mid-turn). Gated like a send — it starts an arch turn.</summary>
     public sealed record ApproveRequestBody(bool? Drive = null, int? MaxIterations = null, string? Mode = null);

@@ -66,3 +66,43 @@
 .rq__answer--failed { border-left-color: #e5484d; }
 .rq__answer-head { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; font-size: 12.5px; }
 .rq__text--answer { margin-bottom: 0; }
+
+/* The two views of the tab, and the message log (openspec send-as-written). */
+.rq__views { display: inline-flex; margin-left: auto; border: 1px solid var(--color-border, #444); border-radius: 8px; overflow: hidden; }
+.rq__view { font: inherit; font-size: 12.5px; padding: 4px 12px; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.rq__view + .rq__view { border-left: 1px solid var(--color-border, #444); }
+.rq__view--on { background: #238636; color: #fff; font-weight: 600; }
+.rq__headline { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.ml__tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.ml__tile { border: 1px solid var(--color-border, #333); border-radius: 8px; padding: 8px 10px; }
+.ml__tile b { display: block; font-size: 22px; line-height: 1.1; }
+.ml__tile span { font-size: 12px; color: var(--color-text-muted, #9aa); }
+.ml__tile--ok b { color: #3fb950; } .ml__tile--wait b { color: #d29922; } .ml__tile--bad b { color: #e5484d; }
+.ml__pairs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; font-size: 12.5px; }
+.ml__pair { font: inherit; font-family: ui-monospace, monospace; font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--color-border, #444); background: transparent; color: inherit; cursor: pointer; }
+.ml__pair b { color: #5ea0ef; }
+.ml__bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+.ml__chip { font: inherit; font-size: 12px; padding: 2px 10px; border-radius: 999px; border: 1px solid currentColor; background: transparent; cursor: pointer; opacity: .55; }
+.ml__chip--on { opacity: 1; font-weight: 600; background: rgba(127, 127, 127, .14); }
+.ml__chip--brief, .ml__kind--brief { color: #3fb950; } .ml__chip--answer, .ml__kind--answer { color: #5ea0ef; }
+.ml__chip--arch-task, .ml__kind--arch-task { color: #d29922; } .ml__chip--request, .ml__kind--request { color: #b08ae0; }
+.ml__filter { font: inherit; font-size: 12.5px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--color-border, #444); background: transparent; color: inherit; min-width: 160px; }
+.ml__count { margin-left: auto; font-size: 12px; }
+.ml__scroll { overflow-x: auto; }
+.ml__table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.ml__table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-muted, #9aa); padding: 4px 8px; border-bottom: 1px solid var(--color-border, #333); white-space: nowrap; }
+.ml__table td { padding: 5px 8px; border-bottom: 1px solid rgba(127, 127, 127, .16); vertical-align: top; }
+.ml__row { cursor: pointer; } .ml__row:hover, .ml__row--open { background: rgba(127, 127, 127, .08); }
+.ml__when { white-space: nowrap; color: var(--color-text-muted, #9aa); }
+.ml__who { font-family: ui-monospace, monospace; font-size: 12px; white-space: nowrap; }
+.ml__arrow { color: var(--color-text-muted, #9aa); padding-left: 0 !important; padding-right: 0 !important; }
+.ml__kind { font-size: 11px; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; font-weight: 600; }
+.ml__what { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ml__approved { white-space: nowrap; color: var(--color-text-muted, #9aa); }
+.ml__state { font-size: 11px; text-transform: uppercase; letter-spacing: .03em; padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.ml__state--ok { color: #3fb950; } .ml__state--wait { color: #d29922; } .ml__state--bad { color: #e5484d; } .ml__state--off { color: #999; }
+.ml__detail td { background: rgba(127, 127, 127, .05); }
+.ml__detail-line { margin-bottom: 4px; }
+.ml__cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.ml__cols h4 { margin: 0 0 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-muted, #9aa); }
+.ml__foot { font-size: 12px; margin-top: 8px; }

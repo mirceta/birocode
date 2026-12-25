@@ -47,6 +47,15 @@ public sealed partial class ArchAgentService
         return new { hub = SelfLabel, gateOpen = _gate.Enabled, requests = rows };
     }
 
+    /// <summary>The message log (openspec send-as-written): everything that travelled between agents
+    /// through this hub, from the request store and the send audit. No agent or machine is asked.</summary>
+    public object TrafficView(int limit = 400)
+    {
+        var rows = _agentRequests?.All() ?? Array.Empty<AgentRequestStore.AgentRequest>();
+        var messages = TrafficLog.Build(rows, _audit.Recent(1500), SelfLabel, limit);
+        return new { hub = SelfLabel, at = Now(), messages };
+    }
+
     public static bool NeedsOperator(AgentRequestStore.AgentRequest r) =>
         r.Status == AgentRequestStore.Pending
         || (r.Status == AgentRequestStore.Approved && r.Mode == AgentRequestStore.ModeSend

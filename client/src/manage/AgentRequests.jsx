@@ -3,6 +3,7 @@ import { apiGet, apiPost } from '../api/client';
 import { openAgentHarness, rememberFleet } from '../components/shared/openAgent';
 import { useT } from '../i18n/LanguageContext';
 import { ago } from '../components/taskgraph/cardSections';
+import MessageLog from './MessageLog';
 import './agentRequests.css';
 
 // The Repo Agent Requests tab (openspec repo-agent-requests): every request a repo agent sent
@@ -118,6 +119,9 @@ export default function AgentRequests() {
   const [confirm, setConfirm] = useState(null);
   const [showDecided, setShowDecided] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  // Two views of the same tab: what waits for a decision, and the log of what travelled.
+  const [view, setView] = useState(() => { try { return localStorage.getItem('claudeweb_rq_view') === 'log' ? 'log' : 'decide'; } catch { return 'decide'; } });
+  const pickView = (v) => { setView(v); try { localStorage.setItem('claudeweb_rq_view', v); } catch { /* private mode */ } };
 
   const load = useCallback(async () => {
     try {
@@ -162,12 +166,31 @@ export default function AgentRequests() {
   const peers = data?.peers || [];
   const howTo = data?.howTo;
 
+  const switcher = (
+    <div className="rq__views" role="tablist" data-rq-views>
+      <button type="button" role="tab" aria-selected={view === 'decide'} className={`rq__view${view === 'decide' ? ' rq__view--on' : ''}`} onClick={() => pickView('decide')} data-rq-view="decide">{t('rq.view.decide')}{pending.length > 0 ? ` · ${pending.length}` : ''}</button>
+      <button type="button" role="tab" aria-selected={view === 'log'} className={`rq__view${view === 'log' ? ' rq__view--on' : ''}`} onClick={() => pickView('log')} data-rq-view="log">{t('rq.view.log')}</button>
+    </div>
+  );
+  if (view === 'log') {
+    return (
+      <div className="mg__status rq" data-rq-root>
+        <section className="rq__sec">
+          <div className="rq__headline"><h2 className="rq__h">{t('ml.title', { hub: data?.hub || '' })}</h2>{switcher}</div>
+          <p className="rq__lead">{t('ml.lead')}</p>
+        </section>
+        <MessageLog />
+      </div>
+    );
+  }
+
   return (
     <div className="mg__status rq" data-rq-root>
       <section className="rq__sec">
         <div className="rq__headline">
           <h2 className="rq__h">{t('rq.title', { hub: data?.hub || '' })}</h2>
           <span className="rq__count" data-rq-pending-count>{t('rq.pendingCount', { n: pending.length })}</span>
+          {switcher}
         </div>
         <p className="rq__lead">{t('rq.lead')}</p>
         {error && <div className="rq__err" data-rq-error>{error}</div>}
