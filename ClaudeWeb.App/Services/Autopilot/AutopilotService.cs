@@ -406,6 +406,9 @@ public class AutopilotService : BackgroundService
         catch (Exception ex) { _logger.Error($"[ARCH] agent request sync failed: {ex.Message}"); }
         try { _arch.DeliverAgentRequests(); }
         catch (Exception ex) { _logger.Error($"[ARCH] agent request delivery failed: {ex.Message}"); }
+        // Briefs approved as "send as written" that wait for a busy target (openspec send-as-written): one per tick.
+        try { _arch.DeliverAgentBriefs(); }
+        catch (Exception ex) { _logger.Error($"[ARCH] agent brief delivery failed: {ex.Message}"); }
     }
 
     private void TickRepo(RepositoryRegistry.RepositoryInfo repo, AutopilotConfigStore.Snapshot cfg, IReadOnlyList<PromptClassifier.Routine> routines, long now)

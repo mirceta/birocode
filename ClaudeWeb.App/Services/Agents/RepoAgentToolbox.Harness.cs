@@ -57,6 +57,9 @@ public sealed record RepoAgentEnvironment
     public RepoSubagentService? Subagents => SubagentsFactory?.Invoke();
     /// <summary>repoId → when the arch last sent this agent a prompt (unix ms), for <c>my_requests</c>' answered status (openspec repo-agent-arch-picture).</summary>
     public Func<string, long?>? ArchSentAt { get; init; }
+    /// <summary>The Babysitter's last report, as my_peers shows it (openspec send-as-written): when it was
+    /// made and one state per agent. Read from the stored report — nobody is prompted for it.</summary>
+    public Func<PeerStates?>? PeerStates { get; init; }
 }
 
 public sealed partial class RepoAgentToolbox

@@ -121,7 +121,10 @@ public class RepoAgentMcpServer
             "remove_local_app" => _tools.RemoveLocalApp(repoId, S("app"), B("keepDiscovery")),
             "export_local_apps" => _tools.ExportLocalApps(repoId, S("path"), B("overwrite")),
             "import_local_apps" => _tools.ImportLocalApps(repoId, S("path"), B("replace"), B("dryRun")),
-            "request_arch" => _tools.RequestArch(repoId, S("text"), S("title"), S("probe"), S("ifFits"), S("ifNone"), S("meanwhile")),
+            // tasks (openspec send-as-written): work for named agents, delivered word for word once approved.
+            "request_arch" => TaskList(args["tasks"]) is { } taskList
+                ? _tools.RequestArchTasks(repoId, S("title"), taskList.Select(t => (t?["to"]?.ToString(), t?["brief"]?.ToString())).ToList())
+                : _tools.RequestArch(repoId, S("text"), S("title"), S("probe"), S("ifFits"), S("ifNone"), S("meanwhile")),
             "my_peers" => _tools.MyPeers(repoId, S("repo"), B("sameRepoOnly")),
             "my_requests" => _tools.MyRequests(repoId, args.ContainsKey("includeDecided") ? B("includeDecided") : true),
             "stash_prompt" => _tools.StashPrompt(repoId, S("text"), B("first")),
@@ -226,7 +229,8 @@ public class RepoAgentMcpServer
                 ("dryRun", "boolean", "report only, change nothing (default false)", false))),
         Tool("request_arch",
             "Send a request UP to the arch agent. KNOW WHOM YOU ASK: the arch has no hands — no files, no shell, no machines, no credentials; it cannot provision a machine, run anything, move files itself, or answer within this turn. It CAN list the fleet's agents (machine, repo, branch, availability), read transcripts, send a task to one agent, and remember. So do not ask it FOR things — ask it to find and brief the peer that has them: a peer is an agent like you with full control of its own machine (it checks its disk, services and databases itself). A peer is an agent bound to one repo on one machine. A branch or PR can only be handed to an agent of the same repo; a question about a machine can go to any agent on it. Read my_peers before writing a request, and name the recipient when you can. Fill the structured fields when the request needs a peer: probe = the question for peers, phrased for an agent with a disk and a shell (\"do you have SQL Server with these databases, and is it safe to change C:\\Birokrat on your machine?\"); ifFits = the task for a fitting peer (branch, steps, what done looks like); ifNone = what to send back if nobody fits; meanwhile = what you do now. text stays the free-form request. This only RECORDS the request: the Operator reads it on the Repo Agent Requests tab and approves (the arch then sees it, probes, dispatches) or dismisses it; the arch is NOT woken and nothing comes back in this turn. Any answer arrives later as a prompt tagged arch@<machine> in this dock — never as a tool result — so leave your work in a state a peer can pick up (branch pushed, notes in the repo) and carry on. One request per matter; an identical pending text is not recorded twice; my_requests shows pending | approved | dismissed | answered.",
-            Schema(("text", "string", "the request, in words the arch can act on (≤ 4000 chars)", true),
+            Schema(("text", "string", "the request, in words the arch can act on (≤ 4000 chars). Not needed when you give tasks", false),
+                ("tasks", "array", "USE THIS when you already know WHICH agent should do WHAT: up to 5 items {to, brief}. to = the agent (a handle from my_peers, e.g. SPACEX4/prg#2); brief = the exact text that agent will receive, incl. what done looks like and where to leave the result (≤ 3000 chars). Once the Operator approves, the harness delivers each brief to its agent WORD FOR WORD — no arch rewrite, no goal conversation. For a job that needs someone to decide the next step along the way, use text instead and ask for a goal", false),
                 ("title", "string", "a one-line headline for the Operator's list (≤ 120 chars)", false),
                 ("probe", "string", "the question for peers, for an agent with a disk and a shell: what to check and how to tell it fits", false),
                 ("ifFits", "string", "the task for a fitting peer: branch to take, steps, what done looks like", false),
@@ -314,6 +318,28 @@ public class RepoAgentMcpServer
         ["inputSchema"] = schema,
     };
 
+    /// <summary>The <c>tasks</c> argument as an array; a model that sent it as a JSON string is read too.</summary>
+    private static JsonArray? TaskList(JsonNode? node)
+    {
+        if (node is JsonArray a) return a;
+        if (node is JsonValue v && v.TryGetValue<string>(out var s) && s.TrimStart().StartsWith('['))
+        {
+            try { return JsonNode.Parse(s) as JsonArray; } catch { return null; }
+        }
+        return null;
+    }
+
+    private static JsonObject TaskItemSchema() => new()
+    {
+        ["type"] = "object",
+        ["properties"] = new JsonObject
+        {
+            ["to"] = new JsonObject { ["type"] = "string", ["description"] = "the agent that should do it: a handle from my_peers" },
+            ["brief"] = new JsonObject { ["type"] = "string", ["description"] = "the exact text that agent receives" },
+        },
+        ["required"] = new JsonArray("to", "brief"),
+    };
+
     private static JsonObject Schema(params (string Name, string Type, string Desc, bool Required)[] props)
     {
         var properties = new JsonObject();
@@ -321,6 +347,7 @@ public class RepoAgentMcpServer
         foreach (var (name, type, desc, req) in props)
         {
             properties[name] = new JsonObject { ["type"] = type, ["description"] = desc };
+            if (type == "array") properties[name]!["items"] = TaskItemSchema();   // the one array parameter: request_arch(tasks)
             if (req) required.Add(name);
         }
         var schema = new JsonObject { ["type"] = "object", ["properties"] = properties, ["additionalProperties"] = false };

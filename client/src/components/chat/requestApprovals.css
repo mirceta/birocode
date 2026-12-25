@@ -1,0 +1,23 @@
+/* The approve card above an agent's composer (openspec send-as-written). Compact: it sits in a
+   dock chat on the Dashboard as well as the full chat page. */
+.rqc { margin: 4px 8px 0; border: 1px solid #d29922; border-left-width: 3px; border-radius: 8px; background: rgba(210, 153, 34, .07); font-size: 12.5px; max-height: 40%; overflow-y: auto; flex: 0 0 auto; }
+.rqc__head { padding: 4px 8px 0; font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .03em; color: #d29922; }
+.rqc__err { margin: 4px 8px; padding: 3px 6px; border-radius: 4px; background: rgba(229, 72, 77, .14); color: #e5484d; cursor: pointer; white-space: pre-wrap; word-break: break-word; }
+.rqc__list { list-style: none; margin: 0; padding: 2px 8px 6px; }
+.rqc__item + .rqc__item { border-top: 1px dashed rgba(127, 127, 127, .35); margin-top: 4px; padding-top: 4px; }
+.rqc__line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rqc__to { font-family: ui-monospace, monospace; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: rgba(63, 185, 80, .16); color: #3fb950; white-space: nowrap; }
+.rqc__to--arch { background: rgba(127, 127, 127, .16); color: inherit; }
+.rqc__what { flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rqc__badge { font-size: 10.5px; text-transform: uppercase; letter-spacing: .03em; padding: 0 6px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.rqc__badge--waiting { color: #d29922; }
+.rqc__badge--reconfirm { color: #e3812b; }
+.rqc__badge--failed, .rqc__badge--answer { color: #e5484d; }
+.rqc__link { background: none; border: 0; padding: 0; color: #5ea0ef; cursor: pointer; font: inherit; font-size: 12px; }
+.rqc__acts { display: inline-flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+.rqc__btn { font: inherit; font-size: 12px; padding: 2px 9px; border-radius: 6px; border: 1px solid var(--color-border, #555); background: var(--color-surface, transparent); color: inherit; cursor: pointer; white-space: nowrap; }
+.rqc__btn:disabled { opacity: .5; cursor: default; }
+.rqc__btn--send { border-color: #3fb950; background: #238636; color: #fff; font-weight: 600; }
+.rqc__btn--no { border-color: #e5484d; color: #e5484d; }
+.rqc__detail { color: var(--color-text-muted, #9aa); font-size: 12px; margin-top: 2px; }
+.rqc__text { white-space: pre-wrap; word-break: break-word; font: 12px/1.45 ui-monospace, monospace; margin: 4px 0 0; padding: 6px 8px; border-radius: 6px; background: rgba(127, 127, 127, .1); max-height: 180px; overflow-y: auto; }

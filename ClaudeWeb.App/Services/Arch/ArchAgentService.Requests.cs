@@ -136,11 +136,13 @@ public partial class ArchAgentService
         {
             "A repo agent calls request_arch(text, title?) when it needs something only the arch can give: a decision, a resource, another agent's help, a change of plan.",
             "The call only records the request here — the arch is not woken and sees nothing until you approve.",
+            "When it already knows which agent should do what, it calls request_arch(tasks: [{to, brief}]): each task shows here with its recipient and the exact text.",
         },
         operatorSteps = new[]
         {
             "Approve → arch chat: the request is posted into the arch's conversation (the Arch tab) as a tagged message; the arch sees it on its next turn and may answer the agent with a task — right for a decision or a one-step ask.",
             "Approve → drive as goal: a goal conversation is opened for the request (the arch on a timer, bounded by the cap) that coordinates the agents involved until it is fulfilled — right for anything multi-step: an upload, a transfer, another agent's work. Your approval is the authorization for that bounded loop; the Arch tab stays a plain chat.",
+            "Send as written (only on a request that names its recipient): the harness delivers the text to that agent word for word when it is free — no arch turn, no goal conversation. A busy agent makes it wait; if you are working in that agent, the agent changed branch, or 12 hours passed, it asks for your OK again.",
             "Dismiss: the request is closed; the arch never sees it. Decisions are final and travel back to the agent's machine.",
             "A request from another machine's agent gets here when this hub pulls it (every 30 s on the engine tick, every 10 s while this tab is open); a peer that does not answer is named below, not hidden.",
         },
@@ -268,7 +270,7 @@ public partial class ArchAgentService
         var pushed = 0;
         foreach (var r in _agentRequests.DecisionsToPush())
         {
-            var o = _fleet.AgentRequestDecision(r.SourceId!, r.Id, r.Status, SelfLabel, r.DecidedAt);
+            var o = _fleet.AgentRequestDecision(r.SourceId!, r.Id, r.Status, SelfLabel, r.DecidedAt, r.Mode == AgentRequestStore.ModeSend ? r.ProgressView : null);
             // A peer that no longer has the row, or refuses, is settled too: nothing more to push.
             if (o.Ok || o.Status is "error" or "not-accepting" or "no-peer-api") { _agentRequests.MarkDecisionSynced(r.Id); pushed++; }
             else _logger.Info($"[REQUESTS] decision on {r.Id} not yet on {r.Machine}: {o.Status} — {o.Detail}");
@@ -289,7 +291,8 @@ public partial class ArchAgentService
             if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(repoId) || string.IsNullOrWhiteSpace(text)) continue;
             rows.Add(new AgentRequestStore.AgentRequest(id, null, S("machine") ?? "", repoId, S("agent") ?? repoId, S("title"), text,
                 L("createdAt") ?? 0, S("status") ?? AgentRequestStore.Pending, L("decidedAt"), S("decidedBy"),
-                Probe: S("probe"), IfFits: S("ifFits"), IfNone: S("ifNone"), Meanwhile: S("meanwhile")));
+                Probe: S("probe"), IfFits: S("ifFits"), IfNone: S("ifNone"), Meanwhile: S("meanwhile"),
+                To: S("to"), Brief: S("brief"), GroupId: S("groupId")));
         }
         return rows;
     }
@@ -306,13 +309,13 @@ public partial class ArchAgentService
 
     /// <summary>The peer API's decision push: a hub's Operator decided on a request recorded
     /// here. Behind this harness's accept-sends opt-in like every write a fleet arch may do.</summary>
-    public ToolOutcome PeerAgentRequestDecision(string? from, string? id, string? status, long? decidedAt)
+    public ToolOutcome PeerAgentRequestDecision(string? from, string? id, string? status, long? decidedAt, AgentRequestStore.Progress? progress = null)
     {
         if (_agentRequests is null) return new ToolOutcome(false, "unavailable", $"{SelfLabel} has no request store");
         var sender = SanitizeMachine(from);
         if (sender is null) return new ToolOutcome(false, "error", "from (the deciding machine's label) is required");
         if (!AcceptFleetSends) return new ToolOutcome(false, "not-accepting", $"{SelfLabel} does not accept fleet sends (its operator has not opted in)");
-        var (row, err) = _agentRequests.ApplyPushedDecision(id, status, $"operator@{sender}", decidedAt);
+        var (row, err) = _agentRequests.ApplyPushedDecision(id, status, $"operator@{sender}", decidedAt, progress);
         if (row is null) return new ToolOutcome(false, "error", err!);
         return new ToolOutcome(true, row.Status, $"request {row.Id} {row.Status} by {sender}", RequestView.Row(row));
     }

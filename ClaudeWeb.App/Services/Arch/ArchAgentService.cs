@@ -2040,7 +2040,19 @@ public partial class ArchAgentService : IArchWakeSource
     /// <param name="overrideClaimed">openspec claimed-operator-override: the Operator
     /// explicitly asked to reach this repo although it sits on someone's branch. Lifts
     /// the claimed rule here and on a peer that honours it; audited as claimed-override.</param>
-    public ToolOutcome SendTask(string? machine, string? repoId, string? text, string? branch, bool requireArmed = true, bool overrideClaimed = false)
+    /// <summary>What kind of send this is (openspec send-as-written). <see cref="RequestId"/>: the
+    /// attempt id the harness that starts the turn remembers, so the same attempt is never
+    /// delivered twice. <see cref="Brief"/>: an agent's text approved by the Operator, not an arch
+    /// task — it does not count as "the arch answered" and assigns no branch.</summary>
+    public sealed record SendMeta(string? RequestId = null, bool Brief = false);
+
+    private BriefLedger? _briefLedger;
+    /// <summary>The attempt ids this harness started a turn for. Settable for tests.</summary>
+    public BriefLedger BriefLedger { get => _briefLedger ??= new BriefLedger(AppPaths.DataDir); set => _briefLedger = value; }
+    // When the arch last sent a TASK (not a brief) to a repo: what my_requests reads as "answered".
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> _archTaskSentAt = new();
+
+    public ToolOutcome SendTask(string? machine, string? repoId, string? text, string? branch, bool requireArmed = true, bool overrideClaimed = false, SendMeta? meta = null)
     {
         if (string.IsNullOrWhiteSpace(repoId)) return new ToolOutcome(false, "error", "repoId is required");
         if (string.IsNullOrWhiteSpace(text)) return new ToolOutcome(false, "error", "text is required");
@@ -2052,11 +2064,11 @@ public partial class ArchAgentService : IArchWakeSource
             return new ToolOutcome(false, "error", agent.Error + "; nothing was sent");
         }
         var target = agent.Target;
-        return target.IsSelf ? SendLocal(agent.RepoId!, text, branch, requireArmed, overrideClaimed) : SendRemote(target.Source!, agent.RepoId!, text, branch, requireArmed, overrideClaimed);
+        return target.IsSelf ? SendLocal(agent.RepoId!, text, branch, requireArmed, overrideClaimed, meta) : SendRemote(target.Source!, agent.RepoId!, text, branch, requireArmed, overrideClaimed, meta);
     }
 
     /// <summary>The local send: managed → armed → claimed → slot → turn.</summary>
-    private ToolOutcome SendLocal(string repoId, string text, string? branch, bool requireArmed = true, bool overrideClaimed = false)
+    private ToolOutcome SendLocal(string repoId, string text, string? branch, bool requireArmed = true, bool overrideClaimed = false, SendMeta? meta = null)
     {
         var repo = _repos.GetAll().FirstOrDefault(r => r.Id == repoId);
         if (repo is null || !IsManaged(repoId))
@@ -2081,7 +2093,7 @@ public partial class ArchAgentService : IArchWakeSource
             _logger.Info($"[ARCH] send to claimed \"{repo.Name}\" allowed: the operator asked for it");
         }
         else if (UnassignedBranchRefusal(verdict, repo, text, branch, "send_task") is { } refuse) return refuse;
-        return StartRepoTurn(repo, text, branch, ActorArch, "work", "send_task");
+        return StartRepoTurn(repo, text, branch, ActorArch, "work", "send_task", meta);
     }
 
     /// <summary>Why a repo is claimed, in the Operator's terms (openspec arch-branch-handover).</summary>
@@ -2112,7 +2124,7 @@ public partial class ArchAgentService : IArchWakeSource
     /// D5): this harness's checks (managed, armed, allow-sends) then the
     /// peer's own, over the fleet client. Audited here under the fleet key; the
     /// peer audits the turn it runs.</summary>
-    private ToolOutcome SendRemote(CollectorService.SourceView src, string repoId, string text, string? branch, bool requireArmed = true, bool overrideClaimed = false)
+    private ToolOutcome SendRemote(CollectorService.SourceView src, string repoId, string text, string? branch, bool requireArmed = true, bool overrideClaimed = false, SendMeta? meta = null)
     {
         var key = ArchStateStore.FleetKey(src.Id, repoId);
         var name = $"{src.Label}/{repoId}";
@@ -2139,11 +2151,11 @@ public partial class ArchAgentService : IArchWakeSource
         var now = Now();
         var sendText = text.Trim();
         if (overrideClaimed) AuditTool("send_task", key, "claimed-override");
-        var outcome = _fleet.Send(src.Id, repoId, sendText, branch, SelfLabel, overrideClaimed);
+        var outcome = _fleet.Send(src.Id, repoId, sendText, branch, SelfLabel, overrideClaimed, meta);
         if (outcome.Ok && outcome.Status == "sent")
         {
             _archSentAt[key] = now;
-            RecordAssignment(key, name, sendText, branch, now);
+            if (meta?.Brief != true) RecordAssignment(key, name, sendText, branch, now);   // a brief assigns no branch
             _audit.Record(new AutopilotAuditLog.Entry(now, key, name, sendText, 1.0, "",
                 AuditOutcomeSend, false, 0, AuditKind, MessageActors.FleetPhasePrefix + src.Label));
             _logger.Info($"[ARCH] sent to \"{name}\" via the fleet client");
@@ -2157,7 +2169,7 @@ public partial class ArchAgentService : IArchWakeSource
     /// the fleet arch on <paramref name="from"/>. THIS harness's opt-in, gate
     /// list, availability and slot apply; the bubble is tagged <c>arch@from</c> and
     /// the audit row is ours, so the tag survives a reload without trusting the wire.</summary>
-    public ToolOutcome PeerSendTask(string? from, string? repoId, string? text, string? branch, bool overrideClaimed = false)
+    public ToolOutcome PeerSendTask(string? from, string? repoId, string? text, string? branch, bool overrideClaimed = false, SendMeta? meta = null)
     {
         var machine = SanitizeMachine(from);
         if (machine is null) return new ToolOutcome(false, "error", "from (the sending machine's label) is required");
@@ -2189,7 +2201,7 @@ public partial class ArchAgentService : IArchWakeSource
             _logger.Info($"[ARCH] fleet send from {machine} to claimed \"{repo.Name}\" allowed: its operator asked for it");
         }
         else if (UnassignedBranchRefusal(verdict, repo, text, branch, "send_task") is { } refuse) return refuse;
-        return StartRepoTurn(repo, text, branch, MessageActors.FleetActor(machine), MessageActors.FleetPhasePrefix + machine, null);
+        return StartRepoTurn(repo, text, branch, MessageActors.FleetActor(machine), MessageActors.FleetPhasePrefix + machine, null, meta);
     }
 
     /// <summary>The peer API's transcript read: a repo in THIS harness's arch scope
@@ -3185,8 +3197,15 @@ public partial class ArchAgentService : IArchWakeSource
     /// <summary>Claim the repo's builder slot and run the turn on its dock
     /// conversation with the given actor; busy is an answer. Shared by the local
     /// arch send (actor <c>arch</c>) and the peer API (actor <c>arch@machine</c>).</summary>
-    private ToolOutcome StartRepoTurn(RepositoryRegistry.RepositoryInfo repo, string text, string? branch, string actor, string auditPhase, string? auditTool)
+    private ToolOutcome StartRepoTurn(RepositoryRegistry.RepositoryInfo repo, string text, string? branch, string actor, string auditPhase, string? auditTool, SendMeta? meta = null)
     {
+        // At most once (openspec send-as-written): this harness already started a turn for this attempt.
+        if (BriefLedger.Find(meta?.RequestId) is { } seen)
+        {
+            _logger.Info($"[ARCH] {actor} -> \"{repo.Name}\": attempt {meta!.RequestId} was already delivered; no second turn");
+            return new ToolOutcome(true, "sent", $"already delivered to {repo.Name} (attempt {meta.RequestId}); no second turn was started",
+                new { repoId = repo.Id, name = repo.Name, duplicate = true, requestId = meta.RequestId, deliveredAt = seen.At });
+        }
         // One writer in a checkout (openspec repo-agent-subagents): a writer subagent's turn owns it now.
         if (_subagents?.WriterRunning(repo.Id) is { } writer)
         {
@@ -3214,9 +3233,14 @@ public partial class ArchAgentService : IArchWakeSource
         var sessionId = live.SessionId;
         session.ResumedFrom = sessionId;
         var sendText = text.Trim();
+        // Both keep the turn from being read as a human's. A brief is not an arch answer and assigns no branch.
         _archSentAt[repo.Id] = now;
         NoteArchSend(repo.Id, now);
-        RecordAssignment(repo.Id, repo.Name, sendText, branch, now);
+        if (meta?.Brief != true)
+        {
+            _archTaskSentAt[repo.Id] = now;
+            RecordAssignment(repo.Id, repo.Name, sendText, branch, now);
+        }
         _audit.Record(new AutopilotAuditLog.Entry(now, repo.Id, repo.Name, sendText, 1.0, "",
             AuditOutcomeSend, false, 0, AuditKind, auditPhase));
         _logger.Info($"[ARCH] {actor} -> \"{repo.Name}\" (session {(sessionId is null ? "new" : Short(sessionId))})");
@@ -3253,6 +3277,8 @@ public partial class ArchAgentService : IArchWakeSource
             delivery = status == "sent" ? new { sessionId = deliveredTo, messageIndex = position } : null,
             reason, branch = string.IsNullOrWhiteSpace(branch) ? null : branch.Trim(), actor,
         };
+        // A turn that started is remembered under its attempt id, also when the proof came too late.
+        if (status is "sent" or Unconfirmed) BriefLedger.Mark(meta?.RequestId, repo.Id, now);
         if (auditTool is not null) AuditTool(auditTool, repo.Id, status == "sent" ? $"sent to {ArchDelivery.Short(deliveredTo!)} #{position}" : $"{status}: {reason}");
         _logger.Info($"[ARCH] {actor} -> \"{repo.Name}\": {status}{(status == "sent" ? $" (session {ArchDelivery.Short(deliveredTo!)}, message #{position})" : $" — {reason}")}");
         return status switch

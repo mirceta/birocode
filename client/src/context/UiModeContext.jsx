@@ -20,6 +20,7 @@ export const FEATURES = {
   projectsTab: 'basic', // projects list + add + header chip (plans/projects-tab.md) — promoted to basic 2026-06-11 at End User request
   modelSelector: 'advanced',
   agentDock: 'advanced', // and the future Agents tab
+  requestApprovals: 'advanced', // the approve card above an agent's composer (openspec send-as-written)
   agentDashboard: 'advanced', // top-bar full-screen grid overview of all dock agents (plans/agent-dashboard.md)
   agentTab: 'advanced', // the tabbed view's full-screen Agent tab = one dashboard phone; the ?agent= landing tab (openspec tabbed-agent-tab)
   buildStamp: 'advanced',

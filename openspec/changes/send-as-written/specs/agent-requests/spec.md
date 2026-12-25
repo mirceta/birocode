@@ -1,0 +1,129 @@
+## ADDED Requirements
+
+### Requirement: A request can name who should do what
+`request_arch` SHALL accept `tasks`, a list of at most 5 items each with `to` (an agent) and
+`brief` (the exact text for that agent, at most 3000 characters). Each task SHALL be recorded
+as its own pending request carrying `to`, `brief` and a group id shared by the tasks of one
+call. A list that is too long, or a task with no recipient, no brief or too long a brief,
+SHALL be refused with nothing recorded.
+
+#### Scenario: Three tasks in one call
+- **WHEN** an agent calls `request_arch` with three tasks
+- **THEN** three pending requests are recorded with the same group id, each holding its recipient and brief
+
+#### Scenario: A brief that is too long
+- **WHEN** one task's brief exceeds 3000 characters
+- **THEN** the call is refused and no request is recorded
+
+### Requirement: The Operator can send a brief as written
+For a pending request with `to` and `brief`, the Operator SHALL be able to approve it as
+"send as written". The harness SHALL then deliver the brief to that agent unchanged, inside a
+fixed envelope naming the sender, the approval and what it does not authorise, without an arch
+turn and without a goal conversation, and through every check of the existing send path. Such
+a request SHALL NOT also be posted into the arch conversation.
+
+#### Scenario: A free target
+- **WHEN** the Operator approves a task for an agent that is free
+- **THEN** that agent receives the brief word for word in the envelope, and the request shows as delivered
+
+#### Scenario: An unknown recipient
+- **WHEN** the recipient cannot be resolved to one agent
+- **THEN** the approval is refused with the reason and the request stays pending
+
+### Requirement: Delivery has its own visible state and waits for a busy target
+An approved send-as-written request SHALL carry a delivery state shown on the Requests tab and
+in `my_requests`: waiting, delivered, needs re-confirm, failed with the reason, or cancelled.
+A target that is busy SHALL leave the request waiting, and the harness SHALL try again by
+itself. A request whose target changed branch since approval, whose target the Operator is
+working in, or that has waited 12 hours SHALL ask the Operator to confirm the delivery and
+SHALL NOT be delivered until he does. The Operator SHALL be able to cancel a request that has
+not been delivered.
+
+#### Scenario: A busy target
+- **WHEN** the target is mid-turn at approval and becomes free later
+- **THEN** the request shows as waiting and is delivered without another click
+
+#### Scenario: The target moved to another branch
+- **WHEN** a waiting request's target is on a different branch than at approval
+- **THEN** it is not delivered and shows as needing a re-confirm with what changed
+
+#### Scenario: Cancel
+- **WHEN** the Operator cancels a waiting request
+- **THEN** it is never delivered and shows as cancelled
+
+### Requirement: A brief is delivered at most once per confirmation
+Every delivery attempt of a send-as-written request SHALL carry an attempt id made of the
+request id and the Operator's last confirmation. A harness that started a turn for an attempt
+id SHALL remember it across restarts and SHALL answer a second send with the same id as
+already delivered without starting another turn. A re-confirmation by the Operator is a new
+attempt. A peer that predates attempt ids SHALL keep working as before.
+
+#### Scenario: The same attempt arrives twice
+- **WHEN** a peer receives a send whose attempt id it already started a turn for
+- **THEN** it starts no turn and answers that the brief was already delivered
+
+#### Scenario: A lost answer from another machine
+- **WHEN** a delivery to another machine times out and the harness tries the same attempt again
+- **THEN** the agent on that machine has received the brief exactly once
+
+### Requirement: A brief is not an arch answer
+A delivered brief SHALL NOT mark the receiving agent's own requests as answered by the arch
+and SHALL NOT be recorded as an arch assignment of that agent's branch. The turn it starts
+SHALL still not count as a turn by the human.
+
+#### Scenario: The receiver has its own approved request
+- **WHEN** a brief is delivered to an agent that has an approved request of its own
+- **THEN** that request does not show as answered because of the brief
+
+### Requirement: The answer comes back to the asker
+After a brief is delivered and the receiving agent's turn has ended, the harness SHALL read
+that agent's reply, store it on the request and show it on the Requests tab and in
+`my_requests`. The harness SHALL then deliver the reply to the asking agent as one message,
+marked as the answer to that request, when the asking agent is free; a busy asker SHALL make
+it wait. The reply SHALL be delivered at most once. The asker's machine SHALL receive the
+delivery state and the answer of its request, so `my_requests` there shows them.
+
+#### Scenario: The receiver replies
+- **WHEN** the receiving agent's turn ends with a reply
+- **THEN** the request shows the reply, and the asking agent receives it as one message naming the request
+
+#### Scenario: The asker is busy
+- **WHEN** the reply is ready while the asking agent is mid-turn
+- **THEN** the reply waits and is delivered when the asking agent is free
+
+### Requirement: my_peers shows what each agent is doing
+`my_peers` SHALL show, for every agent the Babysitter's last report covers, the Babysitter's
+state word (working, question, error, capped, waiting-send, stuck, finished, idle), its
+one-line note and since when, and SHALL say when that report was made. It SHALL be read from
+the stored report only: no agent is prompted and no machine is called for it. An agent the
+report does not cover SHALL show no state rather than a guessed one.
+
+#### Scenario: A stuck peer
+- **WHEN** an agent calls `my_peers` and the last Babysitter report says a peer is stuck
+- **THEN** that peer's row carries the state "stuck" with the note, and the answer says how old the report is
+
+#### Scenario: No report yet
+- **WHEN** the Babysitter has not made a report on this harness
+- **THEN** `my_peers` answers as before and says no state is known
+
+### Requirement: The Operator can approve in the asking agent's chat
+A repo agent's chat SHALL show, above the composer, every request of that agent that waits
+for the Operator, both on the full chat page and in the embedded dock chat on the Dashboard: the
+pending ones, and the approved send-as-written ones whose delivery is waiting, needs a
+re-confirm or failed. For a task it SHALL show the recipient, let the Operator read the brief,
+and offer "Send as written" and "Dismiss"; for a plain request "Approve → arch chat" and
+"Dismiss"; for one on the way its delivery state with the same actions as the Requests tab.
+With nothing waiting it SHALL show nothing. All chats on a page SHALL share one request to
+the harness for this, made only while the page is visible. The card is an Advanced-mode feature.
+
+#### Scenario: A task appears where the Operator is
+- **WHEN** the agent the Operator is chatting with records a task for another agent
+- **THEN** a card with the recipient and "Send as written" appears above that chat's composer within seconds
+
+#### Scenario: Approving from the dock
+- **WHEN** the Operator clicks "Send as written" on the card in an embedded dock chat
+- **THEN** the brief is delivered as from the Requests tab, and the card shows its delivery state until it is delivered
+
+#### Scenario: Nothing waits
+- **WHEN** the agent has no request waiting for the Operator
+- **THEN** the chat shows no card
