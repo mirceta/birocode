@@ -146,6 +146,7 @@
         let note = esc(st.note);
         if (def.by === 'human' && (st.state === 'waiting' || st.state === 'todo')) note = `<div class="instr">${esc(def.instruction)}</div>` + (st.note ? `<div class="dim">${esc(st.note)}</div>` : '');
         if (st.state === 'doing') note = `<span class="dim">${SPIN} working for ${ago(st.at)}…</span>`;
+        if (st.shots && st.shots.length) note += `<div class="stepshots">${st.shots.map((f) => `<a href="./api/setup/shot?f=${encodeURIComponent(f)}&t=${encodeURIComponent(st.at || '')}" target="_blank" title="${esc(f.includes('glasses') ? 'what the glasses showed after this step' : 'the page as Chrome drew it')}"><img loading="lazy" src="./api/setup/shot?f=${encodeURIComponent(f)}&t=${encodeURIComponent(st.at || '')}"><span>${f.includes('glasses') ? 'glasses' : f.includes('screen1') ? 'screen 1' : 'screen 2'}</span></a>`).join('')}</div>`;
         if (st.state === 'waiting') note += `<div class="row" style="margin:6px 0 0"><button data-act="setup-done" data-mode="${seq.id}">Done, continue</button>${def.check ? '<span class="dim">checked every few seconds by itself too</span>' : ''}</div>`;
         rowsHtml += `<tr class="${st.state === 'waiting' ? 'hot' : st.state === 'doing' ? 'live' : ''}"><td>${i + 1}</td><td>${who}</td><td>${esc(def.label)}</td><td><span class="pill ${cls}">${st.state === 'doing' ? SPIN + ' ' : ''}${STATE_WORD[st.state] || st.state}</span></td><td>${note}</td></tr>`;
       });

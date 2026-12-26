@@ -104,7 +104,10 @@ async function openHarnessPage(n, { swap = false } = {}) {
   const f = await deskFacts({ light: true }); const urls = deskUrls(f.route.base, SELF_REPO);
   if (!urls) return { ok: false, error: f.route.why };
   const want = urls[swap ? (n === 1 ? 2 : 1) : n]; if (!want) return { ok: false, error: 'screen 1 or 2' };
-  const wins = (await panelDisplays('Chrome')).sort((a, b) => a.id - b.id), win = wins[n - 1];
+  await reviveClosedPanels('Chrome');
+  // "Side by side" puts the first-made window on the RIGHT (seen 26 Dec 17:55: display 74 right, 75 left). Screen 1 = the left one = the newer window.
+  let wins = []; for (let i = 0; i < 5 && wins.length < 2; i++) { if (i) await pause(1500); wins = (await panelDisplays('Chrome')).sort((a, b) => b.id - a.id); }   // arranging rebuilds the windows: give them a moment
+  const win = wins[n - 1];
   if (!win) return { ok: false, error: `no Chrome window ${n} in the Space (${wins.length} there)` };
   await sh(`am start --display ${win.id} -a android.intent.action.VIEW -d '${want.url}' -p ${CHROME} >/dev/null 2>&1; sleep 3`, { timeout: 12000 });
   let t = await cdpTargets();
@@ -190,10 +193,10 @@ async function setProjection(mode) {
   }
   await tapAt(gear.center); await pause(1800); nodes = await uiDump();
   const row = find(nodes, /^projection mode$/i);
-  if (!row) { await sh('input keyevent KEYCODE_BACK; cmd statusbar collapse'); return { ok: false, error: 'the projection sheet did not open ("Projection mode" row not found)', seen: nodes.map((n) => n.text || n.desc).filter(Boolean).slice(0, 12) }; }
+  if (!row) { await sh('input -d 0 keyevent KEYCODE_BACK; cmd statusbar collapse'); return { ok: false, error: 'the projection sheet did not open ("Projection mode" row not found)', seen: nodes.map((n) => n.text || n.desc).filter(Boolean).slice(0, 12) }; }
   await tapAt(row.center); await pause(1500); nodes = await uiDump();
   const choice = find(nodes, want ? /^desktop mode$/i : /^mirroring mode$/i) || find(nodes, want ? /desktop mode/i : /mirroring/i);
-  if (!choice) { await sh('input keyevent KEYCODE_BACK; input keyevent KEYCODE_BACK; cmd statusbar collapse'); return { ok: false, error: `no "${want ? 'Desktop mode' : 'Mirroring mode'}" choice in the sheet`, seen: nodes.map((n) => n.text || n.desc).filter(Boolean).slice(0, 12) }; }
+  if (!choice) { await sh('input -d 0 keyevent KEYCODE_BACK; input -d 0 keyevent KEYCODE_BACK; cmd statusbar collapse'); return { ok: false, error: `no "${want ? 'Desktop mode' : 'Mirroring mode'}" choice in the sheet`, seen: nodes.map((n) => n.text || n.desc).filter(Boolean).slice(0, 12) }; }
   await tapAt(choice.center); await pause(7000);
   // a refusal leaves a dialog ("Desktop mode is not supported") with an OK button: dismiss it so the phone is usable
   const dlg = await sh("dumpsys window windows | grep -c 'com.hihonor.desktop.explorer'");
@@ -222,7 +225,7 @@ async function pocketxrState() {
   const [helperLog, ps, win, perf, disp] = await Promise.all([
     sh(`grep -E 'helper starting|binder handed|panel host made' ${POCKETXR.helperLog} 2>/dev/null | tail -3`),
     sh(`pgrep -f '^${POCKETXR.helperName}'`),
-    sh("dumpsys window windows | grep -oE 'Window\\{[^}]*flipspaces[^}]*\\}'"),
+    sh("dumpsys window windows | grep -E '^ *Window #[0-9]+ Window\\{[^}]*flipspaces' | grep -oE 'Window\\{[^}]*flipspaces[^}]*\\}'"),   // real window entries only: a closed Space is still NAMED elsewhere in the dump (26 Dec: "already open" while the glasses showed the phone)
     sh("logcat -d | grep -E 'FlipSpaces/Space: perf' | tail -1", { timeout: 25000 }),
     sh('dumpsys display | grep DisplayDeviceInfo'),
   ]);
@@ -264,7 +267,7 @@ const uiDump = async () => {
   return parseUiNodes(m ? m[1] : xml);
 };
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-const tapAt = ([x, y]) => sh(`input tap ${x} ${y}`);
+const tapAt = ([x, y]) => sh(`input -d 0 tap ${x} ${y}`);
 /**
  * Puts an app into the Space as a panel the way a finger would: pocket-xr's settings screen on the PHONE's display
  * (a bare `am start` lands its trackpad on the glasses, over the Space — learnt 26 Dec), Advanced, "Open an app on
@@ -274,13 +277,13 @@ async function pocketxrPanel(app, { second = false } = {}) {
   const label = String(app || '').trim().slice(0, 60);
   if (!label) return { ok: false, error: 'name the app (its launcher label, e.g. Chrome)' };
   const LANDMARKS = ['Pocket XR', 'Your Space', 'Advanced', 'Open an app on the glasses', 'Check for updates', 'Spatial windows'];
-  const swipe = async (from, to) => { await sh(`input swipe 530 ${from} 530 ${to} 400`); await pause(1100); return uiDump(); };
+  const swipe = async (from, to) => { await sh(`input -d 0 swipe 530 ${from} 530 ${to} 400`); await pause(1100); return uiDump(); };
   await sh(`input keyevent KEYCODE_WAKEUP; am start --display 0 -a ${POCKETXR.settingsAction} -n ${POCKETXR.pkg}/.MainActivity >/dev/null 2>&1`);
   await pause(2500);
   let nodes = await uiDump();
   const onSettings = () => LANDMARKS.some((l) => uiNode(nodes, l));
   // a sub-screen of pocket-xr left open (head tracking, Spatial windows…) sits over the settings screen: Back out of it
-  for (let i = 0; i < 3 && !onSettings() && uiNode(nodes, 'Back'); i++) { await sh('input keyevent KEYCODE_BACK'); await pause(1300); nodes = await uiDump(); }
+  for (let i = 0; i < 3 && !onSettings() && uiNode(nodes, 'Back'); i++) { await sh('input -d 0 keyevent KEYCODE_BACK'); await pause(1300); nodes = await uiDump(); }
   const deny = uiNode(nodes, "Don't allow"); if (deny) { await tapAt(deny.center); await pause(1200); nodes = await uiDump(); }
   if (!onSettings()) return { ok: false, error: 'pocket-xr\'s settings screen did not open on the phone', seen: nodes.map((n) => n.text || n.desc).filter(Boolean).slice(0, 6) };
   for (let i = 0; i < 6 && !uiNode(nodes, 'Advanced'); i++) nodes = await swipe(2100, 500);
@@ -302,7 +305,7 @@ async function pocketxrPanel(app, { second = false } = {}) {
     else if (field.text && field.text !== 'Search apps') { await tapAt(field.center); await sh(`input keyevent KEYCODE_MOVE_END; i=0; while [ $i -lt ${field.text.length + 2} ]; do input keyevent KEYCODE_DEL; i=$((i+1)); done`, { timeout: 30000 }); }
     await tapAt(field.center); await pause(600);
     await sh(`input text '${label.replace(/'/g, '').replace(/ /g, '%s')}'`); await pause(2000);
-    await sh('input keyevent KEYCODE_BACK'); await pause(700); // the keyboard away, so the rows under the field are on the screen
+    await sh('input -d 0 keyevent KEYCODE_BACK'); await pause(700); // the keyboard away, so the rows under the field are on the screen
     nodes = await uiDump();
     row = pocketxrAppRow(nodes, label);
     // the rows are under the field, often below the screen's edge: bring them up (the field must stay visible for the parser)
@@ -321,12 +324,24 @@ async function pocketxrPanel(app, { second = false } = {}) {
 }
 
 /** pocket-xr's trackpad on the phone's screen (display 0), its nodes dumped. The bar's keys are found by their labels, not fixed taps: a banner at the top shifts the layout. */
+/** pocket-xr's Menu is a drawer over the trackpad. Back does not close it (26 Dec: Back went to the Chrome window in the
+ * glasses and closed its page; the drawer stayed, and every later key press landed on it). A tap beside it closes it. */
+const MENU_MARKS = ['Open Control Center', 'Windows and glasses', 'Window presets', 'Pocket XR Settings'];
+const menuOpen = (nodes) => nodes.some((n) => MENU_MARKS.some((m) => (n.text || n.desc || '').startsWith(m)));
+async function closeMenu(nodes) {
+  nodes = nodes || await uiDump();
+  for (let i = 0; i < 3 && menuOpen(nodes); i++) {
+    const m = /(\d+)x(\d+)/.exec(await sh('wm size -d 0')) || [0, 1060, 2376];
+    await tapAt([Number(m[1]) - 22, Math.round(Number(m[2]) / 2)]); await pause(1200); nodes = await uiDump();
+  }
+  return nodes;
+}
 async function trackpad() {
   await sh(`input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; am start --display 0 -n ${POCKETXR.pkg}/.MainActivity >/dev/null 2>&1`);
   await pause(2200);
-  let nodes = await uiDump();
-  // the Menu sheet or a settings screen left open sits over the trackpad: Back out until the bar's Recentre key is there
-  for (let i = 0; i < 3 && !uiNode(nodes, 'Recentre') && !uiNode(nodes, 'Menu'); i++) { await sh('input keyevent KEYCODE_BACK'); await pause(1200); nodes = await uiDump(); }
+  let nodes = await closeMenu(await uiDump());
+  // a settings screen left open sits over the trackpad: Back out until the bar's Recentre key is there
+  for (let i = 0; i < 3 && !uiNode(nodes, 'Recentre') && !uiNode(nodes, 'Menu'); i++) { await sh('input -d 0 keyevent KEYCODE_BACK'); await pause(1200); nodes = await uiDump(); }
   return nodes;
 }
 /** A key of the trackpad's bar pressed by its label (Recentre, Steady mode, Home, Back, Menu, Move, Resize, Further, Closer). */
@@ -349,7 +364,7 @@ async function menuSwitch(labelPrefix, on, group = null) {
   await tapAt(menu.center); await pause(1500); nodes = await uiDump();
   const label = () => nodes.find((n) => (n.text || n.desc || '').toLowerCase().startsWith(labelPrefix.toLowerCase()));
   const sw = () => { const l = label(); if (!l) return null; return nodes.find((n) => n.checkable && n.bounds[1] <= l.bounds[1] + 10 && n.bounds[3] >= l.bounds[3] - 10 && n.bounds[0] < l.bounds[0]) || null; };
-  const scroll = async (from, to) => { await sh(`input swipe 500 ${from} 500 ${to} 400`); await pause(1100); nodes = await uiDump(); };
+  const scroll = async (from, to) => { await sh(`input -d 0 swipe 500 ${from} 500 ${to} 400`); await pause(1100); nodes = await uiDump(); };
   // from the sheet's top, in steps of about a screen half: the switch, or its group's row (content-desc "<group>, closed" / ", open") to expand
   for (let i = 0; i < 3; i++) await scroll(700, 2000);
   for (let i = 0; i < 8 && !sw(); i++) {
@@ -358,15 +373,26 @@ async function menuSwitch(labelPrefix, on, group = null) {
     await scroll(1800, 900);
   }
   let k = sw();
-  if (!k) { await sh('input keyevent KEYCODE_BACK'); return { ok: false, error: `no "${labelPrefix}" switch in pocket-xr's Menu`, seen: nodes.map((n) => n.text || n.desc).filter(Boolean).slice(0, 14) }; }
+  if (!k) { await closeMenu(); return { ok: false, error: `no "${labelPrefix}" switch in pocket-xr's Menu`, seen: nodes.map((n) => n.text || n.desc).filter(Boolean).slice(0, 14) }; }
   const was = k.checked;
   if (was !== on) { await tapAt(k.center); await pause(1300); nodes = await uiDump(); k = sw() || k; }
-  await sh('input keyevent KEYCODE_BACK');
+  await closeMenu();
   return { ok: k.checked === on, was, now: k.checked, out: `"${labelPrefix}" ${k.checked ? 'on' : 'off'}${was !== k.checked ? ` (was ${was ? 'on' : 'off'})` : ' already'}` };
 }
 /** pocket-xr's "Open a new instance if the app is already running": on, a second launch of an app is a second window. */
 const pocketxrNewInstance = (on) => menuSwitch('Open a new instance', on, 'Windows and glasses');
 
+/** Panels of `name` whose app is gone (pocket-xr shows "App closed · Reopen" in them): the app is started on that display again. */
+async function reviveClosedPanels(name = 'Chrome', pkg = CHROME) {
+  const ps = await panelDisplays(name); const revived = [];
+  for (const p of ps) {
+    const has = await sh(`dumpsys window windows | grep -E 'mDisplayId=${p.id}|Window #' | grep -B1 'mDisplayId=${p.id}' | grep -c '${pkg}/'`);
+    if (Number(has) > 0) continue;
+    const act = (await sh(`cmd package resolve-activity --brief -c android.intent.category.LAUNCHER ${pkg} | tail -1`)).trim();
+    await sh(`am start --display ${p.id} -n ${act} >/dev/null 2>&1; sleep 2`); revived.push(p.id);
+  }
+  return revived;
+}
 /** The panels' logical displays, with a name filter. */
 async function panelDisplays(name) {
   const all = parsePanelDisplays(await sh('dumpsys display | grep -E "DisplayInfo\\{\\"Pocket XR"'));
@@ -402,7 +428,7 @@ async function keyPress(label, holdMs = 0) {
   const nodes = await trackpad();
   const k = uiNode(nodes, label);
   if (!k) return { ok: false, error: `no "${label}" key on pocket-xr's trackpad`, seen: nodes.map((n) => n.text || n.desc).filter(Boolean).slice(0, 10) };
-  if (holdMs > 0) await sh(`input swipe ${k.center[0]} ${k.center[1]} ${k.center[0]} ${k.center[1]} ${holdMs}`); else await tapAt(k.center);
+  if (holdMs > 0) await sh(`input -d 0 swipe ${k.center[0]} ${k.center[1]} ${k.center[0]} ${k.center[1]} ${holdMs}`); else await tapAt(k.center);
   await pause(900);
   return { ok: true, out: holdMs ? `${label} held ${(holdMs / 1000).toFixed(1)} s` : `${label} pressed` };
 }
@@ -414,7 +440,7 @@ async function windowDrag(key, dx, dy, what) {
   if (!k) return { ok: false, error: `no "${key}" key on pocket-xr's trackpad`, seen: nodes.map((n) => n.text || n.desc).filter(Boolean).slice(0, 10) };
   await tapAt(k.center); await pause(700);
   const x0 = Math.round(PAD.cx - dx / 2), y0 = Math.round(PAD.cy - dy / 2);
-  await sh(`input swipe ${x0} ${y0} ${x0 + dx} ${y0 + dy} 700`); await pause(500);
+  await sh(`input -d 0 swipe ${x0} ${y0} ${x0 + dx} ${y0 + dy} 700`); await pause(500);
   nodes = await uiDump(); const k2 = uiNode(nodes, key) || k;
   await tapAt(k2.center); await pause(600);
   return { ok: true, out: `${what}: ${key} pressed, the pad dragged ${dx ? (dx > 0 ? 'right' : 'left') + ' ' + Math.abs(dx) : ''}${dy ? (dy > 0 ? 'down' : 'up') + ' ' + Math.abs(dy) : ''} px, dropped — it acted on the window under the cursor` };
@@ -466,7 +492,7 @@ async function menuSlider(what, delta) {
   if (!menu) return { ok: false, error: 'no Menu key on pocket-xr\'s trackpad' };
   await tapAt(menu.center); await pause(1500); nodes = await uiDump();
   const label = () => nodes.find((n) => (n.text || n.desc || '').toLowerCase().startsWith(prefix.toLowerCase()));
-  const scroll = async (from, to) => { await sh(`input swipe 500 ${from} 500 ${to} 400`); await pause(1100); nodes = await uiDump(); };
+  const scroll = async (from, to) => { await sh(`input -d 0 swipe 500 ${from} 500 ${to} 400`); await pause(1100); nodes = await uiDump(); };
   for (let i = 0; i < 3; i++) await scroll(700, 2000);
   for (let i = 0; i < 8 && !(label() && sliderUnder(nodes, label())); i++) {
     const closed = nodes.find((n) => (n.desc || '') === `${group}, closed`);
@@ -474,18 +500,51 @@ async function menuSlider(what, delta) {
     await scroll(label() ? 1500 : 1800, label() ? 1100 : 900);
   }
   const l = label(), sl = sliderUnder(nodes, l);
-  if (!l || !sl) { await sh('input keyevent KEYCODE_BACK'); return { ok: false, error: `no "${prefix}" slider in pocket-xr's Menu`, seen: nodes.map((n) => n.text || n.desc).filter(Boolean).slice(0, 14) }; }
+  if (!l || !sl) { await closeMenu(); return { ok: false, error: `no "${prefix}" slider in pocket-xr's Menu`, seen: nodes.map((n) => n.text || n.desc).filter(Boolean).slice(0, 14) }; }
   const was = parseMenuSlider(l.text || l.desc);
-  if (!was) { await sh('input keyevent KEYCODE_BACK'); return { ok: false, error: `cannot read "${l.text || l.desc}"` }; }
+  if (!was) { await closeMenu(); return { ok: false, error: `cannot read "${l.text || l.desc}"` }; }
   const dpi = Number((/(\d+)/.exec(await sh('wm density -d 0')) || [])[1]) || 480;
   const pos = Math.min(100, Math.max(0, was.pos + delta));
   await tapAt([menuSliderTapX(sl.bounds, pos, Math.round(20 * dpi / 160)), sl.center[1]]); await pause(1200);
   nodes = await uiDump();
   const now = parseMenuSlider((label() || {}).text || (label() || {}).desc) || was;
-  await sh('input keyevent KEYCODE_BACK');
+  await closeMenu();
   const unit = what === 'distance' ? ' m' : ' %';
   const wanted = menuSliderValue(was.kind, pos);
   return { ok: now.value === wanted || now.value !== was.value, was: was.value, now: now.value, out: `${prefix}: ${was.value}${unit} → ${now.value}${unit}${now.value === was.value ? ' (unchanged: at the end of its range, or the tap missed)' : ''} — windows opened from now on` };
+}
+/** The Menu's Space → Arrange choice ("Side by side", "Main + side", "Stacked"): every window put in that layout. */
+async function arrangeWindows(label = 'Side by side') {
+  let nodes = await trackpad();
+  const menu = uiNode(nodes, 'Menu');
+  if (!menu) return { ok: false, error: 'no Menu key on pocket-xr\'s trackpad' };
+  await tapAt(menu.center); await pause(1500); nodes = await uiDump();
+  const swipe = async (from, to) => { await sh(`input -d 0 swipe 500 ${from} 500 ${to} 400`); await pause(1100); nodes = await uiDump(); };
+  const choice = () => nodes.find((n) => (n.text || n.desc) === label && n.center[1] > 300 && n.center[1] < 2000);
+  for (let i = 0; i < 3; i++) await swipe(700, 2000);                      // to the top of the drawer
+  for (let i = 0; i < 8 && !choice(); i++) {
+    const closed = nodes.find((n) => (n.desc || n.text || '') === 'Space, closed' && n.center[1] < 2000);
+    if (closed) { await tapAt(closed.center); await pause(1300); nodes = await uiDump(); if (choice()) break; }
+    await swipe(1600, 1100);
+  }
+  const c = choice();
+  if (!c) { await closeMenu(); return { ok: false, error: `no "${label}" in pocket-xr's Menu → Space`, seen: nodes.map((n) => n.text || n.desc).filter(Boolean).slice(0, 14) }; }
+  await tapAt(c.center); await pause(1500);
+  await closeMenu(); await pause(2500);   // the windows are rebuilt in their new places
+  return { ok: true, out: `windows arranged: ${label}` };
+}
+/** A Menu slider set to a VALUE (size in %, distance in m): read it, then one tap at the place of that value. */
+async function menuSliderTo(what, want) {
+  const read = await menuSlider(what, 0);
+  if (read.was == null) return { ok: false, error: read.error || 'could not read the slider' };
+  const unit = what === 'distance' ? ' m' : ' %';
+  if (Number(read.was) === want) return { ok: true, out: `new windows ${what} already ${want}${unit}` };
+  const kind = what === 'distance' ? 'distance' : 'size';
+  let pos = -1; for (let p = 0; p <= 100 && pos < 0; p++) if (Number(menuSliderValue(kind, p)) === want) pos = p;
+  let cur = -1; for (let p = 0; p <= 100 && cur < 0; p++) if (Number(menuSliderValue(kind, p)) === Number(read.was)) cur = p;
+  if (pos < 0 || cur < 0) return { ok: false, error: `no slider place for ${want}${unit} (it is ${read.was}${unit})` };
+  const r = await menuSlider(what, pos - cur);
+  return Number(r.now) === want ? { ok: true, out: `new windows ${what}: ${read.was}${unit} → ${want}${unit}` } : { ok: false, error: `it went to ${r.now}${unit}, not ${want}${unit}` };
 }
 /** The text size inside every app window: the panel displays' density stepped by `delta` dpi (more dpi = bigger text, less page). */
 async function textSize(delta, name) {
@@ -583,6 +642,7 @@ const setupActions = {
   },
   async newInstance() { const r = await pocketxrNewInstance(true); return r.ok ? { ok: true, note: r.out } : { ok: false, note: r.error || r.out || 'the switch did not turn on' }; },
   async panel2(app) {
+    await reviveClosedPanels(app);
     // a second window of the same app: pocket-xr makes it when "Open a new instance" is on
     const have = (await panelDisplays(app)).length;
     if (have >= 2) return { ok: true, note: `already two "${app}" windows in the Space` };
@@ -597,6 +657,22 @@ const setupActions = {
   async tailscalePc() { const f = await deskFacts({ light: true }); if (f.pcTailscale) return { ok: true, note: `this PC is ${f.pcTailscale} on the tailnet` }; return f.route.kind === 'lan' ? { ok: true, note: 'not needed now: the phone is on this PC\'s network. Away from it you will need it.' } : { ok: false, note: 'no Tailscale address on this PC yet' }; },
   async tailscalePhone() { const f = await deskFacts({ light: true }); if (f.phoneTailscale) return { ok: true, note: `the phone is ${f.phoneTailscale} on the tailnet` }; return f.route.kind === 'lan' ? { ok: true, note: 'not needed now: the phone is on this PC\'s network. Away from it you will need it.' } : { ok: false, note: f.phoneTailscaleInstalled ? 'Tailscale is installed on the phone but not connected' : 'Tailscale is not on the phone yet' }; },
   async harnessAllowed() { const f = await deskFacts(); if (!f.route.kind) return { ok: false, note: f.route.why }; const g = harnessGate(f.gateCode, f.gateBody, f.route.phoneIp); return { ok: g.state === 'ok', note: g.evidence + (g.fix ? ' — ' + g.fix : '') }; },
+  /** Start over really starts over: whatever was moved, shrunk, tilted or piled up is thrown away and rebuilt. */
+  async freshDesk() {
+    const said = [];
+    // harness tabs from earlier runs (every run opened two more); other tabs are the Operator's and stay
+    const f = await deskFacts({ light: true });
+    if (f.route.base) { const t = await cdpTargets(); if (t.ok) { const old = harnessTargets(t.targets, f.route.base); for (const x of old) await httpJson(`http://127.0.0.1:${CDP_PORT}/json/close/${x.id}`, 3000); said.push(`${old.length} old harness tab(s) closed`); } }
+    const st = await pocketxrState();
+    if (st.spaceOpen || (st.panelNames || []).length) { await sh(`am force-stop ${POCKETXR.pkg}; sleep 2`); said.push(`pocket-xr closed with its ${(st.panelNames || []).length} window(s): they are rebuilt in their default places`); }
+    else said.push('the Space was not open');
+    for (const [what, want] of [['size', 100], ['distance', 2.1]]) {
+      const r = await menuSliderTo(what, want);
+      said.push(r.ok ? r.out : `new windows ${what} not reset: ${r.error}`);
+    }
+    return { ok: true, note: said.join(' · ') };
+  },
+  async arrange() { const r = await arrangeWindows('Side by side'); return r.ok ? { ok: true, note: r.out } : { ok: false, note: r.error }; },
   async openHarness(n) { const r = await openHarnessPage(Number(n)); return r.ok ? { ok: true, note: r.note } : { ok: false, note: r.error }; },
   async harnessLoggedIn() {
     const r = await deskPages(); if (!r.ok) return { ok: false, note: r.error };
@@ -666,7 +742,28 @@ const setupActions = {
   },
   capture: null, // set per mode below
 };
+/** Pictures after a step of the Harness desk: the glasses display, and each harness page as Chrome draws it. */
+const STEP_DIR = join(DATA_DIR, 'steps');
+const SHOT_FROM = ['front', 'arrange', 'fresh', 'space', 'chrome1', 'chrome2', 'desktop', 'open1', 'open2', 'login', 'verify', 'recentre'];
+async function stepShots(mode, def) {
+  if (mode !== 'desk' || !SHOT_FROM.includes(def.id)) return null;
+  mkdirSync(STEP_DIR, { recursive: true });
+  const out = [], save = (name, buf) => { writeFileSync(join(STEP_DIR, name), buf); out.push(name); };
+  const g = glassesDisplay(parseDisplays(await sh('dumpsys display | grep DisplayDeviceInfo')));
+  if (g) { const r = await adb(['exec-out', 'screencap', '-p', '-d', g.id], { binary: true, timeout: 20000 }); const off = r.ok ? pngOffset(r.out) : -1; if (off >= 0) save(`${mode}-${def.id}-glasses.png`, r.out.subarray(off)); }
+  if (def.id === 'front' || def.id === 'recentre') await pause(2500);   // let the Space draw the recentred windows
+  if (['open1', 'open2', 'front', 'login', 'verify'].includes(def.id)) {
+    const f = await deskFacts({ light: true }), urls = deskUrls(f.route.base, SELF_REPO), t = await cdpTargets();
+    if (urls && t.ok) for (const tg of harnessTargets(t.targets, f.route.base).slice(0, 4)) {
+      const n = screenOf(tg.url, urls); if (!n || out.includes(`${mode}-${def.id}-screen${n}.png`)) continue;
+      const r = await cdpSend(tg, 'Page.captureScreenshot', { format: 'png' }, 6000);
+      if (r.ok && r.result?.data) save(`${mode}-${def.id}-screen${n}.png`, Buffer.from(r.result.data, 'base64'));
+    }
+  }
+  return out;
+}
 const setupRunner = createSetupRunner({
+  after: stepShots,
   actions: new Proxy(setupActions, { get: (t, k) => (k === 'capture' ? () => captureGlasses(setupRunner.snapshot().active) : t[k]) }),
   save: (snap) => { try { mkdirSync(DATA_DIR, { recursive: true }); writeFileSync(SETUP, JSON.stringify(snap, null, 2)); } catch { /* best effort */ } },
   initial: (() => { try { return JSON.parse(readFileSync(SETUP, 'utf8')); } catch { return null; } })(), // the runs survive a restart
@@ -794,6 +891,11 @@ createServer(async (req, res) => {
       return json(res, 200, await Promise.race([p0, pause(2500).then(() => setupRunner.snapshot())]));
     }
     if (p === '/api/setup/reset' && req.method === 'POST') { if (!acts(req, res)) return; const b = await readBody(req); return json(res, 200, setupRunner.reset(String(b.mode || ''))); }
+    if (p === '/api/setup/shot' && req.method === 'GET') {
+      const f = join(STEP_DIR, String(url.searchParams.get('f') || '').replace(/[^a-z0-9.\-]/gi, ''));
+      if (!f.endsWith('.png') || !existsSync(f)) return json(res, 404, { error: 'no such picture' });
+      res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' }); return res.end(readFileSync(f));
+    }
     if (p === '/api/setup/proof' && req.method === 'GET') {
       const f = join(DATA_DIR, `proof-${String(url.searchParams.get('mode') || '').replace(/[^a-z0-9]/g, '')}.png`);
       if (!existsSync(f)) return json(res, 404, { error: 'no proof picture yet' });

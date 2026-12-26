@@ -104,19 +104,22 @@ export const SEQUENCES = {
       { id: 'plug', by: 'human', label: 'Plug the glasses into the phone\'s USB-C port', check: 'glassesPlugged', instruction: 'Plug the XREAL One Pro\'s cable into the phone. If they are plugged in but show a blank room, unplug and replug them once.' },
       { id: 'mirroring', by: 'auto', label: 'Projection mode = Mirroring (Honor\'s desktop mode owns the glasses otherwise)', run: 'mirroring' },
       { id: 'installed', by: 'auto', label: 'pocket-xr installed on the phone', run: 'pocketxrInstalled' },
+      { id: 'fresh', by: 'auto', label: 'A clean start: the Space and its windows closed, old harness tabs closed, new-window size and distance back to 100 % / 2.1 m', run: 'freshDesk' },
       { id: 'helper', by: 'auto', label: 'pocket-xr\'s helper started from this PC', run: 'helper' },
       { id: 'space', by: 'auto', label: 'pocket-xr\'s Space open on the glasses', run: 'space' },
       { id: 'seen', by: 'human', label: 'pocket-xr itself accepts the glasses', check: 'pocketxrSeesGlasses', instruction: 'pocket-xr does not count the glasses as plugged in. Unplug the glasses from the phone and plug them back in; the cockpit goes on by itself.' },
       { id: 'newInstance', by: 'auto', label: 'pocket-xr setting "Open a new instance" on', run: 'newInstance' },
       { id: 'chrome1', by: 'auto', label: 'Screen 1: a Chrome window', run: 'panel:Chrome' },
       { id: 'chrome2', by: 'auto', label: 'Screen 2: a second Chrome window', run: 'panel2:Chrome' },
-      { id: 'desktop', by: 'auto', label: 'Both windows 1920×1080 at 160 dpi (the harness lays out as on a monitor, not a phone)', run: 'desktopSize' },
+      { id: 'arrange', by: 'auto', label: 'The two windows next to each other (pocket-xr\'s Arrange: Side by side), wherever they were dragged', run: 'arrange' },
+      { id: 'desktop', by: 'auto', label: 'Both windows 1920×1080 at 160 dpi (after arranging, which rebuilds the windows; the harness then lays out as on a monitor)', run: 'desktopSize' },
+      { id: 'recentre', by: 'auto', label: 'Bring the windows in front of you (Recentre), so the sign-in is where you look', run: 'recentre' },
       { id: 'open1', by: 'auto', label: 'Screen 1 → the harness: the agents', run: 'openHarness:1' },
       { id: 'open2', by: 'auto', label: 'Screen 2 → the harness: the Management dashboard', run: 'openHarness:2' },
+      { id: 'front', by: 'auto', label: 'Recentre once more, now that both pages are open (right after the windows are rebuilt a Recentre can come too early)', run: 'recentre' },
       { id: 'login', by: 'human', label: 'Signed in to the harness in the phone\'s Chrome', check: 'harnessLoggedIn',
         instruction: 'A harness page in the glasses shows the password box. Type the harness password there yourself (the phone\'s keyboard, or a Bluetooth one); the cockpit never types or stores it. Chrome remembers the sign-in, so this is once. The cockpit goes on when no page asks any more.' },
       { id: 'verify', by: 'auto', label: 'Both pages work: drawn, signed in, and calling the harness', run: 'harnessVerified' },
-      { id: 'recentre', by: 'auto', label: 'Bring the windows in front of you (Recentre)', run: 'recentre' },
       { id: 'proof', by: 'auto', soft: true, label: 'Capture what the glasses show (often blank: the Space\'s display is protected)', run: 'capture' },
       { id: 'look', by: 'human', label: 'Put them on: agents on the left, dashboard on the right?', instruction: 'Look through the glasses: the agents\' page on one screen, the Management dashboard on the other. If they are the wrong way round, press "Swap the two screens" below. Send a short message to an agent from screen 1 and watch its dot change on screen 2 — that is the real test. Then "Done, continue".' },
     ],
@@ -167,7 +170,7 @@ function restore(seq, initial) {
   return run;
 }
 
-export function createSetupRunner({ actions, save = () => {}, now = () => new Date().toISOString(), setTimer = setTimeout, clearTimer = clearTimeout, pollMs = 4000, pollMaxMs = 20 * 60 * 1000, initial = null }) {
+export function createSetupRunner({ actions, after = null, save = () => {}, now = () => new Date().toISOString(), setTimer = setTimeout, clearTimer = clearTimeout, pollMs = 4000, pollMaxMs = 20 * 60 * 1000, initial = null }) {
   const runs = Object.fromEntries(Object.values(SEQUENCES).map((s) => [s.id, restore(s, initial)]));
   let active = initial?.active && runs[initial.active] ? initial.active : null, timer = null, pollUntil = 0, busy = false;
 
@@ -207,6 +210,8 @@ export function createSetupRunner({ actions, save = () => {}, now = () => new Da
         const r = await act(def.run);
         // a soft step may fail without stopping the run (a capture of a protected display): shown as a warning
         Object.assign(st, { state: r.ok ? 'done' : def.soft ? 'warn' : 'fail', note: r.note || '', at: now() });
+        // what could be seen right after the step (pictures), so a run is never a black box
+        if (after) { try { const shots = await after(mode, def, st); if (shots) st.shots = shots; } catch { /* a picture never fails a step */ } }
         if (!r.ok && !def.soft) { run.state = 'failed'; run.finishedAt = now(); break; }
       }
       save(snapshot());
