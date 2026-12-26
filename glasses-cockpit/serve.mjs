@@ -81,7 +81,7 @@ function cdpSend(target, method, params = {}, ms = 8000) {
     ws.onerror = () => fin({ ok: false, error: 'could not open the tab\'s debugging socket' });
   });
 }
-const PAGE_PROBE = `(async () => { let h = 0; try { h = (await fetch('/api/health', { cache: 'no-store' })).status; } catch (e) { h = -1; } const root = document.querySelector('#root'); return JSON.stringify({ login: !!document.querySelector('input[type=password]'), rendered: !!root && root.children.length > 0 && document.body.innerText.trim().length > 20, health: h, width: innerWidth, height: innerHeight, title: document.title }); })()`;
+const PAGE_PROBE = `(async () => { let h = 0; try { h = (await fetch('/api/health', { cache: 'no-store' })).status; } catch (e) { h = -1; } const text = (document.body ? document.body.innerText : '').trim(); const unauth = text.length < 400 && /Unauthorized|log in or supply/i.test(text); return JSON.stringify({ login: !!document.querySelector('input[type=password]'), unauth, rendered: !unauth && text.length > 20 && document.querySelectorAll('body *').length > 15, health: h, width: innerWidth, height: innerHeight, title: document.title }); })()`;
 /** The harness pages open in Chrome, each with what it shows: which screen's page, login or not, rendered, can it call the harness. */
 async function deskPages() {
   const f = await deskFacts({ light: true }); const urls = deskUrls(f.route.base, SELF_REPO);
@@ -91,7 +91,7 @@ async function deskPages() {
   for (const tg of harnessTargets(t.targets, f.route.base)) {
     const r = await cdpSend(tg, 'Runtime.evaluate', { expression: PAGE_PROBE, awaitPromise: true, returnByValue: true });
     let info = {}; try { info = JSON.parse(r.result?.result?.value || '{}'); } catch { /* not ready */ }
-    pages.push({ id: tg.id, url: tg.url, screen: screenOf(tg.url, urls), title: info.title || tg.title, login: !!info.login, rendered: !!info.rendered, health: info.health ?? 0, width: info.width || 0, height: info.height || 0 });
+    pages.push({ id: tg.id, url: tg.url, screen: screenOf(tg.url, urls), title: info.title || tg.title, login: !!info.login, unauth: !!info.unauth, rendered: !!info.rendered, health: info.health ?? 0, width: info.width || 0, height: info.height || 0 });
   }
   return pages.length ? { ok: true, pages, urls } : { ok: false, error: 'no harness page is open in Chrome on the phone' };
 }
@@ -246,8 +246,14 @@ async function pocketxrStart() {
   await sh(`input keyevent KEYCODE_WAKEUP; am start --display 0 -n ${launcher} >/dev/null 2>&1; sleep 3`); // --display 0: a bare start lands the trackpad on the glasses
   const helper = await pocketxrHelperStart();
   await new Promise((r) => setTimeout(r, 4000));
-  const st = await pocketxrState();
-  return { ok: st.spaceOpen && helper.ok, helper, ...st };
+  let st = await pocketxrState(), pressed = false;
+  // The Space does not always open by itself (seen 26 Dec 17:09 after the projection switch: the trackpad says
+  // "Your glasses are connected." with a button "Open the Space"). Press it.
+  if (!st.spaceOpen) {
+    const btn = uiNode(await trackpad(), 'Open the Space');
+    if (btn) { await tapAt(btn.center); pressed = true; for (let i = 0; i < 5 && !st.spaceOpen; i++) { await pause(2000); st = await pocketxrState(); } }
+  }
+  return { ok: st.spaceOpen && helper.ok, helper, pressed, ...st };
 }
 
 // The phone's screen as uiautomator sees it (labels + bounds); the glasses display is left alone.
@@ -559,7 +565,7 @@ const setupActions = {
         const honor = await honorDesktopOnGlasses();
         return { ok: false, note: honor ? `the Space cannot open: Honor's desktop mode owns the glasses (${honor}) — the projection step switches to Mirroring; retry from there` : 'the Space did not open; windows: ' + (r.windows || []).join(', ') };
       }
-      note = 'SpaceActivity on the glasses display';
+      note = 'SpaceActivity on the glasses display' + (r.pressed ? ' (pressed "Open the Space" on the trackpad)' : '');
     }
     // A panel's app whose virtual display vanished (the glasses were unplugged) lands full-width on the glasses display, over the Space, when they come back. Close it: the panel step reopens it in the Space.
     const stray = await strayOnGlasses();
@@ -592,7 +598,15 @@ const setupActions = {
   async tailscalePhone() { const f = await deskFacts({ light: true }); if (f.phoneTailscale) return { ok: true, note: `the phone is ${f.phoneTailscale} on the tailnet` }; return f.route.kind === 'lan' ? { ok: true, note: 'not needed now: the phone is on this PC\'s network. Away from it you will need it.' } : { ok: false, note: f.phoneTailscaleInstalled ? 'Tailscale is installed on the phone but not connected' : 'Tailscale is not on the phone yet' }; },
   async harnessAllowed() { const f = await deskFacts(); if (!f.route.kind) return { ok: false, note: f.route.why }; const g = harnessGate(f.gateCode, f.gateBody, f.route.phoneIp); return { ok: g.state === 'ok', note: g.evidence + (g.fix ? ' — ' + g.fix : '') }; },
   async openHarness(n) { const r = await openHarnessPage(Number(n)); return r.ok ? { ok: true, note: r.note } : { ok: false, note: r.error }; },
-  async harnessLoggedIn() { const r = await deskPages(); if (!r.ok) return { ok: false, note: r.error }; const gate = r.pages.filter((p) => p.login); return gate.length ? { ok: false, note: `${gate.length} of ${r.pages.length} harness page(s) show the login` } : { ok: true, note: `${r.pages.length} harness page(s), none asks for the password` }; },
+  async harnessLoggedIn() {
+    const r = await deskPages(); if (!r.ok) return { ok: false, note: r.error };
+    const gate = r.pages.filter((p) => p.login);
+    if (gate.length) return { ok: false, note: `screen ${gate.map((p) => p.screen || '?').join(' and ')} shows the harness's password box — type the password there` };
+    // signed in on one page: a page that was opened before the sign-in still shows "Unauthorized" until it is loaded again
+    const stale = r.pages.filter((p) => p.unauth || !p.rendered);
+    if (stale.length) { const t = await cdpTargets(); for (const p of stale) { const tg = t.ok && t.targets.find((x) => x.id === p.id); if (tg) await cdpSend(tg, 'Page.reload', {}); } await pause(3500); const again = await deskPages(); const bad = again.ok ? again.pages.filter((p) => p.login || p.unauth || !p.rendered) : stale; if (bad.length) return { ok: false, note: `signed in, but screen ${bad.map((p) => p.screen || '?').join(' and ')} still does not show its page after a reload` }; return { ok: true, note: `signed in; reloaded screen ${stale.map((p) => p.screen || '?').join(' and ')}` }; }
+    return { ok: true, note: `${r.pages.length} harness page(s), none asks for the password` };
+  },
   async harnessVerified() {
     const r = await deskPages(); if (!r.ok) return { ok: false, note: r.error };
     const by = (n) => r.pages.find((p) => p.screen === n);
