@@ -364,7 +364,7 @@ async function menuSwitch(labelPrefix, on, group = null) {
   await tapAt(menu.center); await pause(1500); nodes = await uiDump();
   const label = () => nodes.find((n) => (n.text || n.desc || '').toLowerCase().startsWith(labelPrefix.toLowerCase()));
   const sw = () => { const l = label(); if (!l) return null; return nodes.find((n) => n.checkable && n.bounds[1] <= l.bounds[1] + 10 && n.bounds[3] >= l.bounds[3] - 10 && n.bounds[0] < l.bounds[0]) || null; };
-  const scroll = async (from, to) => { await sh(`input -d 0 swipe 500 ${from} 500 ${to} 400`); await pause(1100); nodes = await uiDump(); };
+  const scroll = async (from, to) => { await sh(`input -d 0 swipe 40 ${from} 40 ${to} 400`); await pause(1100); nodes = await uiDump(); };
   // from the sheet's top, in steps of about a screen half: the switch, or its group's row (content-desc "<group>, closed" / ", open") to expand
   for (let i = 0; i < 3; i++) await scroll(700, 2000);
   for (let i = 0; i < 8 && !sw(); i++) {
@@ -492,7 +492,7 @@ async function menuSlider(what, delta) {
   if (!menu) return { ok: false, error: 'no Menu key on pocket-xr\'s trackpad' };
   await tapAt(menu.center); await pause(1500); nodes = await uiDump();
   const label = () => nodes.find((n) => (n.text || n.desc || '').toLowerCase().startsWith(prefix.toLowerCase()));
-  const scroll = async (from, to) => { await sh(`input -d 0 swipe 500 ${from} 500 ${to} 400`); await pause(1100); nodes = await uiDump(); };
+  const scroll = async (from, to) => { await sh(`input -d 0 swipe 40 ${from} 40 ${to} 400`); await pause(1100); nodes = await uiDump(); };
   for (let i = 0; i < 3; i++) await scroll(700, 2000);
   for (let i = 0; i < 8 && !(label() && sliderUnder(nodes, label())); i++) {
     const closed = nodes.find((n) => (n.desc || '') === `${group}, closed`);
@@ -519,7 +519,7 @@ async function arrangeWindows(label = 'Side by side') {
   const menu = uiNode(nodes, 'Menu');
   if (!menu) return { ok: false, error: 'no Menu key on pocket-xr\'s trackpad' };
   await tapAt(menu.center); await pause(1500); nodes = await uiDump();
-  const swipe = async (from, to) => { await sh(`input -d 0 swipe 500 ${from} 500 ${to} 400`); await pause(1100); nodes = await uiDump(); };
+  const swipe = async (from, to) => { await sh(`input -d 0 swipe 40 ${from} 40 ${to} 400`); await pause(1100); nodes = await uiDump(); };
   const choice = () => nodes.find((n) => (n.text || n.desc) === label && n.center[1] > 300 && n.center[1] < 2000);
   for (let i = 0; i < 3; i++) await swipe(700, 2000);                      // to the top of the drawer
   for (let i = 0; i < 8 && !choice(); i++) {
