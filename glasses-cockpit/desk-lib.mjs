@@ -75,6 +75,10 @@ export function deskPreflights(f) {
   add('devtools', 'Screens', 'The cockpit can see and steer Chrome\'s tabs', f.devtools ? 'ok' : f.chrome ? 'warn' : 'skip', f.devtools ? 'Chrome\'s debugging socket answers over ADB' : 'Chrome is not running, or its debugging socket is not there', f.devtools ? '' : 'Open Chrome once on the phone. Without this the cockpit opens the pages but cannot check them.');
   add('pocketxr', 'Screens', 'pocket-xr installed (it places the two screens)', f.pocketxr ? 'ok' : 'fail', f.pocketxr ? 'installed' : 'not installed', f.pocketxr ? '' : 'The M3 tab installs it.');
   add('glasses', 'Screens', 'Glasses plugged into the phone', f.glasses ? 'ok' : 'warn', f.glasses || 'not plugged in', f.glasses ? '' : 'Plug them in when you start Set it up; everything above can be checked without them.');
+  const wide = /3840/.test(f.glasses || '');
+  add('glassesMode', 'Screens', 'The glasses\' own mode: 2D, Follow, Stabilizer off', !f.glasses ? 'skip' : wide ? 'fail' : 'warn',
+    !f.glasses ? 'not plugged in' : wide ? 'the glasses report 3840×1080: their 3D (side by side) or Ultrawide mode is on, so each eye gets half the picture' : 'the glasses report 1920×1080 (2D). Their REAL 3D, Follow / Anchor and Stabilizer cannot be read from here',
+    !f.glasses ? '' : 'On the glasses: double-press X → menu → 3D Mode off; press X once for Follow; Spatial Screen → Stabilizer off. Test: both eyes must see the same picture.');
   return c;
 }
 

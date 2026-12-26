@@ -102,6 +102,8 @@ export const SEQUENCES = {
       { id: 'gate', by: 'human', label: 'The harness lets the phone in (its guest list)', check: 'harnessAllowed',
         instruction: 'The harness only answers addresses on its guest list. Open the harness → Guests tab and add the phone\'s address shown below. The cockpit does not change the guest list. It goes on by itself once the phone gets an answer.' },
       { id: 'plug', by: 'human', label: 'Plug the glasses into the phone\'s USB-C port', check: 'glassesPlugged', instruction: 'Plug the XREAL One Pro\'s cable into the phone. If they are plugged in but show a blank room, unplug and replug them once.' },
+      { id: 'glassesMode', by: 'human', label: 'The glasses\' own settings: 3D off, Follow, Stabilizer off (only you can set these, on the glasses)',
+        instruction: 'The cockpit cannot reach the glasses\' own menu. On the glasses: (1) 3D OFF — double-press X to open the menu, find 3D Mode (REAL 3D) and switch it off; if 3D is on your Quick Button, a long press of that button toggles it. Test: close one eye, then the other — both must see the SAME picture. If each eye sees a different window, 3D is still on. (2) FOLLOW, not Anchor — press X once to switch. (3) STABILIZER OFF — double-press X → Spatial Screen → Stabilizer → off. In the menu + and - move, X picks, X twice goes back. Then press "Done, continue".' },
       { id: 'mirroring', by: 'auto', label: 'Projection mode = Mirroring (Honor\'s desktop mode owns the glasses otherwise)', run: 'mirroring' },
       { id: 'installed', by: 'auto', label: 'pocket-xr installed on the phone', run: 'pocketxrInstalled' },
       { id: 'fresh', by: 'auto', label: 'A clean start: the Space and its windows closed, old harness tabs closed, new-window size and distance back to 100 % / 2.1 m', run: 'freshDesk' },
@@ -121,7 +123,7 @@ export const SEQUENCES = {
         instruction: 'A harness page in the glasses shows the password box. Type the harness password there yourself (the phone\'s keyboard, or a Bluetooth one); the cockpit never types or stores it. Chrome remembers the sign-in, so this is once. The cockpit goes on when no page asks any more.' },
       { id: 'verify', by: 'auto', label: 'Both pages work: drawn, signed in, and calling the harness', run: 'harnessVerified' },
       { id: 'proof', by: 'auto', soft: true, label: 'Capture what the glasses show (often blank: the Space\'s display is protected)', run: 'capture' },
-      { id: 'look', by: 'human', label: 'Put them on: agents on the left, dashboard on the right?', instruction: 'Look through the glasses: the agents\' page on one screen, the Management dashboard on the other. If they are the wrong way round, press "Swap the two screens" below. Send a short message to an agent from screen 1 and watch its dot change on screen 2 — that is the real test. Then "Done, continue".' },
+      { id: 'look', by: 'human', label: 'Put them on: agents on the left, dashboard on the right?', instruction: 'Look through the glasses: the agents\' page on one screen, the Management dashboard on the other. If the picture looks doubled or the windows lie over each other, close one eye then the other: a different window in each eye means the glasses are in 3D — switch it off in the glasses\' menu (step "The glasses\' own settings"). If they are the wrong way round, press "Swap the two screens" below. Send a short message to an agent from screen 1 and watch its dot change on screen 2 — that is the real test. Then "Done, continue".' },
     ],
   },
   twin: {

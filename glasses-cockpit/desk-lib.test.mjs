@@ -56,10 +56,12 @@ test('the preflight table: at home Tailscale is skipped, away it is required', (
   const base = { phoneOnline: true, battery: 38, harnessLocal: true, chrome: true, devtools: true, pocketxr: true, glasses: null };
   const home = deskPreflights({ ...base, route: pickRoute({ phoneAddrs: parseIp4(PHONE), pcAddrs: PC }), gateCode: 403, gateBody: 'not on the approved list' });
   const st = (cs) => Object.fromEntries(cs.map((x) => [x.id, x.state]));
-  assert.deepEqual(st(home), { phone: 'ok', battery: 'warn', harness: 'ok', route: 'ok', tsPc: 'skip', tsPhone: 'skip', gate: 'fail', chrome: 'ok', devtools: 'ok', pocketxr: 'ok', glasses: 'warn' });
+  assert.deepEqual(st(home), { phone: 'ok', battery: 'warn', harness: 'ok', route: 'ok', tsPc: 'skip', tsPhone: 'skip', gate: 'fail', chrome: 'ok', devtools: 'ok', pocketxr: 'ok', glasses: 'warn', glassesMode: 'skip' });
   assert.match(summarizeDesk(home).text, /1 thing to fix first: The harness lets the phone in/);
   const away = deskPreflights({ ...base, battery: 80, route: pickRoute({ phoneAddrs: [{ iface: 'rmnet_data2', ip: '100.105.188.196', prefix: 29 }], pcAddrs: PC }) });
   assert.deepEqual([st(away).route, st(away).tsPc, st(away).tsPhone, st(away).gate], ['fail', 'fail', 'fail', 'skip']);
   const ready = deskPreflights({ ...base, battery: 90, glasses: 'XREAL One Pro 1920×1080', route: pickRoute({ phoneAddrs: parseIp4(PHONE), pcAddrs: PC }), gateCode: 200 });
-  assert.deepEqual(summarizeDesk(ready), { ready: true, fails: 0, warns: 0, text: 'Ready' });
+  assert.deepEqual(summarizeDesk(ready), { ready: true, fails: 0, warns: 1, text: 'Ready, with 1 note' });
+  const sbs = deskPreflights({ ...base, battery: 90, glasses: 'XREAL One Pro 3840×1080', route: pickRoute({ phoneAddrs: parseIp4(PHONE), pcAddrs: PC }), gateCode: 200 });
+  assert.equal(st(sbs).glassesMode, 'fail');   // 3840 wide = each eye gets half (seen 26 Dec)
 });
