@@ -456,4 +456,12 @@ public sealed class SendAsWrittenTests : IDisposable
         // A plain request with the same words as a task is its own row too.
         Assert.Equal("recorded", store.Record("r-prg", "prg#1", "spacex", null, "report your build").Status);
     }
+
+    [Fact]
+    public void A_target_the_agent_list_does_not_show_is_labelled_once_not_machine_twice()
+    {
+        // Found on the first real fan-out: "BAZURE2/BAZURE2/claude-web-this-app".
+        Assert.Equal("BAZURE2/claude-web-this-app", ArchAgentService.FallbackLabel("BAZURE2", "BAZURE2/claude-web-this-app"));
+        Assert.Equal("BAZURE2/claude-web-this-app", ArchAgentService.FallbackLabel("BAZURE2", " claude-web-this-app "));
+    }
 }

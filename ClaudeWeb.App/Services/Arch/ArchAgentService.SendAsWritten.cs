@@ -62,6 +62,10 @@ public sealed partial class ArchAgentService
             && (r.Delivery is AgentRequestStore.DeliveryWaiting or AgentRequestStore.DeliveryReconfirm or AgentRequestStore.DeliveryFailed
                 || (r.Delivery == AgentRequestStore.DeliveryDelivered && r.Answer is not null && r.AnswerRelay == AgentRequestStore.RelayFailed)));
 
+    /// <summary>The label of a target the agent list does not show: the recipient as written when it
+    /// already names its machine, else machine/recipient.</summary>
+    public static string FallbackLabel(string machine, string to) => to.Contains('/') ? to.Trim() : $"{machine}/{to.Trim()}";
+
     /// <summary>The attempt id of a delivery (openspec send-as-written): the request and the
     /// Operator's last confirmation. Tick retries keep it; a re-confirmation makes a new one.</summary>
     public static string BriefAttemptId(AgentRequestStore.AgentRequest r) => $"{r.Id}:{r.ConfirmedAt ?? r.DecidedAt ?? 0}";
@@ -101,7 +105,12 @@ public sealed partial class ArchAgentService
         if (IsSelfSource(sourceId) && row.SourceId is null && agent.RepoId == row.RepoId)
             return new ToolOutcome(false, "error", $"\"{row.To}\" is the agent that asked. Nothing was decided.");
         var view = FindAgentView(sourceId, agent.RepoId);
-        var label = view?.Label(SelfLabel) ?? $"{agent.MachineLabel(SelfLabel)}/{row.To}";
+        var label = view?.Label(SelfLabel) ?? FallbackLabel(agent.MachineLabel(SelfLabel), row.To!);
+        // Outside this hub's arch scope the send path would refuse anyway: say so BEFORE the decision is
+        // spent, so the request stays pending and one click works once the agent is in scope.
+        var inScope = agent.Target.IsSelf ? IsManaged(agent.RepoId) : IsManagedFleet(sourceId, agent.RepoId);
+        if (!inScope)
+            return new ToolOutcome(false, Unmanaged, $"{label} is not in this hub's arch scope, so the hub may not send to it. Nothing was decided — add that agent to the scope on the Arch tab, then click Send as written again.");
 
         var (decided, err) = _agentRequests.Decide(id, AgentRequestStore.Approved, decidedBy ?? SelfLabel, mode: AgentRequestStore.ModeSend);
         if (decided is null) return new ToolOutcome(false, "error", err!);
