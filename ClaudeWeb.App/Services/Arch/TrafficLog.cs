@@ -14,9 +14,14 @@ public static class TrafficLog
     public const string KindAnswer = "answer";        // that agent's reply, passed back to the asker
     public const string KindArchTask = "arch-task";   // a task the arch sent to a repo agent
     public const string KindRequest = "request";      // an agent's request to the arch
+    public const string KindNotice = "notice";        // the harness telling an asker its brief is not through
 
     public const string BriefPrefix = "[brief from ";
     public const string AnswerPrefix = "[answer to your request ";
+    public const string NoticePrefix = "[delivery report for your request ";
+    public const string ApprovalHarness = "harness";
+    public const string ApprovalWithdrawn = "withdrawn";
+    public const string StateWithdrawn = "withdrawn by the asker";
 
     public sealed record Message(
         string Id, long At, string Kind, string From, string To, string? Title, string Text,
@@ -33,8 +38,11 @@ public static class TrafficLog
             var asker = $"{r.Machine}/{r.Agent}";
             if (r.Mode == AgentRequestStore.ModeSend || (r.IsTask && r.Status != AgentRequestStore.Approved))
             {
-                var to = r.TargetLabel ?? r.To ?? "?";
-                var state = r.Status == AgentRequestStore.Pending ? "waiting for approval"
+                // A bare recipient is resolved on this hub, so this hub's label is its machine.
+                var to = r.TargetLabel ?? (r.To is { } bare ? (bare.Contains('/') ? bare : $"{selfLabel}/{bare}") : "?");
+                var withdrawn = r.WithdrawnAt is not null;
+                var state = withdrawn ? StateWithdrawn
+                    : r.Status == AgentRequestStore.Pending ? "waiting for approval"
                     : r.Status == AgentRequestStore.Dismissed ? "dismissed"
                     : r.Delivery switch
                     {
@@ -47,7 +55,8 @@ public static class TrafficLog
                     };
                 var reply = r.Delivery != AgentRequestStore.DeliveryDelivered ? null : r.Answer is null ? "no reply yet" : "replied";
                 list.Add(new Message(r.Id, r.DeliveryAt ?? r.DecidedAt ?? r.CreatedAt, KindBrief, asker, to, r.Title, r.Brief ?? r.Text,
-                    r.Status == AgentRequestStore.Pending ? "pending" : r.Status == AgentRequestStore.Dismissed ? "dismissed" : r.IsAuto ? "auto" : "operator", r.DecidedBy,
+                    withdrawn ? ApprovalWithdrawn : r.Status == AgentRequestStore.Pending ? "pending" : r.Status == AgentRequestStore.Dismissed ? "dismissed" : r.IsAuto ? "auto" : "operator",
+                    withdrawn && r.Status == AgentRequestStore.Dismissed ? null : r.DecidedBy,
                     state, r.DeliveryDetail ?? r.AutoNote, reply, r.AnswerAt, r.Answer, r.Id));
                 if (r.Answer is not null)
                     list.Add(new Message(r.Id + ":answer", r.AnswerRelayAt ?? r.AnswerAt ?? r.CreatedAt, KindAnswer, to, asker, r.Title, r.Answer,
@@ -77,9 +86,16 @@ public static class TrafficLog
             if (e.Kind != ArchAgentService.AuditKind || e.Outcome != ArchAgentService.AuditOutcomeSend) continue;
             var text = e.SentText ?? e.Prompt ?? "";
             if (text.StartsWith(BriefPrefix, StringComparison.Ordinal) || text.StartsWith(AnswerPrefix, StringComparison.Ordinal)) continue;
+            var to = e.RepoId.Contains('/') ? e.RepoName : $"{selfLabel}/{e.RepoName}";
+            // The harness's own delivery report to an asker: its message, not an arch task (found on the first real run).
+            if (text.StartsWith(NoticePrefix, StringComparison.Ordinal))
+            {
+                var about = text.Length > NoticePrefix.Length ? text[NoticePrefix.Length..].Split(' ', 2)[0] : null;
+                list.Add(new Message($"n{e.At}:{e.RepoId}", e.At, KindNotice, $"{selfLabel}/harness", to, null, text, ApprovalHarness, null, "delivered", null, RequestId: about));
+                continue;
+            }
             var remoteArch = e.Phase.StartsWith(Chat.MessageActors.FleetPhasePrefix, StringComparison.Ordinal) && !e.RepoId.Contains('/');
             var from = remoteArch ? $"{e.Phase[Chat.MessageActors.FleetPhasePrefix.Length..]}/arch" : $"{selfLabel}/arch";
-            var to = e.RepoId.Contains('/') ? e.RepoName : $"{selfLabel}/{e.RepoName}";
             list.Add(new Message($"a{e.At}:{e.RepoId}", e.At, KindArchTask, from, to, null, text,
                 remoteArch ? "arch-remote" : "arch", null, "delivered", null));
         }

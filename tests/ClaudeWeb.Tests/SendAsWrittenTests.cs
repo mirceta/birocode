@@ -376,13 +376,46 @@ public sealed class SendAsWrittenTests : IDisposable
         Assert.Equal(("MONSTER/web#1", "HUB/prg#1", "delivered", "done A"), (a1.From, a1.To, a1.State, a1.Text));
         Assert.Equal("no reply yet", log.Single(m => m.Id == "b2").Reply);
         var b3 = log.Single(m => m.Id == "b3");
-        Assert.Equal(("waiting for approval", "pending", "api#1"), (b3.State, b3.Approval, b3.To));
+        Assert.Equal(("waiting for approval", "pending", "HUB/api#1"), (b3.State, b3.Approval, b3.To));   // a bare recipient is this hub's
         Assert.Null(b3.Reply);
         var q1 = log.Single(m => m.Kind == "request");
         Assert.Equal(("HUB/prg#1", "HUB/arch", "driven as a goal"), (q1.From, q1.To, q1.State));
         var tasks = log.Where(m => m.Kind == "arch-task").ToList();
         Assert.Equal(new[] { ("OTHERHUB/arch", "HUB/api"), ("HUB/arch", "MONSTER/r-x"), ("HUB/arch", "HUB/api") }, tasks.Select(m => (m.From, m.To)));
         Assert.Equal(2, TrafficLog.Build(new[] { answered, silent, waiting, plain }, audit, "HUB", 2).Count);
+    }
+
+    [Fact]
+    public void The_message_log_shows_the_harness_delivery_report_as_a_notice_and_a_withdrawn_brief_as_withdrawn()
+    {
+        // Both found on the first real run of 2026-12-26: the report to the asker showed as an "arch task"
+        // from the arch, and a withdrawn brief read as approved by its asker.
+        AgentRequestStore.AgentRequest Row(string id, long at, string status) =>
+            new(id, null, "HUB", "r-web", "web#1", "title " + id, "text " + id, at, status, DecidedAt: at + 1, DecidedBy: "HUB/web#1", Mode: AgentRequestStore.ModeSend);
+        var withdrawnPending = Row("w1", 100, AgentRequestStore.Dismissed) with { To = "prg#1", Brief = "never mind", WithdrawnAt = 101, DecisionSynced = true };
+        var withdrawnApproved = Row("w2", 200, AgentRequestStore.Approved) with { To = "prg#1", Brief = "late", TargetLabel = "HUB/prg#1", DecidedBy = "HUB", Delivery = AgentRequestStore.DeliveryCancelled, DeliveryDetail = "withdrawn by HUB/web#1; not sent", DeliveryAt = 250, WithdrawnAt = 250 };
+        var failed = Row("f1", 300, AgentRequestStore.Approved) with { To = "ghost", Brief = "ping", TargetLabel = "HUB/ghost", DecidedBy = "HUB", Delivery = AgentRequestStore.DeliveryFailed, DeliveryDetail = "error: ghost's folder is missing", DeliveryAt = 310 };
+        AutopilotAuditLog.Entry Sent(long at, string repoId, string name, string text) =>
+            new(at, repoId, name, text, 1.0, "", ArchAgentService.AuditOutcomeSend, false, 0, ArchAgentService.AuditKind, "work");
+        var audit = new[]
+        {
+            Sent(320, "r-web", "web", TrafficLog.NoticePrefix + "f1 — to HUB/ghost, from the harness]\nYour brief could NOT be delivered."),
+            Sent(400, "r-web", "web", "Arch task: carry on"),
+        };
+
+        var log = TrafficLog.Build(new[] { withdrawnPending, withdrawnApproved, failed }, audit, "HUB");
+        Assert.Equal(new[] { "arch-task", "notice", "brief", "brief", "brief" }, log.Select(m => m.Kind));
+
+        var notice = log.Single(m => m.Kind == TrafficLog.KindNotice);
+        Assert.Equal(("HUB/harness", "HUB/web", TrafficLog.ApprovalHarness, "delivered", "f1"), (notice.From, notice.To, notice.Approval, notice.State, notice.RequestId));
+        Assert.StartsWith(TrafficLog.NoticePrefix, notice.Text);
+
+        var w1 = log.Single(m => m.Id == "w1");
+        Assert.Equal((TrafficLog.ApprovalWithdrawn, TrafficLog.StateWithdrawn, "HUB/prg#1"), (w1.Approval, w1.State, w1.To));
+        Assert.Null(w1.ApprovedBy);                       // nobody approved it: the asker took it back
+        var w2 = log.Single(m => m.Id == "w2");
+        Assert.Equal((TrafficLog.ApprovalWithdrawn, TrafficLog.StateWithdrawn, "HUB"), (w2.Approval, w2.State, w2.ApprovedBy));   // approved first, then taken back
+        Assert.Equal(("operator", "failed"), (log.Single(m => m.Id == "f1").Approval, log.Single(m => m.Id == "f1").State));
     }
 
     // ---- the approval switch -------------------------------------------------------------------

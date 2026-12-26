@@ -85,7 +85,7 @@
 .ml__chip { font: inherit; font-size: 12px; padding: 2px 10px; border-radius: 999px; border: 1px solid currentColor; background: transparent; cursor: pointer; opacity: .55; }
 .ml__chip--on { opacity: 1; font-weight: 600; background: rgba(127, 127, 127, .14); }
 .ml__chip--brief, .ml__kind--brief { color: #3fb950; } .ml__chip--answer, .ml__kind--answer { color: #5ea0ef; }
-.ml__chip--arch-task, .ml__kind--arch-task { color: #d29922; } .ml__chip--request, .ml__kind--request { color: #b08ae0; }
+.ml__chip--arch-task, .ml__kind--arch-task { color: #d29922; } .ml__chip--notice, .ml__kind--notice { color: #e5734b; } .ml__chip--request, .ml__kind--request { color: #b08ae0; }
 .ml__filter { font: inherit; font-size: 12.5px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--color-border, #444); background: transparent; color: inherit; min-width: 160px; }
 .ml__count { margin-left: auto; font-size: 12px; }
 .ml__scroll { overflow-x: auto; }

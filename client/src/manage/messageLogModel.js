@@ -1,6 +1,6 @@
 // The message log of the Repo Agent Requests tab (openspec send-as-written): pure helpers.
 
-export const KINDS = ['brief', 'answer', 'arch-task', 'request'];
+export const KINDS = ['brief', 'answer', 'notice', 'arch-task', 'request'];
 
 // Narrow by kind (a set of kinds; empty = all) and by a piece of an agent's name, on either end.
 export function filterMessages(messages, { kinds = [], agent = '' } = {}) {
@@ -27,7 +27,7 @@ export function summarize(messages, now) {
 export function stateTone(state) {
   if (state === 'delivered' || state === 'driven as a goal') return 'ok';
   if (state === 'failed') return 'bad';
-  if (state === 'dismissed' || state === 'cancelled') return 'off';
+  if (state === 'dismissed' || state === 'cancelled' || state === 'withdrawn by the asker') return 'off';
   return 'wait';
 }
 

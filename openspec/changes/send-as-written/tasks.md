@@ -46,6 +46,13 @@
 - [x] 7.5 An undelivered brief expires 12 hours after its last attempt; the card shows the attempt's age.
 - [x] 7.6 Tests: 1208 server, 444 client. Real run: three briefs delivered 1.4–2.6 s after the click, answers stored 48–57 s later; two briefs to out-of-scope agents failed with the reason shown.
 
+## 8. Picked up on the hub's peer (2026-12-26, laptop_pisarna, after the fan-out)
+
+- [x] 8.1 `main` (5ec676d5: repo-agent tools, kanban drop, one connection per browser) merged in as 940f4dc1; both client test lists kept, the Management bundle rebuilt, the Understanding app stays on this explanation.
+- [x] 8.2 Message log fixes found on the first real-turn run: the harness's delivery report to an asker is its own kind (`notice`, from `<hub>/harness`, approval `harness`) instead of an arch task from the arch; a withdrawn brief reads "withdrawn by the asker" instead of approved by its asker; a bare recipient on a pending or dismissed row carries the hub's machine like a delivered one does.
+- [x] 8.3 Real-turn proof on an isolated twin of this build (real Claude Code turns, two repo agents of this machine, a ghost repo whose folder is missing): `.claudeweb-preview/live-a2a.mjs` via `a2a-live.ps1`, 14 of 14 checks, 174 s. Ask → approve as written → delivered word for word in 1.8 s → the receiver's one-line answer stored 34 s after the click → passed back to the asker in 37 s, both envelopes in the transcripts; a brief to the ghost repo fails with "folder is missing" and the asker gets the delivery report; the asker withdraws a pending brief and the row reads withdrawn; the approval switch on (cap 6/h) sends a brief as `auto@<hub>` 17 s after the ask, the answer is relayed; the receiver's return leg is held pending with the reason; the log lists both briefs, both answers and the notice.
+- [x] 8.4 Tests: 1219 server, 440 client (8 pre-existing cancelled in `harnessHost.test.mjs`, same on `main`); both bundles; `openspec validate --strict`.
+
 ## Evidence
 
 - `dotnet test`: 1199 pass (14 new: `SendAsWrittenTests`). `npm test`: 441 pass (3 new: `requestApprovalsModel.test.mjs`). Both bundles built. `openspec validate send-as-written --strict`: valid.
@@ -54,3 +61,4 @@
   unknown recipient / plain request → refused, still pending; same attempt id twice on `POST /api/arch/peer/send` → second answers `duplicate`, no turn;
   answer read ~30 s after the receiver's turn and delivered to the asker; Requests tab and the approve card (plain chat, embedded dock chat, hidden in Basic mode, one poll per page) driven headless.
 - Not shown by that harness: a send between two real machines, a peer on an older build, `my_peers` through the MCP route (unit-tested only).
+- Real-turn run on an isolated twin of 940f4dc1+ (2026-12-26, this machine's two repo agents): notice to the asker, withdraw, the approval switch and the held return leg shown with real Claude Code turns (`.claudeweb-preview/live-a2a.json`). Still not shown: the 12-hour expiry (unit-tested only) and a request from another machine's agent to the hub (needs this build on both ends).
