@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glasses cockpit — XREAL One Pro on the Honor Magic V2</title>
+<link rel="stylesheet" href="./app.css">
+</head>
+<body>
+<main>
+  <h1>Glasses cockpit <span class="dim">XREAL One Pro on the Honor Magic V2, driven from this PC over Wi-Fi ADB</span></h1>
+  <div class="banner" id="banner"><span class="pill wait" id="sumPill">…</span><div><div class="big" id="sumText">Checking the phone…</div><div class="dim" id="sumSub"></div></div><div class="when" id="sumWhen"></div></div>
+  <nav class="tabs">
+    <a href="#baseline" data-tab="baseline">Baseline</a>
+    <a href="#m1" data-tab="m1"><small>M1</small> Mirroring</a>
+    <a href="#m2" data-tab="m2"><small>M2</small> Desktop mode</a>
+    <a href="#m3a" data-tab="m3a"><small>M3a</small> pocket-xr Space</a>
+    <a href="#m3b" data-tab="m3b"><small>M3b</small> PC screens</a>
+    <a href="#m3c" data-tab="m3c"><small>M3c</small> Android desktop</a>
+    <a href="#twin" data-tab="twin">Twin screens</a>
+    <a href="#log" data-tab="log">Experiment log</a>
+  </nav>
+
+  <section class="tab" id="tab-baseline">
+    <p class="lead">Is the phone reachable and are the glasses on it. Nothing else. Re-checked on every load and on <b>Check again</b>.</p>
+    <div class="row">
+      <button data-act="recheck">Check again</button>
+      <button data-act="reconnect" title="adb connect 192.168.1.100:5555">Reconnect the phone</button>
+      <button data-act="wake" title="input keyevent KEYCODE_WAKEUP">Wake the screen</button>
+      <button data-act="shot-phone" data-into="#shots">Screenshot the phone</button>
+      <button data-act="shot-glasses" data-into="#shots">Screenshot the glasses</button>
+    </div>
+    <table id="checks"><tr><th style="width:36%">Preflight</th><th style="width:70px">State</th><th>Evidence</th></tr></table>
+    <h2>Your goal, and what the glasses can physically show</h2>
+    <p class="lead">The target is your desk: <b>two 43-inch 3840×2160 monitors, two Chrome windows on each, the IDE inside them</b>, from anywhere. Every mode below is judged against that, not against "a picture".</p>
+    <div class="two">
+      <div class="card">
+        <svg viewBox="0 0 560 250" width="100%" style="display:block" font-family="system-ui" font-size="11">
+          <text x="8" y="14" font-weight="700">To scale, in degrees of your view (at 80 cm from the desk)</text>
+          <!-- desk: two 43" monitors, 61.6° × 37° each -->
+          <g transform="translate(8,24)">
+            <rect x="0" y="0" width="246" height="148" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.5"/>
+            <rect x="250" y="0" width="246" height="148" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.5"/>
+            <rect x="4" y="4" width="118" height="140" fill="#fff" stroke="#9ca3af"/><rect x="124" y="4" width="118" height="140" fill="#fff" stroke="#9ca3af"/>
+            <rect x="254" y="4" width="118" height="140" fill="#fff" stroke="#9ca3af"/><rect x="374" y="4" width="118" height="140" fill="#fff" stroke="#9ca3af"/>
+            <text x="8" y="20" fill="#6b7280">Chrome</text><text x="128" y="20" fill="#6b7280">Chrome</text><text x="258" y="20" fill="#6b7280">Chrome</text><text x="378" y="20" fill="#6b7280">Chrome</text>
+            <text x="6" y="164" fill="#6b7280">43" 4K · 62° × 37° · 62 px per degree</text><text x="256" y="164" fill="#6b7280">43" 4K · 62° × 37°</text>
+            <!-- glasses FOV 49.7° × 27.9° -->
+            <rect x="30" y="20" width="199" height="112" fill="none" stroke="#b91c1c" stroke-width="2.5" stroke-dasharray="6 3"/>
+            <text x="34" y="128" fill="#b91c1c" font-weight="700">XREAL One Pro: 50° × 28°, 1920×1080, 39 px per degree</text>
+          </g>
+          <text x="8" y="206" fill="#1f2328">One view = about <tspan font-weight="700">60 % of ONE monitor</tspan>, with <tspan font-weight="700">1/8 of your desk's pixels</tspan>.</text>
+          <text x="8" y="222" fill="#1f2328">Text at desk size is 0.63× as tall: zoom ~1.6×, and a view holds ~1/4 of a monitor's content.</text>
+          <text x="8" y="238" fill="#1f2328">Head turning (Anchor, Ultrawide, pocket-xr) adds width, never pixels per view.</text>
+        </svg>
+      </div>
+      <table>
+        <tr><th style="width:190px"></th><th>Your desk</th><th>The glasses (XREAL One Pro)</th></tr>
+        <tr><td>Screens</td><td>2 × 43" 16:9</td><td>1 picture, 1920×1080 per eye (the same for both eyes); Ultrawide 32:9 is a 3840×1080 canvas you turn your head across</td></tr>
+        <tr><td>Pixels</td><td>2 × 3840×2160 = 16.6 M</td><td>2.1 M per view</td></tr>
+        <tr><td>Field of view</td><td>~62° × 37° per monitor, ~100° for both</td><td>57° diagonal = ~50° × 28°</td></tr>
+        <tr><td>Pixels per degree</td><td>62</td><td>39 (text 0.63× as sharp at the same size)</td></tr>
+        <tr><td>Windows at once</td><td>4 Chrome, each 1920×2160</td><td>at your text size: ~1 Chrome window per view, two at half width if the font is zoomed 1.6× and the page is narrow enough</td></tr>
+        <tr><td>What can run</td><td>Windows: your Chrome, your IDE</td><td>what the picture's source runs: the phone's Android apps (M1, M2, M3 A/C) or a PC streamed in (M3 B)</td></tr>
+        <tr><td>Best case on this hardware</td><td colspan="2"><b>Two 1920×1080 "monitors" side by side, head-turn between them, fonts zoomed</b> — a twin-1080p desk, not a twin-4K one. Only M3 way B puts your real Windows desktop there.</td></tr>
+      </table>
+    </div>
+    <p class="dim">Specs from XREAL's spec page (1920×1080 per eye, 57°, Ultrawide up to 310" at 32:9; some sources give 147"). Desk angles from a 95 cm wide monitor at 80 cm.</p>
+    <h2>The flows, one tab and one button each</h2>
+    <p class="lead">Each mode tab has one <b>Set it up</b> button. The cockpit runs every step it can over ADB and stops only where your hands are needed, saying exactly what to do; it notices by itself when you did it (or you press "Done, continue"). The modes exclude each other: M2 and M3 both take the glasses display, and they want the glasses in different modes.</p>
+    <div class="flow">
+      <div class="st"><b>M1 · mirroring</b>glasses plugged in, projection = Mirroring<br><span class="dim">no hands beyond plugging in</span></div><div class="arrow">→</div>
+      <div class="st"><b>M2 · desktop mode</b>glasses in 16:9 (1920×1080), projection = Desktop mode<br><span class="dim">hands: the glasses' UltraWide switch</span></div><div class="arrow">→</div>
+      <div class="st"><b>M3 · pocket-xr's Space</b>projection = Mirroring, helper from this PC, Space open, apps as panels<br><span class="dim">hands: Follow mode, Stabilizer off</span></div>
+    </div>
+    <table>
+      <tr><th style="width:190px">Tab</th><th>What the cockpit does by itself</th><th>What only you can do</th></tr>
+      <tr><td><a href="#m1"><b>M1</b> mirroring</a></td><td>reach the phone, wake it, switch Honor's projection to Mirroring, capture the proof</td><td>plug the glasses in</td></tr>
+      <tr><td><a href="#m2"><b>M2</b> desktop mode</a></td><td>the above, close pocket-xr's Space if it owns the glasses, switch to Desktop mode, capture the proof</td><td>plug in; put the glasses into a 16:9 mode (the phone refuses 3840×1080); then wear them</td></tr>
+      <tr><td><a href="#m3a"><b>M3a</b> pocket-xr Space</a></td><td>the above, install pocket-xr if missing, start its helper (no pairing code), open its Space, add Chrome and the Play Store as windows, Recentre, capture the proof</td><td>plug in; Follow mode + Stabilizer off in the glasses' menu</td></tr>
+      <tr><td><a href="#twin"><b>Twin screens</b></a></td><td>the above, "Open a new instance" on, two Chrome windows, both forced to 1920×1080 at 160 dpi, Recentre, capture</td><td>plug in; replug if pocket-xr does not accept the glasses; look</td></tr>
+    </table>
+    <h2>Several screens (M3): five ways, each on its own tab</h2>
+    <table>
+      <tr><th style="width:230px">Way</th><th>What you get</th><th>Needs</th><th style="width:150px">State today</th><th style="width:170px">Your hands</th></tr>
+      <tr><td><b>A · pocket-xr Space</b><br><span class="dim">phone apps as windows</span></td><td>Any phone app as its own window, placed around you; head-tracked; Steady mode for reading</td><td>pocket-xr (free), its helper from this PC, glasses in Follow mode</td><td><span class="pill ok">proven 26 Dec</span> <a href="#m3a">tab</a></td><td>plug in; Follow + Stabilizer off</td></tr>
+      <tr><td><b>B · pocket-xr PC screens</b><br><span class="dim">this PC's screens as windows</span></td><td>Up to three of this PC's screens (two of them virtual) streamed into the Space, with pointer and keyboard back to the PC</td><td>Apollo on this PC (pocket-xr's "Set up PC screens.cmd", admin), one PIN pairing, the PC and phone on the same LAN</td><td><span class="pill warn">not tried</span> <a href="#m3b">tab</a></td><td>run the installer; type the PIN into Apollo</td></tr>
+      <tr><td><b>C · Android's own desktop</b><br><span class="dim">developer settings</span></td><td>AOSP desktop windowing on the external display: a desktop with freeform app windows, no third-party app</td><td>two developer settings and a restart; the phone must not have replaced it</td><td><span class="pill warn">experiment — likely no</span><br><span class="dim">the phone declares no freeform feature; Honor ships its own desktop mode</span></td><td>restart the phone; USB cable once</td></tr>
+      <tr><td><b>D · Honor desktop mode</b><br><span class="dim">= M2</span></td><td>One big desktop with several app windows side by side — one screen, many windows</td><td>glasses in 16:9</td><td><a href="#m2">M2 tab</a></td><td>glasses' UltraWide switch</td></tr>
+      <tr><td><b>E · XREAL's own</b><br><span class="dim">Beam Pro / Nebula</span></td><td>XREAL's spatial multi-screen for the One series</td><td>the Beam Pro device (a purchase); Nebula for Android does not serve the One series on a phone</td><td><span class="pill fail">not without buying</span></td><td>—</td></tr>
+    </table>
+    <h2>Displays the phone knows</h2>
+    <table id="displays"><tr><th>Name</th><th>Product</th><th>Size</th><th>State</th><th>Type</th><th>Physical id (screencap -d)</th></tr></table>
+    <div class="two" id="shots"></div>  </section>
+
+  <section class="tab" id="tab-m1">
+    <p class="lead"><b>Possible today: yes</b> (done 26 Dec 11:14). Plug the glasses into the phone and its screen appears in them, mirrored. Nothing to install. The sequence below makes sure the projection mode is Mirroring (M2 leaves it in Desktop mode) and captures the proof.</p>
+    <h2>Set it up</h2>
+    <div class="setup" data-mode="m1"><div class="card dim">loading…</div></div>
+    <h2>Controls</h2>
+    <div data-controls="honor" data-shot="#m1shot"></div>
+    <div class="two" id="m1shot"></div>
+    <details><summary>Against your goal</summary>
+    <table>
+      <tr><th style="width:190px">Twin 4K desk needs</th><th>M1 gives</th><th style="width:150px">Verdict</th></tr>
+      <tr><td>Screens</td><td>1: the phone's own screen, mirrored, portrait (cover 1060×2376 or inner 2156×2344) with black bars</td><td rowspan="5"><span class="pill fail">unfit</span><br><span class="dim">a phone held in front of your eyes</span></td></tr>
+      <tr><td>What runs</td><td>one Android app at a time, phone layout</td></tr>
+      <tr><td>Chrome windows per screen</td><td>1, mobile Chrome</td></tr>
+      <tr><td>Keyboard, mouse</td><td>Bluetooth to the phone; it stays a phone UI</td></tr>
+      <tr><td>Your IDE</td><td>no</td></tr>
+    </table>
+    </details>
+    <details><summary>Preflights</summary>
+    <table>
+      <tr><th style="width:36%">Preflight</th><th style="width:70px">State</th><th>Evidence</th></tr>
+      <tbody id="m1checks"></tbody>
+    </table>
+    <div class="row"><button data-act="shot-glasses">Capture what the glasses show</button></div>
+    <div class="two" id="m1shot"></div>    </details>
+  </section>
+
+  <section class="tab" id="tab-m2">
+    <p class="lead"><b>Possible today: the switch is on a button; the phone must see the glasses as 1920×1080.</b> On 26 Dec 11:45, with the glasses presenting 3840×1080 (ultrawide), the phone answered "Easy Projection: Desktop mode is not supported" and fell back to mirroring. Since their replug at 12:34 the glasses present 1920×1080, so the sequence below can go through; it closes pocket-xr's Space first, because both want the glasses display.</p>
+    <h2>Set it up</h2>
+    <div class="setup" data-mode="m2"><div class="card dim">loading…</div></div>
+    <h2>Controls</h2>
+    <table><tbody id="m2state"><tr><td class="dim">loading…</td></tr></tbody></table>
+    <div class="row">
+      <button data-act="projection" data-body='{"mode":"desktop"}'>Turn desktop mode ON</button>
+      <button data-act="projection" data-body='{"mode":"mirroring"}'>Back to mirroring</button>
+    </div>
+    <div data-controls="honor" data-shot="#m2shot"></div>
+    <div class="two" id="m2shot"></div>
+    <details><summary>Against your goal</summary>
+    <table>
+      <tr><th style="width:190px">Twin 4K desk needs</th><th>M2 gives</th><th style="width:150px">Verdict</th></tr>
+      <tr><td>Screens</td><td>1 desktop of <b>1920×1080</b> (Honor fixes it: <code>hw.pc.display 1920×1080</code>); the glasses' Anchor mode pins it in the room</td><td rowspan="6"><span class="pill warn">one 1080p monitor</span><br><span class="dim">a windowed desktop, Android apps</span></td></tr>
+      <tr><td>What runs</td><td>Android apps in freeform windows (Honor's desktop); desktop-class layouts where the app has one</td></tr>
+      <tr><td>Chrome windows per screen</td><td>2 side by side at 960×1080 each (Android Chrome, "Desktop site" per tab; multi-window supported)</td></tr>
+      <tr><td>Keyboard, mouse</td><td>Bluetooth keyboard + mouse, or the phone as touchpad + keyboard</td></tr>
+      <tr><td>Your IDE</td><td>only a browser IDE (code-server, the harness…) in that Chrome</td></tr>
+      <tr><td>Second monitor</td><td>none; Ultrawide 32:9 is exactly what the phone refuses for desktop mode</td></tr>
+    </table>
+    </details>
+    <details><summary>Preflights</summary>
+    <table>
+      <tr><th style="width:36%">Preflight</th><th style="width:70px">State</th><th>Evidence</th></tr>
+      <tbody id="m2checks"></tbody>
+    </table>
+    </details>
+    <details><summary>What was done</summary>
+    <table>
+      <tr><th style="width:130px">When</th><th>Step</th><th>Result</th></tr>
+      <tr><td>26 Dec 11:44</td><td>Looked for a setting or intent behind "Projection mode": all 1445 settings snapshotted before and after a switch, the desktop packages' intents listed.</td><td>No settings key changes. The sheet is a system window of <code>com.hihonor.desktop.explorer</code>; its ControlPanelService sends a broadcast and <code>hwPcManager</code> (HwPCManagerService) switches. No public intent, so the button taps through the sheet.</td></tr>
+      <tr><td>26 Dec 11:45</td><td>Chose Desktop mode on the sheet.</td><td class="bad">The phone hot-unplugged and re-added the glasses display (id 22 → 23), HwAudioService saw desktop mode −1 then 0, the dialog "Desktop mode is not supported" appeared; projection is back to mirroring.</td></tr>
+      <tr><td>26 Dec 11:46</td><td>Checked what the glasses get after the fall-back.</td><td>The composer mirrors display 0 (the cover screen) onto them (MirrorRoot), so they show the phone again; the capture of that mirror comes out black because it is a protected layer now.</td></tr>
+      <tr><td>26 Dec 11:48</td><td>Read the phone's PC-mode properties and XREAL's ultrawide page.</td><td><code>hw.pc.display.width=1920</code>, <code>hw.pc.display.height=1080</code>; XREAL: ultrawide is a 32:9, 3840×1080 signal, "not all devices support a true 32:9 signal". The glasses report exactly one mode, 3840×1080.</td></tr>
+    </table>
+    </details>
+    <details><summary>Pointer, keyboard, firmware</summary>
+    <table>
+      <tr><th style="width:30%">Question</th><th>Answer, with evidence</th></tr>
+      <tr><td>Pointer in desktop mode</td><td>Honor's Easy Projection turns the phone into a touchpad (the phone's own help text); a Bluetooth mouse works too. Nothing is paired now: the phone's Bluetooth is on, its bonded-device list is empty.</td></tr>
+      <tr><td>Keyboard</td><td>The phone's keyboard in desktop mode, or a Bluetooth keyboard (none bonded). The glasses themselves register as a keyboard-class input device (their buttons): USB 3318:0436, "Classes: KEYBOARD | EXTERNAL".</td></tr>
+      <tr><td>Glasses firmware</td><td>Read from the phone's USB stack: <b>4.09</b> (bcdDevice). The update runs from a PC browser at xreal.com/ota with the glasses on the PC's USB-C; this PC's port carries data (tested 25 Dec), so it works here. Hands: unplug the glasses from the phone, plug them into the PC's rear USB-C, open the OTA page, follow it, plug back.</td></tr>
+    </table>
+    </details>
+    <details><summary>For your hands: the glasses' own menu</summary>
+    <div class="card">
+      <ol>
+        <li>With the glasses on and plugged in, <b>double-click the X button</b> to open the on-glasses menu (OSD). <b>+ / −</b> move, <b>X</b> confirms, double-click X leaves.</li>
+        <li>Go to <b>Spatial Screen → UltraWide Mode</b> and turn it off (the 32:9 / 21:9 / 16:18 sizes are the ultrawide formats; none of them is what the phone's PC mode wants).</li>
+        <li>If the glasses come back ultrawide on every plug-in, a default was stored: <b>Other → (press − to the last page) → Laboratory</b> holds that "Power-Off Memory"; set it back to off.</li>
+        <li>On the Baseline tab press <b>Check again</b>: "Glasses seen as a display" should now say 1920×1080. Then press <b>Turn desktop mode ON</b> above.</li>
+        <li>Mind the trade: pocket-xr (M3) wants the glasses in 3840×1080. One or the other per session.</li>
+      </ol>
+      <p class="dim">XREAL's own ultrawide page says the format is meant for computers and for "certain Android devices with desktop mode support (Samsung DeX, Huawei Desktop Mode)" and that "not all devices or systems support video output in a true 32:9 signal format"; Honor's PC mode refused it here. XREAL does not document how to leave ultrawide; the entry that turned it on is the place to turn it off.</p>
+    </div>    </details>
+  </section>
+
+  <section class="tab" id="tab-m3a">
+    <p class="lead"><b>Possible today: yes, proven 26 Dec 12:37.</b> pocket-xr 1.9.2 (open source, GPL-3, free; the Honor Magic V2 is on its tested list) runs its <b>Space</b> on the glasses; its helper is started from this PC without a pairing code; any app becomes its own window in the Space (Android: a virtual display "Pocket XR: &lt;app&gt;" per window). The sequence below does all of it and ends with Chrome and the Play Store placed and a capture of the glasses.</p>
+    <h2>Set it up</h2>
+    <div class="setup" data-mode="m3"><div class="card dim">loading…</div></div>
+    <h2>Controls</h2>
+    <table><tbody id="m3state"><tr><td class="dim">loading…</td></tr></tbody></table>
+    <div class="row">
+      <button data-act="pocketxr/start">Launch pocket-xr + helper + Space</button>
+      <button data-act="pocketxr/helper">Start the helper only</button>
+    </div>
+    <div class="row">
+      <input id="pxrApp" value="Chrome" placeholder="app name as on the launcher" style="width:220px">
+      <button data-act="pocketxr/panel" data-body-from="#pxrApp">Open this app in the Space</button>
+    </div>
+    <div data-controls="space" data-shot="#m3ashot"></div>
+    <div class="two" id="m3ashot"></div>
+    <details><summary>Against your goal</summary>
+    <table>
+      <tr><th style="width:190px">Twin 4K desk needs</th><th>Way A gives</th><th style="width:170px">Verdict</th></tr>
+      <tr><td>Screens</td><td>up to 6 windows (12 at most), each an Android app on its own virtual display; placed around you; <b>Steady mode</b> lines them up on the Ultrawide canvas in a row</td><td rowspan="6"><span class="pill warn">tablet windows, not a desktop</span><br><span class="dim">why they look like phones: see the next row</span></td></tr>
+      <tr><td>Pixels per window</td><td>a new window is 40° × 22.5° = <b>1760×990 px at 330 dpi = 853×480 dp</b> — Android lays it out as a <b>phone</b>; the New-window-size slider goes to 200 % and a window may reach 2560 px a side (its density then drops, so apps get a tablet layout at best)</td></tr>
+      <tr><td>What runs</td><td>Android apps only</td></tr>
+      <tr><td>Chrome windows</td><td>one Chrome per window (Android Chrome; "Desktop site" per tab); a second Chrome needs Chrome's own multi-instance</td></tr>
+      <tr><td>Keyboard, mouse</td><td>Bluetooth to the phone; pocket-xr's pointer moves between windows</td></tr>
+      <tr><td>Your IDE</td><td>only a browser IDE inside Android Chrome</td></tr>
+    </table>
+    </details>
+    <details><summary>What was done</summary>
+    <table>
+      <tr><th style="width:130px">When</th><th>Step</th><th>Result</th></tr>
+      <tr><td>26 Dec 11:55</td><td>Read pocket-xr's README, GLASSES.md, issues and PRs.</td><td>One Pro "community tested, works"; wants the glasses in their 3840×1080 mode (the one Honor's desktop mode refuses); "Presentation mode for phones that only mirror" merged 20 Dec; Honor Magic V2 in the tested list; helper = a shell process the app starts over Wireless debugging with a 6-digit pairing code.</td></tr>
+      <tr><td>26 Dec 11:58</td><td>Downloaded <code>pocketxr-1.9.2-361.apk</code> from the GitHub release, SHA-256 <code>0c0b8f7d…496e3e7</code> matched the published one, <code>adb install</code>.</td><td class="ok">installed, versionCode 361, uid 10551; no permission granted yet</td></tr>
+      <tr><td>26 Dec 11:59</td><td>Walked its 9-step tour over adb.</td><td>"Connected: XREAL One Pro, confirmed working by community testers"; two things to set up: the helper (pairing) and notifications.</td></tr>
+      <tr><td>26 Dec 12:00</td><td>Pressed "Open the Space".</td><td class="ok">SpaceActivity and GlassesHomeActivity on the glasses display (id 23), TrackpadActivity on the phone.</td></tr>
+      <tr><td>26 Dec 12:02</td><td>Started the helper from this PC with the app's own launch line (<code>HelperLaunch.kt</code>: app_process, the APK as class path, the shell user) instead of typing a pairing code.</td><td class="ok">"binder handed to com.hayeco.flipspaces: ok", "panel host made". No code typed anywhere.</td></tr>
+      <tr><td>26 Dec 12:03</td><td>Tried to make the glasses capturable again: Honor's <code>multi_display_privacy_projection_mode</code> off and back on.</td><td class="bad">no effect; the display stays secure, captures black</td></tr>
+      <tr><td>26 Dec 12:05</td><td>pocket-xr Menu → Record: 37 s of the Space recorded by the app itself (left eye, 1920×1080), pulled, a frame cut with ffmpeg.</td><td>the recording works, but an empty Space is black: a picture needs windows in it first. The record route is the capture route for M3.</td></tr>
+      <tr><td>26 Dec 12:12</td><td>Looked for the app list in pocket-xr's source: the Space's launcher tiles live in the glasses (pointer needed), but the phone's settings screen has "Open an app on the glasses" under Advanced (<code>PhoneScreen.kt</code>, a search field + rows; a tap = <code>SpaceRouting.launch</code> → "Adding … as a panel").</td><td class="ok">a phone-side route exists, no pointer needed</td></tr>
+      <tr><td>26 Dec 12:14</td><td>A bare <code>am start</code> of pocket-xr's main activity put its trackpad ON THE GLASSES display (over the Space, which went invisible).</td><td class="bad">gotcha: every start now says <code>--display 0</code>; the same start with it moved the trackpad back and the Space reappeared</td></tr>
+      <tr><td>26 Dec 12:17</td><td>Opened the settings screen with pocket-xr's own intent action, declined its notification prompt, Advanced → the list (every launcher app with its package name), typed "Chrome", tapped the row.</td><td class="bad">no effect: the glasses had already left the USB port at 12:20:10 (BatteryService lost the USB connection, the HDMI screen vanished, audio back to the earpiece); the tap could only say "Plug in the glasses first".</td></tr>
+      <tr><td>26 Dec 13:48</td><td>Pressed <b>Steady</b> on pocket-xr's trackpad from this PC (the user: "even M3 looks like two small phone screens"). The button lit; the glasses re-plugged as <b>1920×1080 at 90 Hz</b> (out of 3D); both panels kept their virtual displays; the phone's capture of the glasses went black (protected) — only eyes can judge this one. The size cause is in the table above: 330 dpi panels, 853×480 dp each.</td><td><span class="pill wait">needs your eyes</span></td></tr>
+      <tr><td>26 Dec 12:30</td><td>Built the route into the cockpit: <code>POST ./api/pocketxr/panel {app}</code> (settings screen on display 0, Advanced, search, the row, the snackbar read back) and the button above.</td><td>tested against the phone without glasses: pocket-xr answers "Plug in the glasses first. Chrome needs an external display to open on."</td></tr>
+      <tr><td>26 Dec 12:34</td><td>The glasses back on the phone (replugged by hand): HDMI screen, now <b>1920×1080</b>, display id 24.</td><td class="ok">pocket-xr's Space reopened by itself; the glasses capture works again (the launcher with its dock and tiles)</td></tr>
+      <tr><td>26 Dec 12:36</td><td>"Open this app in the Space": Chrome, then Play Store.</td><td class="ok">virtual displays <b>"Pocket XR: Chrome"</b> and <b>"Pocket XR: Play Store"</b> (1786×976, owner = the helper) with each app's window on them</td></tr>
+      <tr><td>26 Dec 12:37</td><td>Trackpad Further ×3, then Recentre; glasses captured.</td><td class="ok">both windows around the dock: Chrome left, Play Store right — the M3 picture (in the Understanding app)</td></tr>
+      <tr><td>26 Dec 12:38</td><td>The route's success made Android's: a new "Pocket XR: …" virtual display; the panel list on this tab comes from the same place.</td><td>pocket-xr's snackbar is gone by the time it is read, and Honor encrypts its log lines</td></tr>
+    </table>
+    </details>
+    <details><summary>For your hands</summary>
+    <div class="card">
+      <ol>
+        <li>Glasses: press <b>X once</b> until they are in <b>Follow</b> mode (not Anchor); double-click X → Spatial Screen → <b>Stabilizer off</b>. pocket-xr's own setup check (turn your head 10 s) is on the phone under Menu → Help and more.</li>
+        <li>Keep <b>UltraWide / 3D (3840×1080)</b> on for pocket-xr. Honor's desktop mode (M2) wants the opposite; the two are not usable at the same time.</li>
+        <li>Unplug and replug the glasses once: that recreates the display and should make the phone's captures of it work again until the next projection switch.</li>
+        <li>Notifications for pocket-xr are off; it only needs them for the pairing route, which this PC replaces.</li>
+        <li>The phone does not charge while the glasses take its port (14 % at 12:37): give it a charge between sessions, or use the glasses' own hub.</li>
+        <li><b>Steady mode</b> (button above, or the screen icon on the trackpad) is pocket-xr's reading layout: the glasses in Ultrawide at their largest screen size, windows side by side on one flat canvas, no depth. Press again for 3D and your layout comes back.</li>
+        <li>To see both windows at once, press <b>Recentre</b> on the trackpad (or the dock) after adding them; the Space keeps windows where your head put them.</li>
+      </ol>
+    </div>    </details>
+  </section>
+
+  <section class="tab" id="tab-m3b">
+    <p class="lead"><b>Possible today: very likely, not tried.</b> pocket-xr streams a PC's screens into its Space with Moonlight's protocol; the PC runs <b>Apollo</b> (a Sunshine fork with a virtual-display driver). pocket-xr's own <code>Set up PC screens.cmd</code> installs Apollo and two more instances, so PC screens 1, 2 and 3 are three displays of this PC — two of them virtual, made for the glasses. This PC has an RTX 4070 Ti SUPER (hardware encoder) and is on the phone's Wi-Fi at 192.168.1.101. Pairing is one 4-digit PIN typed by you into Apollo's page; the cockpit never handles it.</p>
+    <h2>Set it up</h2>
+    <div class="setup" data-mode="m3pc"><div class="card dim">loading…</div></div>
+    <h2>Controls</h2>
+    <p class="dim">A PC screen is a window in the same Space, so the same keys move, size and recentre it.</p>
+    <div data-controls="space" data-shot="#m3bshot"></div>
+    <div class="two" id="m3bshot"></div>
+    <details><summary>Against your goal</summary>
+    <table>
+      <tr><th style="width:190px">Twin 4K desk needs</th><th>Way B gives</th><th style="width:190px">Verdict</th></tr>
+      <tr><td>Screens</td><td><b>up to 3 of a PC's screens</b> as windows in the Space (2 of them virtual displays Apollo makes); pocket-xr's Screen size choice per window: the window's own shape, <b>1920×1080</b>, 1920×1200 or 2560×1600 (max 3840×2160 — more than the glasses can show per view)</td><td rowspan="6"><span class="pill ok">closest to the goal</span><br><span class="dim">your real Windows desktop, twin 1080p, from anywhere with the PC on</span></td></tr>
+      <tr><td>What runs</td><td><b>Windows</b>: your Chrome, your IDE, everything, on the PC</td></tr>
+      <tr><td>Chrome windows per screen</td><td>2 per screen as at your desk, at 960×1080 each — fonts zoomed, or one per screen</td></tr>
+      <tr><td>Keyboard, mouse</td><td>Bluetooth to the phone, forwarded to the PC by pocket-xr (Moonlight input)</td></tr>
+      <tr><td>Your IDE</td><td>yes, the real one</td></tr>
+      <tr><td>Away from the office</td><td>the PC must be on and reachable: office PC over <b>Tailscale</b> (pocket-xr's installer offers it) — or a rented machine from this cockpit's Infrastructure (no GPU there: Sunshine's software encoder, more latency)</td></tr>
+    </table>
+    </details>
+    <details><summary>What was found</summary>
+    <table>
+      <tr><th style="width:130px">When</th><th>Fact</th><th>Where</th></tr>
+      <tr><td>26 Dec 12:55</td><td>PC screens = Moonlight streaming from Sunshine or Apollo, found on the Wi-Fi by their <code>_nvstream._tcp</code> mDNS service; the default port is 47989.</td><td>pocket-xr source, <code>pcscreen/PcScreenFinder.kt</code></td></tr>
+      <tr><td>26 Dec 12:55</td><td><code>pc-helper\pc-screens\PocketXR-PC-Screens.ps1</code>: asks for admin, installs Apollo if missing, makes Apollo instances for screens 2 and 3 (ports 48989, 49989) each with its own virtual display, adds a sign-in task that copies the phone pairing to them (so one PIN serves all three); offers Tailscale for use away from home (not needed here).</td><td>pocket-xr source</td></tr>
+      <tr><td>26 Dec 12:56</td><td>This PC: no Apollo, no Sunshine (port 47989 closed); three real screens (two 3840×2160, one 1920×1080); NVIDIA RTX 4070 Ti SUPER.</td><td>this PC</td></tr>
+    </table>    </details>
+  </section>
+
+  <section class="tab" id="tab-m3c">
+    <p class="lead"><b>Possible today: probably not — an experiment.</b> Android has its own desktop windowing for external displays, switched on by two developer settings ("Force desktop mode" and "Enable freeform windows") and a restart. This phone declares no freeform feature and carries Honor's own desktop mode (<code>msc.config.desktop_mode=true</code>), which is what M2 drives, so Android's version is most likely replaced. The sequence tries it anyway, because it costs nothing but a restart; both settings are undone with <code>settings delete global …</code>.</p>
+    <h2>Set it up</h2>
+    <div class="setup" data-mode="m3aosp"><div class="card dim">loading…</div></div>
+    <h2>Controls</h2>
+    <p class="dim">Android's own desktop has no pocket-xr Space: the window keys below answer only while a Space is up; recentre there is the glasses' X button.</p>
+    <div data-controls="honor" data-shot="#m3cshot"></div>
+    <div class="two" id="m3cshot"></div>
+    <details><summary>Against your goal</summary>
+    <table>
+      <tr><th style="width:190px">Twin 4K desk needs</th><th>Way C would give</th><th style="width:150px">Verdict</th></tr>
+      <tr><td>Screens</td><td>1 desktop on the glasses display at its own resolution (1920×1080, or 3840×1080 in Ultrawide if the phone drives it), freeform Android windows</td><td rowspan="3"><span class="pill wait">unknown</span><br><span class="dim">at best M2 with a wider canvas</span></td></tr>
+      <tr><td>What runs</td><td>Android apps (as M2)</td></tr>
+      <tr><td>Chance on this phone</td><td>low: no freeform feature declared; Honor replaced AOSP's desktop with its own</td></tr>
+    </table>
+    </details>
+    <details><summary>What was found</summary>
+    <table>
+      <tr><th style="width:130px">When</th><th>Fact</th></tr>
+      <tr><td>26 Dec 12:56</td><td>Android 16 (SDK 36); <code>force_desktop_mode_on_external_displays</code> and <code>enable_freeform_support</code> unset; <code>pm list features</code> lists no freeform / secondary-display feature; Honor props <code>msc.config.desktop_mode=true</code>, <code>msc.config.freeform_enable=true</code>, <code>msc.window.hndesktopmode=7936</code>.</td></tr>
+      <tr><td>26 Dec 12:56</td><td>The Wi-Fi ADB link is the legacy <code>adb tcpip 5555</code> one and <code>adb mdns services</code> finds nothing, so after a restart the phone must be on a USB cable once; the cockpit re-opens the link from there.</td></tr>
+    </table>    </details>
+  </section>
+
+  <section class="tab" id="tab-twin">
+    <p class="lead"><b>The goal, made concrete for this hardware: two 1920×1080 browser screens side by side.</b> The glasses show 1920×1080 per view, so two 1080p screens with a head-turn between them is the ceiling (Baseline tab). This page is the one that chases it. Three routes; the first runs from a button today.</p>
+    <table>
+      <tr><th style="width:230px">Route</th><th>What the two screens are</th><th>What runs in them</th><th style="width:150px">State</th><th style="width:220px">Your hands</th></tr>
+      <tr><td><b>1 · Android, now</b><br><span class="dim">pocket-xr's Space, this page's Set it up</span></td><td>two Chrome windows in the Space, each window's display forced to <b>1920×1080 at 160 dpi</b> (desktop-class, proven on the phone 26 Dec 14:12: <code>w1920dp h1080dp xlrg</code>) instead of pocket-xr's 853×480 dp phone layout</td><td>Android Chrome with desktop sites; a browser IDE (the harness, code-server) inside</td><td><span class="pill warn">built, needs your eyes</span></td><td>glasses plugged in (replug if blank); Resize / Move on the trackpad to taste; say what you saw</td></tr>
+      <tr><td><b>2 · Windows, streamed</b><br><span class="dim">M3 → B · PC screens</span></td><td>two of a PC's screens (virtual displays made by Apollo) at 1920×1080 each, as windows in the same Space</td><td>the real Chrome, the real IDE, on the PC; keyboard and mouse forwarded</td><td><span class="pill wait">installer not run</span></td><td>run pocket-xr's <code>Set up PC screens.cmd</code> as admin on this PC, type the PIN once; away from home: Tailscale</td></tr>
+      <tr><td><b>3 · Windows, direct</b><br><span class="dim">a laptop, no phone</span></td><td>the glasses on a laptop's USB-C (DisplayPort) as a <b>3840×1080 Ultrawide</b> monitor = two 1080p halves, pinned by the glasses themselves (Anchor)</td><td>everything, natively</td><td><span class="pill wait">not tried</span></td><td>a laptop with USB-C DisplayPort; the glasses' Ultrawide on</td></tr>
+    </table>
+    <h2>Set it up</h2>
+    <div class="setup" data-mode="twin"><div class="card dim">loading…</div></div>
+    <h2>Controls</h2>
+    <div class="row">
+      <button data-act="pocketxr/panel" data-body='{"app":"Chrome","second":true}'>Another Chrome window</button>
+      <button data-act="pocketxr/newinstance" data-body='{"on":true}'>"Open a new instance" on</button>
+      <button data-act="pocketxr/newinstance" data-body='{"on":false}'>"Open a new instance" off</button>
+    </div>
+    <div data-controls="space" data-shot="#twinshot"></div>
+    <div class="two" id="twinshot"></div>
+    <p class="dim"><b>Steady mode is not on this page on purpose.</b> On 26 Dec 13:48 it put the glasses into Ultrawide and left the Space drawing a blank room; its key would not toggle back and a Space restart did not undo it — pocket-xr only re-asks the glasses for 3D on a plug-in. Until the cockpit can send the glasses' own Ultrawide-off command, Steady is a replug away from a blank picture.</p>
+    <details><summary>What a window gets</summary>
+    <table>
+      <tr><th style="width:230px"></th><th>pocket-xr's default</th><th>With "Desktop size on"</th><th>A real 1080p monitor</th></tr>
+      <tr><td>Display pixels</td><td>1736×976 (40° × 22.5° at 44 px per degree)</td><td>1920×1080 logical, scaled into the same 1736×976 texture</td><td>1920×1080</td></tr>
+      <tr><td>Density, layout size</td><td>330 dpi → <b>853×480 dp: a phone</b></td><td>160 dpi → <b>1920×1080 dp: desktop class</b> (Chrome shows its tab strip, sites their desktop layout)</td><td>96–160 dpi</td></tr>
+      <tr><td>Text at 14 px</td><td>huge (phone text)</td><td>0.32° tall in a 40° window — zoom the window with Resize to ~50° for desk-like text</td><td>0.23° at your desk</td></tr>
+      <tr><td>Survives</td><td>—</td><td>a drag-resize re-applies pocket-xr's size (press Desktop size on again); a Space restart keeps it</td><td></td></tr>
+    </table>
+    </details>
+    <details><summary>Paid or extra hardware that changes what is possible</summary>
+    <table>
+      <tr><th style="width:230px">Buy</th><th>What it unlocks</th><th style="width:130px">About</th><th style="width:200px">Worth it for the goal?</th></tr>
+      <tr><td><b>A laptop with USB-C DisplayPort</b> (if you do not own one)</td><td>route 3: the glasses as a native 3840×1080 Ultrawide Windows monitor, no phone, no streaming, your real IDE; the glasses' X1 chip pins it in place</td><td>any recent laptop</td><td class="ok">yes — the most direct path to twin 1080p with real Windows</td></tr>
+      <tr><td><b>XREAL Beam Pro</b></td><td>XREAL's own Android box with Nebula: up to three virtual Android app screens, their spatial UI — the same Android-apps limit as route 1, better polished</td><td>~ $199–299</td><td class="wait">only if route 1 disappoints and you want Android anyway</td></tr>
+      <tr><td><b>XREAL Eye</b> (camera for the One series)</td><td>pocket-xr's Steady mode in 6DoF (windows fixed in the room while you lean and move), head-position tracking</td><td>~ $99</td><td class="wait">comfort, not screens</td></tr>
+      <tr><td><b>Powered USB-C hub</b> (XREAL's or any with PD pass-through)</td><td>the phone charges while the glasses hang on it — today it drains ~15 % per hour of use</td><td>~ $30–50</td><td class="ok">yes, for any long session</td></tr>
+      <tr><td><b>A GPU cloud machine</b> (Azure NV-series or similar) running Apollo</td><td>route 2 from anywhere without the office PC on; hardware video encoding</td><td>per hour, from this cockpit's Infrastructure</td><td class="wait">later: the office PC + Tailscale is free</td></tr>
+      <tr><td>Nebula for Windows / Mac with the One series</td><td>XREAL's multi-screen on a computer — whether the One series is served there is to verify</td><td>free</td><td class="wait">check before buying anything</td></tr>
+    </table>    </details>
+  </section>
+
+  <section class="tab" id="tab-log">
+    <table id="log"><tr><th style="width:150px">When</th><th style="width:60px">Task</th><th>What</th><th style="width:60px">Result</th><th>Note</th></tr></table>
+  </section>
+
+</main>
+<script src="./app.js"></script>
+</body>
+</html>
