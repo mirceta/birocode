@@ -189,6 +189,10 @@ public class ToolsConfigStore
     /// the harness server whose URL carries <c>&amp;sub=</c>, so its tool calls speak for the subagent.</summary>
     public Func<string, string, IReadOnlyDictionary<string, object>?>? SubagentServers { get; set; }
 
+    /// <summary>repoId → the mcp servers the repository's own <c>repo-tools.json</c> declares
+    /// (openspec repo-agent-tools), named <c>repo:&lt;name&gt;</c>; null = none. That repo's turns only.</summary>
+    public Func<string, IReadOnlyDictionary<string, object>?>? RepoServers { get; set; }
+
     public string? BuildMcpConfigJson(string repoId, IEnumerable<string>? repoPaths = null, string? subagentId = null)
     {
         var servers = new Dictionary<string, object>();
@@ -196,6 +200,13 @@ public class ToolsConfigStore
         // a subagent's turn gets it with the subagent's identity (openspec repo-agent-subagents).
         if ((subagentId is not null ? SubagentServers?.Invoke(repoId, subagentId) : HarnessServers?.Invoke(repoId)) is { } harness)
             foreach (var (name, entry) in harness) servers[name] = entry;
+        // The repository's own declared MCP servers (openspec repo-agent-tools): this repo's agent only.
+        try
+        {
+            if (RepoServers?.Invoke(repoId) is { } declared)
+                foreach (var (name, entry) in declared) servers[name] = entry;
+        }
+        catch (Exception ex) { _logger.Error($"[TOOLS] repo-tools.json servers for {repoId} skipped: {ex.Message}"); }
 
         var cfg = GetBirokrat(repoId);
         if (cfg.Enabled)

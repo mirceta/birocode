@@ -1,0 +1,16 @@
+{
+  "format": "claude-web/repo-tools@1",
+  "tools": [
+    {
+      "name": "openspec_changes",
+      "kind": "command",
+      "description": "List this repo's in-flight OpenSpec changes (openspec/changes/*, archive excluded) with their task progress from tasks.md. Call it before starting work to see what is already planned or half-built; pass filter to narrow by change id.",
+      "command": "node",
+      "args": ["tools/repo-tools/openspec-changes.mjs", "{filter}"],
+      "timeoutSec": 30,
+      "parameters": {
+        "filter": { "type": "string", "description": "only changes whose id contains this text (default: all)", "required": false }
+      }
+    }
+  ]
+}

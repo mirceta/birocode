@@ -17,6 +17,10 @@ public static class AgentsModuleExtensions
         services.AddHostedService(sp => sp.GetRequiredService<RepoAgentToolsService>());
         services.AddSingleton(sp => sp.GetRequiredService<RepoAgentToolsService>().Toolbox);
         services.AddSingleton<RepoAgentMcpServer>();
+        // Repo-specific tools (openspec repo-agent-tools): one store (stat on use), one acks file, one catalogue.
+        services.AddSingleton(sp => new RepoTools.RepoToolsStore(sp.GetRequiredService<ClaudeWeb.Services.Logging.Logger>(), RepoAgentMcpServer.CommonToolNames));
+        services.AddSingleton(sp => new RepoTools.RepoToolAcks(sp.GetRequiredService<ClaudeWeb.Services.Logging.Logger>()));
+        services.AddSingleton(sp => sp.GetRequiredService<RepoAgentToolsService>().RepoToolCatalog);
         // Repo-agent subagents (openspec repo-agent-subagents): the record and the service the engine ticks.
         services.AddSingleton<RepoSubagentStore>(sp => new RepoSubagentStore(sp.GetRequiredService<ClaudeWeb.Services.Logging.Logger>()));
         services.AddSingleton<RepoSubagentService>();
