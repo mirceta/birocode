@@ -1,7 +1,7 @@
 (function () {
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const TABS = ['baseline', 'm1', 'm2', 'm3a', 'm3b', 'm3c', 'twin', 'log'];
+  const TABS = ['baseline', 'm1', 'm2', 'm3a', 'm3b', 'm3c', 'twin', 'desk', 'log'];
   const LEGACY = { m3: 'm3a', 'm3/a': 'm3a', 'm3/b': 'm3b', 'm3/c': 'm3c' };
   function showTab() {
     const raw = (location.hash || '#baseline').slice(1);
@@ -180,6 +180,42 @@
       refresh().catch(() => {}); loadLog(); loadPocketxr(); loadProjection();
     } catch (e) { alert('error: ' + e.message); loadSetup(); }
   }
+  // ---- the Harness desk: preflights, the chain, the two screens ----
+  async function loadDesk() {
+    const sum = $('#deskSum'); if (!sum) return;
+    sum.innerHTML = SPIN + ' Asking the phone to reach the harness…';
+    let d; try { d = await fetch('./api/desk', { cache: 'no-store' }).then((r) => r.json()); } catch (e) { sum.textContent = 'the cockpit server did not answer: ' + e.message; return; }
+    const st = Object.fromEntries(d.checks.map((c) => [c.id, c]));
+    sum.innerHTML = `<span class="pill ${d.summary.ready ? (d.summary.warns ? 'warn' : 'ok') : 'fail'}">${d.summary.ready ? 'ready' : 'not yet'}</span> ${esc(d.summary.text)}`;
+    $('#deskAt').textContent = 'checked ' + when(d.at);
+    const t = $('#deskChecks'); rows(t); let g = '';
+    for (const c of d.checks) { t.insertAdjacentHTML('beforeend', `<tr><td class="dim">${c.group === g ? '' : esc(c.group)}</td><td>${esc(c.label)}</td><td><span class="pill ${c.state === 'skip' ? 'wait' : c.state}">${c.state === 'ok' ? 'pass' : c.state === 'skip' ? 'not needed' : c.state}</span></td><td class="dim">${esc(c.evidence)}</td><td>${esc(c.fix)}</td></tr>`); g = c.group; }
+    // the chain: glasses - phone - link - harness, coloured by the checks
+    const hop = (ico, name, sub, c) => `<div class="hop ${c}"><div class="ico">${ico}</div><b>${name}</b><span>${esc(sub)}</span></div>`;
+    const link = (label, c) => `<div class="lnk ${c}"><i></i><span>${esc(label)}</span></div>`;
+    const col = (...ids) => (ids.some((i) => st[i]?.state === 'fail') ? 'fail' : ids.some((i) => st[i]?.state === 'warn') ? 'warn' : 'ok');
+    $('#deskChain').innerHTML = hop('👓', 'Glasses', st.glasses.state === 'ok' ? st.glasses.evidence : 'not plugged in', col('glasses')) + link('USB-C', col('glasses'))
+      + hop('📱', 'Phone', `${st.battery.evidence} · Chrome ${st.chrome.state === 'ok' ? 'ok' : 'missing'}`, col('phone', 'battery', 'chrome', 'pocketxr'))
+      + link(d.route.kind === 'lan' ? 'home network' : d.route.kind === 'tailscale' ? 'Tailscale' : 'no way yet', col('route'))
+      + hop('🚪', 'Guest list', st.gate.state === 'ok' ? 'lets the phone in' : st.gate.state === 'skip' ? 'not reached' : 'refuses ' + (d.route.phoneIp || 'the phone'), st.gate.state === 'skip' ? 'warn' : col('gate')) + link('', col('gate', 'harness'))
+      + hop('🖥', 'Harness', d.route.base || 'this PC, port 5099', col('harness'));
+    const u = d.urls, box = $('#deskScreens');
+    box.innerHTML = [1, 2].map((n) => { const p = (d.pages || []).find((x) => x.screen === n); const ok = p && !p.login && p.rendered && p.health === 200;
+      return `<div class="card"><b>Screen ${n} · ${u ? esc(u[n].name) : '—'}</b> <span class="pill ${ok ? 'ok' : p ? 'warn' : 'wait'}">${ok ? 'working' : p ? (p.login ? 'asks for the password' : !p.rendered ? 'blank' : 'cannot call the harness') : 'not open'}</span><div class="dim" style="word-break:break-all">${u ? esc(u[n].url) : esc(d.route.why)}</div>${p ? `<div class="dim">"${esc(p.title)}" · ${p.width}×${p.height}</div>` : ''}</div>`; }).join('');
+  }
+  document.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('button[data-desk]'); if (!b || b.disabled) return;
+    if (b.dataset.desk === 'refresh') return loadDesk();
+    const done = feedback(b);
+    try {
+      if (b.dataset.desk === 'swap') { const r1 = await post('./api/desk/open', { screen: 1, swap: true }); const r2 = await post('./api/desk/open', { screen: 2, swap: true }); done(r1.ok && r2.ok, r1.ok && r2.ok ? 'swapped' : (r1.error || r2.error)); }
+      else { const r = await post('./api/desk/open', { screen: Number(b.dataset.screen) }); done(r.ok, r.note || r.error); }
+    } catch (e) { done(false, e.message); }
+    loadDesk(); loadLog();
+  });
+  window.addEventListener('hashchange', () => { if (location.hash === '#desk') loadDesk(); });
+  loadDesk();
+
   document.addEventListener('click', (ev) => { const b = ev.target.closest('button[data-act]'); if (!b || b.disabled) return; if (b.dataset.act.startsWith('setup-')) setupAct(b); else act(b); });
   refresh().catch((e) => { $('#sumText').textContent = 'the cockpit server did not answer: ' + e.message; });
   loadLog(); loadProjection(); loadPocketxr(); loadSetup();

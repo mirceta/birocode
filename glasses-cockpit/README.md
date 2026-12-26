@@ -4,7 +4,8 @@ The XREAL One Pro glasses on the Honor Magic V2, driven from this PC over Wi-Fi 
 Local app **Glasses**, port 5332 (loopback), registered on the Local tab of the birocode agent.
 
 - Start: `wscript launch-detached.vbs` (detached, survives the shell). Run: `node serve.mjs`.
-- Tests: `node --test` in this folder (pure parsers and the set-up sequences).
+- Tests: `node --test` in this folder (pure parsers, the set-up sequences, the Harness desk helpers).
+- **Harness desk** tab: the harness on two screens. `desk-lib.mjs` (pure: route home network / Tailscale, the guest-list answer, the two pages, the preflight table), sequence `desk` in `glasses-setup.mjs`, routes `./api/desk` and `./api/desk/open`. Chrome is checked and steered through its debugging socket over ADB (port 9333 here).
 - Data outside the repo: `%APPDATA%\ClaudeWeb\glasses-cockpit\` (`log.json`, `setup.json`, proof captures).
 - Anything that acts on the phone needs the header `x-cockpit: 1`.
 

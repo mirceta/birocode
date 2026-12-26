@@ -46,3 +46,12 @@ details > summary { cursor:pointer; font-weight:700; font-size:15px; padding:10p
 details > summary::-webkit-details-marker { display:none; } details > *:not(summary) { margin-left:0; } details table { margin-bottom:10px; }
 .tabs a small { font-size:11px; color:var(--dim); font-weight:700; margin-right:4px; }
 .ctl th:first-child { font-weight:600; white-space:nowrap; } .ctl td button { margin:2px 6px 2px 0; } .ctl td .fb { display:inline-block; margin:2px 6px 2px 0; }
+
+/* Harness desk: the chain from the glasses to the harness */
+.deskchain { display:flex; align-items:stretch; gap:0; margin:10px 0 4px; flex-wrap:wrap; }
+.deskchain .hop { flex:1 1 150px; border:2px solid var(--ok); border-radius:10px; padding:10px; text-align:center; background:#fff; }
+.deskchain .hop.fail { border-color:var(--bad); } .deskchain .hop.warn { border-color:var(--warn); }
+.deskchain .ico { font-size:28px; line-height:1.1; } .deskchain .hop b { display:block; } .deskchain .hop span { display:block; font-size:12px; color:#6b7280; word-break:break-word; }
+.deskchain .lnk { flex:0 0 90px; display:flex; flex-direction:column; justify-content:center; align-items:center; font-size:11px; color:#6b7280; }
+.deskchain .lnk i { display:block; width:100%; height:4px; background:var(--ok); border-radius:2px; margin-bottom:3px; }
+.deskchain .lnk.fail i { background:repeating-linear-gradient(90deg,var(--bad) 0 8px,transparent 8px 14px); } .deskchain .lnk.warn i { background:var(--warn); }

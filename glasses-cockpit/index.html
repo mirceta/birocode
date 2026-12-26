@@ -18,6 +18,7 @@
     <a href="#m3b" data-tab="m3b"><small>M3b</small> PC screens</a>
     <a href="#m3c" data-tab="m3c"><small>M3c</small> Android desktop</a>
     <a href="#twin" data-tab="twin">Twin screens</a>
+    <a href="#desk" data-tab="desk"><b>Harness desk</b></a>
     <a href="#log" data-tab="log">Experiment log</a>
   </nav>
 
@@ -290,6 +291,36 @@
       <tr><td>26 Dec 12:56</td><td>Android 16 (SDK 36); <code>force_desktop_mode_on_external_displays</code> and <code>enable_freeform_support</code> unset; <code>pm list features</code> lists no freeform / secondary-display feature; Honor props <code>msc.config.desktop_mode=true</code>, <code>msc.config.freeform_enable=true</code>, <code>msc.window.hndesktopmode=7936</code>.</td></tr>
       <tr><td>26 Dec 12:56</td><td>The Wi-Fi ADB link is the legacy <code>adb tcpip 5555</code> one and <code>adb mdns services</code> finds nothing, so after a restart the phone must be on a USB cable once; the cockpit re-opens the link from there.</td></tr>
     </table>    </details>
+  </section>
+
+  <section class="tab" id="tab-desk">
+    <p class="lead"><b>The harness on two screens in the glasses: the agents on screen 1, the Management dashboard on screen 2.</b> This is Twin screens (two 1920×1080 Chrome windows in pocket-xr's Space) taken two steps further: the phone has to <i>reach</i> the harness, and the two windows have to <i>open on it, signed in and live</i>.</p>
+    <div class="deskchain" id="deskChain"></div>
+    <h2>Preflights <button data-desk="refresh" style="margin-left:8px">Check again</button> <span class="dim" id="deskAt"></span></h2>
+    <div class="card" id="deskSum">checking…</div>
+    <table id="deskChecks"><tr><th style="width:110px">Part</th><th style="width:330px">Check</th><th style="width:80px">State</th><th>What was found</th><th style="width:330px">What to do</th></tr></table>
+    <h2>Set it up</h2>
+    <div class="setup" data-mode="desk"><div class="card dim">loading…</div></div>
+    <h2>The two screens</h2>
+    <div class="two" id="deskScreens"></div>
+    <div class="row">
+      <button data-desk="open" data-screen="1">Open the agents on screen 1</button>
+      <button data-desk="open" data-screen="2">Open the dashboard on screen 2</button>
+      <button data-desk="swap">Swap the two screens</button>
+    </div>
+    <h2>Controls</h2>
+    <div data-controls="space" data-shot="#deskshot"></div>
+    <div class="two" id="deskshot"></div>
+    <details><summary>Why this mode, and what it borrows</summary>
+      <table>
+        <tr><th style="width:190px">Mode</th><th>Could it carry the harness?</th><th style="width:170px">Verdict</th></tr>
+        <tr><td>M1 · Mirroring</td><td>one screen, the phone's own portrait picture</td><td><span class="pill fail">no</span></td></tr>
+        <tr><td>M2 · Honor desktop mode</td><td>one 1920×1080 desktop; windows side by side on it, so each harness page gets half</td><td><span class="pill warn">fallback</span></td></tr>
+        <tr><td>M3b · PC screens</td><td>the PC's real screens as video; needs a fast link and an installer on the PC</td><td><span class="pill warn">later, for the IDE</span></td></tr>
+        <tr><td><b>Twin screens</b></td><td>two Chrome windows, each a full 1920×1080 desktop-class screen, head-turn between them; the harness is web pages, so Chrome is all it needs</td><td><span class="pill ok">this one</span></td></tr>
+      </table>
+      <p class="dim">Checked without the glasses on 26 Dec: the phone has <code>curl</code>, Chrome's debugging socket answers over ADB, and the harness answered the phone <b>403</b> — the phone's address is not on its guest list. Not yet run: everything from "plug the glasses in" on.</p>
+    </details>
   </section>
 
   <section class="tab" id="tab-twin">

@@ -13,6 +13,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, normalize } from 'node:path';
 import { createSetupRunner } from './glasses-setup.mjs';
+import { HARNESS_PORT, CHROME, TAILSCALE_PKG, parseIp4, pickRoute, phoneTailscaleIp, pcTailscaleIp, harnessGate, deskUrls, harnessTargets, screenOf, deskPreflights, summarizeDesk } from './desk-lib.mjs';
 import { PHONE, parseDisplays, glassesDisplay, phoneDisplay, parseBattery, parseAudioDevice, parseWifiIp, parseWakefulness, parseMirror, parseGlassesLogicalId, parseProjectionLog, pngOffset, preflights, summarize, POCKETXR, parsePackage, pocketxrHelperCommand, parseHelperLog, parsePanels, parsePocketxrPanels, parsePanelDisplays, parseUiNodes, uiNode, pocketxrAppRow, pocketxrLaunchMessage, parseMenuSlider, menuSliderValue, menuSliderTapX, sliderUnder } from './glasses-lib.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -35,6 +36,87 @@ function adb(args, { timeout = 8000, binary = false, serial = PHONE } = {}) {
   });
 }
 const sh = (cmd, o) => adb(['shell', cmd], o).then((r) => (r.ok ? String(r.out).trim() : ''));
+
+// ---- the Harness desk ----------------------------------------------------------------------
+const SELF_REPO = process.env.HARNESS_SELF_REPO || 'c7a98bafdf4d433d990f870a0eda8725';   // the birocode agent's repo: its Management dashboard
+const CDP_PORT = 9333;
+const httpJson = async (url, ms = 4000) => { const c = new AbortController(); const t = setTimeout(() => c.abort(), ms); try { const r = await fetch(url, { signal: c.signal }); return { status: r.status, body: await r.json().catch(() => null) }; } catch { return { status: 0, body: null }; } finally { clearTimeout(t); } };
+
+/** Everything the desk's preflights need. `light`: skip the slower probes (Chrome's socket, pocket-xr, glasses). */
+async function deskFacts({ light = false } = {}) {
+  const pcAddrs = Object.entries(networkInterfaces()).flatMap(([iface, list]) => (list || []).filter((x) => x.family === 'IPv4' && !x.internal).map((x) => ({ iface, ip: x.address, prefix: Number(String(x.cidr || '').split('/')[1]) || 24 })));
+  const [echo, ipOut, pkgs, bat, local] = await Promise.all([sh('echo ok'), sh('ip -4 addr'), sh(`pm list packages | grep -E "${CHROME}$|${TAILSCALE_PKG}$|${POCKETXR.pkg}$"`), sh('dumpsys battery'), httpJson(`http://127.0.0.1:${HARNESS_PORT}/api/health`)]);
+  const phoneAddrs = parseIp4(ipOut), route = pickRoute({ phoneAddrs, pcAddrs });
+  const b = parseBattery(bat);
+  const f = { phoneOnline: echo === 'ok', battery: echo === 'ok' ? b.level : null, charging: b.charging, harnessLocal: local.status === 200, route,
+    pcTailscale: pcTailscaleIp(pcAddrs), phoneTailscale: phoneTailscaleIp(phoneAddrs), phoneTailscaleInstalled: pkgs.includes(TAILSCALE_PKG), chrome: pkgs.includes(CHROME), pocketxr: pkgs.includes(POCKETXR.pkg) };
+  if (route.kind) {
+    // the phone itself asks the harness: this is the request the glasses' Chrome will make
+    const out = await sh(`curl -s -m 5 -w "\\n%{http_code}" ${route.base}/api/health`, { timeout: 9000 });
+    const lines = out.split(/\r?\n/); f.gateCode = Number(lines.pop()) || 0; f.gateBody = lines.join(' ');
+  }
+  if (!light) {
+    const [sock, disp, ver] = await Promise.all([sh('grep -c "@chrome_devtools_remote" /proc/net/unix'), sh('dumpsys display | grep DisplayDeviceInfo'), sh(`dumpsys package ${CHROME} | grep -m1 versionName=`)]);
+    f.devtools = Number(sock) > 0; f.chromeVersion = (ver.match(/versionName=(\S+)/) || [])[1] || '';
+    const g = glassesDisplay(parseDisplays(disp)); f.glasses = g ? `${g.product} ${g.width}×${g.height}` : null;
+  }
+  return f;
+}
+
+/** Chrome's tabs on the phone, through its debugging socket forwarded over ADB. */
+async function cdpTargets() {
+  const fw = await adb(['forward', `tcp:${CDP_PORT}`, 'localabstract:chrome_devtools_remote']);
+  if (!fw.ok) return { ok: false, error: 'adb forward to Chrome\'s debugging socket failed: ' + fw.err };
+  const r = await httpJson(`http://127.0.0.1:${CDP_PORT}/json`);
+  return Array.isArray(r.body) ? { ok: true, targets: r.body } : { ok: false, error: 'Chrome\'s debugging socket does not answer (is Chrome open on the phone?)' };
+}
+/** One command to one tab over its debugging WebSocket. */
+function cdpSend(target, method, params = {}, ms = 8000) {
+  return new Promise((resolve) => {
+    let done = false; const fin = (v) => { if (done) return; done = true; clearTimeout(t); try { ws.close(); } catch { /* closed */ } resolve(v); };
+    const ws = new WebSocket(target.webSocketDebuggerUrl.replace(/^ws:\/\/[^/]+/, `ws://127.0.0.1:${CDP_PORT}`));
+    const t = setTimeout(() => fin({ ok: false, error: 'no answer from the tab' }), ms);
+    ws.onopen = () => ws.send(JSON.stringify({ id: 1, method, params }));
+    ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id === 1) fin(m.error ? { ok: false, error: m.error.message } : { ok: true, result: m.result }); };
+    ws.onerror = () => fin({ ok: false, error: 'could not open the tab\'s debugging socket' });
+  });
+}
+const PAGE_PROBE = `(async () => { let h = 0; try { h = (await fetch('/api/health', { cache: 'no-store' })).status; } catch (e) { h = -1; } const root = document.querySelector('#root'); return JSON.stringify({ login: !!document.querySelector('input[type=password]'), rendered: !!root && root.children.length > 0 && document.body.innerText.trim().length > 20, health: h, width: innerWidth, height: innerHeight, title: document.title }); })()`;
+/** The harness pages open in Chrome, each with what it shows: which screen's page, login or not, rendered, can it call the harness. */
+async function deskPages() {
+  const f = await deskFacts({ light: true }); const urls = deskUrls(f.route.base, SELF_REPO);
+  if (!urls) return { ok: false, error: f.route.why };
+  const t = await cdpTargets(); if (!t.ok) return t;
+  const pages = [];
+  for (const tg of harnessTargets(t.targets, f.route.base)) {
+    const r = await cdpSend(tg, 'Runtime.evaluate', { expression: PAGE_PROBE, awaitPromise: true, returnByValue: true });
+    let info = {}; try { info = JSON.parse(r.result?.result?.value || '{}'); } catch { /* not ready */ }
+    pages.push({ id: tg.id, url: tg.url, screen: screenOf(tg.url, urls), title: info.title || tg.title, login: !!info.login, rendered: !!info.rendered, health: info.health ?? 0, width: info.width || 0, height: info.height || 0 });
+  }
+  return pages.length ? { ok: true, pages, urls } : { ok: false, error: 'no harness page is open in Chrome on the phone' };
+}
+/**
+ * Screen n's harness page into the n-th Chrome window of the Space (by display id, lowest first). First the
+ * Android way: a VIEW intent to Chrome on that window's display. If no tab shows the page afterwards, the
+ * debugging way: a tab that is not yet a desk page is sent there. `swap` opens the OTHER page instead.
+ */
+async function openHarnessPage(n, { swap = false } = {}) {
+  const f = await deskFacts({ light: true }); const urls = deskUrls(f.route.base, SELF_REPO);
+  if (!urls) return { ok: false, error: f.route.why };
+  const want = urls[swap ? (n === 1 ? 2 : 1) : n]; if (!want) return { ok: false, error: 'screen 1 or 2' };
+  const wins = (await panelDisplays('Chrome')).sort((a, b) => a.id - b.id), win = wins[n - 1];
+  if (!win) return { ok: false, error: `no Chrome window ${n} in the Space (${wins.length} there)` };
+  await sh(`am start --display ${win.id} -a android.intent.action.VIEW -d '${want.url}' -p ${CHROME} >/dev/null 2>&1; sleep 3`, { timeout: 12000 });
+  let t = await cdpTargets();
+  const has = () => t.ok && t.targets.some((x) => x.type === 'page' && String(x.url).startsWith(want.url));
+  if (has()) return { ok: true, note: `${want.name} opened in Chrome window ${n} (display ${win.id}) by an Android intent` };
+  if (!t.ok) return { ok: true, note: `${want.name} sent to Chrome window ${n} (display ${win.id}); not checked: ${t.error}` };
+  const free = t.targets.filter((x) => x.type === 'page' && !screenOf(x.url, urls))[0] || t.targets.filter((x) => x.type === 'page')[n - 1];
+  if (!free) return { ok: false, error: 'Chrome has no tab to send to the harness' };
+  const nav = await cdpSend(free, 'Page.navigate', { url: want.url });
+  await new Promise((r) => setTimeout(r, 2500)); t = await cdpTargets();
+  return nav.ok && has() ? { ok: true, note: `${want.name} opened by steering a Chrome tab (the intent did not land); which window it is in is for your eyes` } : { ok: false, error: `could not open ${want.name}: ${nav.error || 'the tab did not go there'}` };
+}
 
 async function gather() {
   const devices = (await adb(['devices'], { serial: null })).out || '';
@@ -504,6 +586,19 @@ const setupActions = {
   },
   async desktopSize() { const r = await desktopSize(true, 'Chrome'); return r.ok ? { ok: true, note: r.out } : { ok: false, note: r.error || r.out }; },
   async recentre() { const r = await trackpadKey('Recentre'); return r.ok ? { ok: true, note: 'Recentre pressed on the trackpad' } : { ok: false, note: r.error }; },
+  // ---- the Harness desk: the phone reaches the harness, two Chrome windows on its pages ----
+  async deskRoute() { const f = await deskFacts({ light: true }); return f.route.kind ? { ok: true, note: `${f.route.why} → ${f.route.base}` } : { ok: false, note: f.route.why }; },
+  async tailscalePc() { const f = await deskFacts({ light: true }); if (f.pcTailscale) return { ok: true, note: `this PC is ${f.pcTailscale} on the tailnet` }; return f.route.kind === 'lan' ? { ok: true, note: 'not needed now: the phone is on this PC\'s network. Away from it you will need it.' } : { ok: false, note: 'no Tailscale address on this PC yet' }; },
+  async tailscalePhone() { const f = await deskFacts({ light: true }); if (f.phoneTailscale) return { ok: true, note: `the phone is ${f.phoneTailscale} on the tailnet` }; return f.route.kind === 'lan' ? { ok: true, note: 'not needed now: the phone is on this PC\'s network. Away from it you will need it.' } : { ok: false, note: f.phoneTailscaleInstalled ? 'Tailscale is installed on the phone but not connected' : 'Tailscale is not on the phone yet' }; },
+  async harnessAllowed() { const f = await deskFacts(); if (!f.route.kind) return { ok: false, note: f.route.why }; const g = harnessGate(f.gateCode, f.gateBody, f.route.phoneIp); return { ok: g.state === 'ok', note: g.evidence + (g.fix ? ' — ' + g.fix : '') }; },
+  async openHarness(n) { const r = await openHarnessPage(Number(n)); return r.ok ? { ok: true, note: r.note } : { ok: false, note: r.error }; },
+  async harnessLoggedIn() { const r = await deskPages(); if (!r.ok) return { ok: false, note: r.error }; const gate = r.pages.filter((p) => p.login); return gate.length ? { ok: false, note: `${gate.length} of ${r.pages.length} harness page(s) show the login` } : { ok: true, note: `${r.pages.length} harness page(s), none asks for the password` }; },
+  async harnessVerified() {
+    const r = await deskPages(); if (!r.ok) return { ok: false, note: r.error };
+    const by = (n) => r.pages.find((p) => p.screen === n);
+    const bad = [1, 2].map((n) => { const p = by(n); return !p ? `screen ${n}: its page is not open` : p.login ? `screen ${n}: shows the login` : !p.rendered ? `screen ${n}: the page is blank` : p.health !== 200 ? `screen ${n}: the page cannot call the harness (${p.health})` : null; }).filter(Boolean);
+    return bad.length ? { ok: false, note: bad.join(' · ') } : { ok: true, note: [1, 2].map((n) => `screen ${n}: "${by(n).title}" ${by(n).width}×${by(n).height}, calls the harness (200)`).join(' · ') };
+  },
   // ---- way B: this PC's screens through Apollo ----
   async apolloOnPc() {
     const open = await new Promise((resolve) => { const c = tcpConnect({ host: '127.0.0.1', port: 47989 }, () => { c.destroy(); resolve(true); }); c.on('error', () => resolve(false)); c.setTimeout(1500, () => { c.destroy(); resolve(false); }); });
@@ -574,6 +669,8 @@ createServer(async (req, res) => {
   const p = url.pathname;
   try {
     if (p === '/api/state' && req.method === 'GET') return json(res, 200, await state());
+    if (p === '/api/desk' && req.method === 'GET') { const f = await deskFacts(); const checks = deskPreflights(f); const pages = f.devtools ? await deskPages().catch(() => null) : null; return json(res, 200, { at: new Date().toISOString(), route: f.route, urls: deskUrls(f.route.base, SELF_REPO), checks, summary: summarizeDesk(checks), pages: pages?.ok ? pages.pages : [] }); }
+    if (p === '/api/desk/open' && req.method === 'POST') { if (!acts(req, res)) return; const b = await readBody(req); const r = await openHarnessPage(Number(b.screen) || 1, { swap: !!b.swap }); appendLog({ task: 'desk', what: `open harness page on screen ${b.screen}${b.swap ? ' (swapped)' : ''}: ${r.note || r.error}`, result: r.ok ? 'pass' : 'fail' }); return json(res, 200, r); }
     if (p === '/api/log' && req.method === 'GET') return json(res, 200, readLog());
     if (p === '/api/log' && req.method === 'POST') { if (!acts(req, res)) return; const b = await readBody(req); return json(res, 200, appendLog({ task: String(b.task || ''), what: String(b.what || ''), result: String(b.result || 'note'), note: String(b.note || '') })); }
     if (p === '/api/reconnect' && req.method === 'POST') {
