@@ -130,6 +130,11 @@
   let setupTimer = null, setupEvery = 0;
   const STATE_WORD = { todo: 'to do', doing: 'running', done: 'done', fail: 'failed', warn: 'warning', waiting: 'your turn', skipped: 'skipped' };
   const ago = (iso) => iso ? Math.max(0, Math.round((Date.now() - new Date(iso)) / 1000)) + ' s' : '';
+  // a human step's how-to as a picture of the buttons, a numbered list and a test: never a paragraph
+  const guideHtml = (g) => (!g ? '' : `<div class="guide">
+      <div class="gkeys">${g.keys.map((k) => `<div class="gkey"><i style="background:${k[0]}"></i><div><b>${esc(k[1])}</b> <span class="dim">= ${esc(k[2])}</span><div class="dim">${esc(k[3])}</div></div></div>`).join('')}</div>
+      <ol class="gtodo">${g.todo.map((t) => `<li><b>${esc(t[0])}</b><div>${esc(t[1])}</div><div class="dim">${esc(t[2])}</div></li>`).join('')}</ol>
+      <div class="gtest"><b>Test</b> ${esc(g.test)}</div></div>`);
   function renderSetup(snap) {
     for (const seq of snap.sequences) {
       const box = document.querySelector(`.setup[data-mode="${seq.id}"]`); if (!box) continue;
@@ -144,7 +149,7 @@
         const st = run.steps[i], cls = st.state === 'done' ? 'ok' : st.state === 'fail' ? 'fail' : st.state === 'warn' ? 'warn' : st.state === 'waiting' ? 'warn' : st.state === 'doing' ? 'warn' : 'wait';
         const who = def.by === 'human' ? '<span class="who you">you</span>' : '<span class="who bot">cockpit</span>';
         let note = esc(st.note);
-        if (def.by === 'human' && (st.state === 'waiting' || st.state === 'todo')) note = `<div class="instr">${esc(def.instruction)}</div>` + (st.note ? `<div class="dim">${esc(st.note)}</div>` : '');
+        if (def.by === 'human' && (st.state === 'waiting' || st.state === 'todo')) note = `<div class="instr">${esc(def.instruction)}</div>${guideHtml(def.guide)}` + (st.note ? `<div class="dim">${esc(st.note)}</div>` : '');
         if (st.state === 'doing') note = `<span class="dim">${SPIN} working for ${ago(st.at)}…</span>`;
         if (st.shots && st.shots.length) note += `<div class="stepshots">${st.shots.map((f) => `<a href="./api/setup/shot?f=${encodeURIComponent(f)}&t=${encodeURIComponent(st.at || '')}" target="_blank" title="${esc(f.includes('glasses') ? 'what the glasses showed after this step' : 'the page as Chrome drew it')}"><img loading="lazy" src="./api/setup/shot?f=${encodeURIComponent(f)}&t=${encodeURIComponent(st.at || '')}"><span>${f.includes('glasses') ? 'glasses' : f.includes('screen1') ? 'screen 1' : 'screen 2'}</span></a>`).join('')}</div>`;
         if (st.state === 'waiting') note += `<div class="row" style="margin:6px 0 0"><button data-act="setup-done" data-mode="${seq.id}">Done, continue</button>${def.check ? '<span class="dim">checked every few seconds by itself too</span>' : ''}</div>`;
