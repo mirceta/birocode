@@ -8,10 +8,11 @@
 </head>
 <body>
 <header>
-  <h1>Agent to agent: ours, and how Anthropic does it</h1>
-  <p class="sub">Our system read from the code and this hub's request history; Anthropic's from its own pages, on 2026-12-24. The fast lane is built on branch feat/send-as-written (see Final plan · built); it is not live.</p>
+  <h1>Agents that carry a job without babysitting</h1>
+  <p class="sub">The goal first; then the problem, the research, the plan and what is built. State as of 2026-12-26.</p>
   <nav id="tabs">
-    <button data-tab="t-problem" class="on">The problem</button>
+    <button data-tab="t-goal" class="on">The goal</button>
+    <button data-tab="t-problem">The problem</button>
     <button data-tab="t-agent">What Anthropic calls an agent</button>
     <button data-tab="t-talk">How their agents talk</button>
     <button data-tab="t-proto">The protocols</button>
@@ -24,7 +25,8 @@
   </nav>
 </header>
 <main>
-<div class="tab on" id="t-problem">
+<div class="tab on" id="t-goal"></div>
+<div class="tab" id="t-problem">
   <section class="panel">
     <h2>In one sentence</h2>
     <p class="lead">Two repo agents cannot talk to each other. Every exchange is relayed by the arch, in whole model turns, on a timer, after you approve it, and the answer comes back as a new prompt instead of as an answer.</p>
@@ -85,6 +87,7 @@
 <div class="tab" id="t-final"></div>
 <div class="tab" id="t-src"></div>
 </main>
+<script src="./goal.js"></script>
 <script src="./a2a.js"></script>
 <script src="./antipatterns.js"></script>
 <script src="./proposals.js"></script>

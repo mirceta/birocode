@@ -201,3 +201,17 @@ h2.part{margin:26px 0 0;font-size:18px;padding:8px 12px;border-left:4px solid va
 .bstep .bn{font-size:20px;font-weight:800;color:var(--arch);line-height:1}
 .bstep b{display:block;font-size:13.5px}.bstep span{display:block;color:var(--mut);font-size:12.5px;margin-top:3px}
 @media (max-width:700px){.bsi-g{grid-template-columns:1fr}}
+
+/* The goal (goal.js) */
+.ghead{border-top:3px solid var(--op)}
+.ghead h2{font-size:22px;line-height:1.35;margin:6px 0 14px;max-width:980px}
+.gthree{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.gthree div{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#141a21}
+.gthree b{display:block;font-size:14px;color:var(--op);margin-bottom:4px}.gthree span{font-size:13px;color:var(--mut)}
+.gtrow{display:grid;grid-template-columns:minmax(220px,340px) 1fr 190px;gap:12px;align-items:center;margin:8px 0}
+.gtl b{display:block;font-size:13.5px}.gtl span{font-size:12.5px;color:var(--mut)}
+.gtb{background:#222a35;border-radius:5px;height:24px;overflow:hidden}
+.gtb div{height:100%;min-width:26px;color:#0b0f13;font-weight:800;font-size:13px;line-height:24px;text-align:center}
+.gtn{font-size:12px;color:var(--mut)}
+.gdots{display:inline-flex;gap:3px}.gdots i{width:9px;height:9px;border-radius:50%;background:#2a3340}.gdots i.on{background:var(--op)}
+@media (max-width:760px){.gtrow{grid-template-columns:1fr}.ghead h2{font-size:18px}}
