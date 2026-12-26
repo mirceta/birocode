@@ -225,3 +225,42 @@
 .toolsp__run { font-size: 12px; margin: 4px 0; word-break: break-all; }
 .toolsp__repo-tool--invalid { border-left: 3px solid #e5734b; padding-left: 8px; }
 .toolsp__repo-tool--off { opacity: .8; }
+
+/* Cards (openspec repo-agent-tools, Tools lane redesign): every tool is one card in a grid,
+   labelled with its scope — COMMON (every agent of every repo) or THIS REPO ONLY (declared in
+   repo-tools.json). Collapsed cards show the name, scope, kind, mark, a two-line description and
+   the parameter names; a click opens the full description, what runs, env and the parameter table. */
+.toolsp__bar { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+.toolsp__filter { flex: 1 1 200px; max-width: 420px; padding: 6px 10px; border: 1px solid var(--color-border); border-radius: 8px; background: transparent; color: var(--color-text); font: inherit; font-size: 12.5px; }
+.toolsp__link { font: inherit; font-size: 12px; background: none; border: 0; padding: 0; color: var(--color-accent, #5ea0ef); cursor: pointer; }
+.toolsp__link:hover { text-decoration: underline; }
+.toolsp__group { margin: 0 0 16px; }
+.toolsp__grouphead { margin: 0 0 4px; }
+.toolsp__group > .toolsp__intro { margin-bottom: 8px; }
+.toolsp__repo { border: 0; border-top: 2px solid var(--color-accent, #5ea0ef); padding-top: 8px; }
+.toolsp__harness { border-top: 1px solid var(--color-border); padding-top: 8px; }
+.toolsp__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+.toolsp__card { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--color-border); border-radius: 10px; padding: 10px 12px; background: var(--color-surface-2, rgba(127, 127, 127, 0.06)); min-width: 0; transition: border-color .15s, box-shadow .15s; }
+.toolsp__card:hover { border-color: var(--color-text-muted, #9aa); }
+.toolsp__card--open { grid-column: 1 / -1; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12); }
+.toolsp__card--repo { border-left: 3px solid var(--color-accent, #5ea0ef); }
+.toolsp__card--invalid { border-left-color: #e5734b; }
+.toolsp__card--off { opacity: .75; }
+.toolsp__card-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; cursor: pointer; min-height: 20px; }
+.toolsp__card-name { font-family: ui-monospace, Consolas, monospace; font-size: 13px; font-weight: 700; color: var(--color-text); }
+.toolsp__scope { font-size: 9.5px; font-weight: 700; letter-spacing: .06em; padding: 1px 6px; border-radius: 999px; white-space: nowrap; }
+.toolsp__scope--common { color: var(--color-text-muted, #9aa); background: rgba(127, 127, 127, 0.14); }
+.toolsp__scope--repo { color: #fff; background: var(--color-accent, #5ea0ef); }
+.toolsp__card .toolsp__kind { margin-left: 0; }
+.toolsp__card .toolsp__badge { margin: 0; }
+.toolsp__card-desc { margin: 0; line-height: 1.4; color: var(--color-text); cursor: pointer; overflow-wrap: anywhere; }
+.toolsp__card-desc--clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.toolsp__chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.toolsp__chip { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: var(--color-accent, #5ea0ef); border: 1px solid var(--color-border); border-radius: 6px; padding: 0 6px; line-height: 18px; }
+.toolsp__chip--req { border-color: var(--color-accent, #5ea0ef); }
+.toolsp__card-body { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; border-top: 1px dashed var(--color-border); }
+.toolsp__card-body[hidden] { display: none; }
+.toolsp__card-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; }
+.toolsp__card .toolsp__btn--small { margin-left: 0; }
+.toolsp__empty--small { padding: 8px 0; font-size: 12px; }
+@media (max-width: 560px) { .toolsp__grid { grid-template-columns: 1fr; } }

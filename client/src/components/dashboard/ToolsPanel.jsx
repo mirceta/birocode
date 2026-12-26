@@ -13,14 +13,13 @@ import '../arch/archTools.css';
 // key, only apiKeySet + a last-4 hint. The key inputs therefore start EMPTY and
 // an empty input means "keep the stored key" (sent as null); the explicit ✕
 // button clears (sent as ""). Same per-entry semantics in the company list.
-// The harness's own server as it reaches this repo's turns (openspec repo-agent-harness-tools):
-// listed FIRST, always on, nothing to save — the catalogue comes from the server's own
-// tools/list, so this list cannot differ from what the agent sees.
-function HarnessParams({ schema }) {
+// A card's parameter table (shown in the expanded body; the collapsed card shows the same names
+// as chips). Kept in the DOM when collapsed so the catalogue is always inspectable.
+function HarnessParams({ schema, t }) {
   const props = schema?.properties || {};
   const required = new Set(schema?.required || []);
   const names = Object.keys(props);
-  if (names.length === 0) return <div className="arch-tools__noparams">no parameters</div>;
+  if (names.length === 0) return <div className="arch-tools__noparams">{t('tools.card.noParams')}</div>;
   return (
     <div className="arch-tools__params">
       {names.map((n) => (
@@ -34,16 +33,72 @@ function HarnessParams({ schema }) {
   );
 }
 
+function ParamChips({ schema }) {
+  const props = schema?.properties || {};
+  const required = new Set(schema?.required || []);
+  const names = Object.keys(props);
+  if (names.length === 0) return null;
+  return (
+    <div className="toolsp__chips" aria-hidden="true">
+      {names.map((n) => <span className={`toolsp__chip${required.has(n) ? ' toolsp__chip--req' : ''}`} key={n} title={props[n].description || ''}>{n}{required.has(n) ? '*' : ''}</span>)}
+    </div>
+  );
+}
+
+// One tool as a card. `scope` is 'common' (every agent has it) or 'repo' (declared in this
+// repository's repo-tools.json, this agent only) — the label on the card says which. Collapsed:
+// name, scope, kind, state mark, a two-line description, the parameter names as chips. Expanded
+// (click the card or "details"): the full description, what runs, env, the parameter table.
+function ToolCard({ tool, scope, t, openAll, extraFoot, extraBody, attrs, className }) {
+  const [local, setLocal] = useState(null);
+  const open = local ?? openAll;
+  const badge = scope === 'repo' ? stateBadge(tool) : null;
+  const toggle = () => setLocal(!open);
+  return (
+    <article
+      className={`toolsp__card toolsp__card--${scope}${open ? ' toolsp__card--open' : ''}${className || ''}`}
+      {...attrs}
+    >
+      <header className="toolsp__card-head" onClick={toggle}>
+        <code className="toolsp__card-name">{tool.name}</code>
+        <span className={`toolsp__scope toolsp__scope--${scope}`} data-tool-scope={scope}>{scope === 'repo' ? t('tools.scope.repo') : t('tools.scope.common')}</span>
+        {scope === 'repo' && <span className="toolsp__kind" data-repo-kind={tool.kind}>{tool.kind}</span>}
+        {badge && <span className={`toolsp__badge toolsp__badge--${badge.tone}`} data-repo-badge-state={badge.word}>{badge.word}</span>}
+      </header>
+      <p className={`toolsp__card-desc${open ? '' : ' toolsp__card-desc--clamp'}`} onClick={toggle}>{tool.description}</p>
+      {!open && <ParamChips schema={tool.inputSchema} />}
+      <div className="toolsp__card-body" hidden={!open}>
+        {extraBody}
+        <HarnessParams schema={tool.inputSchema} t={t} />
+      </div>
+      <footer className="toolsp__card-foot">
+        <span className="toolsp__card-foot-left">{extraFoot}</span>
+        <button type="button" className="toolsp__link" onClick={toggle} aria-expanded={open} data-tool-details>{open ? t('tools.card.less') : t('tools.card.details')}</button>
+      </footer>
+    </article>
+  );
+}
+
+// A group of cards with its own "expand all" switch; the filter box above both groups narrows
+// by name or description.
+function CardGrid({ children, empty }) {
+  const items = Array.isArray(children) ? children.filter(Boolean) : children ? [children] : [];
+  if (items.length === 0) return <div className="toolsp__empty toolsp__empty--small">{empty}</div>;
+  return <div className="toolsp__grid">{items}</div>;
+}
+
+const matches = (tool, q) => !q || `${tool.name} ${tool.description || ''}`.toLowerCase().includes(q);
+
 // The repository's OWN tools (openspec repo-agent-tools): declared in repo-tools.json at the repo
 // root, read by the harness on use, exposed to THIS repo's agent only. Listed FIRST and apart from
 // the common harness tools, each with its kind, what runs, its parameters, and a NEW / CHANGED
 // mark against what the Operator last acknowledged; a broken file shows its problem here.
-function RepoTools({ repoTools, repoId, t, onView }) {
+function RepoTools({ repoTools, repoId, t, onView, q, openAll }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   if (repoTools === undefined) return null; // the harness predates the module
   const sum = summarize(repoTools);
-  const tools = repoTools?.tools || [];
+  const tools = (repoTools?.tools || []).filter((x) => matches(x, q));
   const call = async (fn) => {
     setBusy(true); setErr(null);
     try { onView(await fn()); } catch (e) { setErr(e?.message || String(e)); } finally { setBusy(false); }
@@ -51,8 +106,8 @@ function RepoTools({ repoTools, repoId, t, onView }) {
   const ack = (names) => call(() => apiPost(`/tools/repo/ack?repoId=${encodeURIComponent(repoId)}`, { names: names || null }, { repoId }));
   const setApproval = (on) => call(() => apiPut(`/tools/repo/approval?repoId=${encodeURIComponent(repoId)}`, { requireApproval: on }, { repoId }));
   return (
-    <section className="toolsp__tool toolsp__repo" data-tools-repo data-tools-repo-count={sum.valid} data-tools-repo-pending={sum.pending} data-tools-repo-problem={sum.problem ? '' : undefined}>
-      <div className="toolsp__toolhead arch-tools__toolhead">
+    <section className="toolsp__group toolsp__repo" data-tools-repo data-tools-repo-count={sum.valid} data-tools-repo-pending={sum.pending} data-tools-repo-problem={sum.problem ? '' : undefined}>
+      <div className="toolsp__toolhead toolsp__grouphead">
         <b><span className="toolsp__badge toolsp__badge--repo" data-repo-badge>REPO</span> {t('tools.repo.title')}</b>
         <span className="arch-tools__usage">{t('tools.harness.count', { n: sum.valid })}{sum.invalid ? ` · ${sum.invalid} invalid` : ''}{sum.pending ? ` · ${sum.pending} ${t('tools.repo.pendingWord')}` : ''}</span>
       </div>
@@ -70,53 +125,68 @@ function RepoTools({ repoTools, repoId, t, onView }) {
       </div>
       {err && <div className="toolsp__err" role="alert">{err}</div>}
       {sum.problem && <div className="toolsp__err" role="alert" data-repo-problem>⚠ {sum.problem}</div>}
-      {!sum.exists && !sum.problem && <div className="toolsp__empty" data-repo-empty>{t('tools.repo.none')}</div>}
-      {tools.map((tool) => {
-        const badge = stateBadge(tool);
-        return (
-          <div className={`arch-tools__tool toolsp__repo-tool${tool.problem ? ' toolsp__repo-tool--invalid' : ''}${tool.callable ? '' : ' toolsp__repo-tool--off'}`} key={tool.name} data-tools-repo-tool={tool.name} data-repo-state={tool.state} data-repo-callable={tool.callable ? 'yes' : 'no'}>
-            <div className="arch-tools__toolhead">
-              <b className="arch-tools__name">{tool.name}</b>
-              <span className="toolsp__kind" data-repo-kind={tool.kind}>{tool.kind}</span>
-              {badge && <span className={`toolsp__badge toolsp__badge--${badge.tone}`} data-repo-badge-state={badge.word}>{badge.word}</span>}
-              {!tool.problem && tool.state !== 'acknowledged' && (
+      {!sum.exists && !sum.problem && <div className="toolsp__empty toolsp__empty--small" data-repo-empty>{t('tools.repo.none')}</div>}
+      {(sum.exists || sum.problem) && (
+        <CardGrid empty={t('tools.filter.none')}>
+          {tools.map((tool) => (
+            <ToolCard
+              key={tool.name}
+              tool={tool}
+              scope="repo"
+              t={t}
+              openAll={openAll}
+              className={`${tool.problem ? ' toolsp__card--invalid' : ''}${tool.callable ? '' : ' toolsp__card--off'}`}
+              attrs={{ 'data-tools-repo-tool': tool.name, 'data-repo-state': tool.state, 'data-repo-callable': tool.callable ? 'yes' : 'no' }}
+              extraFoot={!tool.problem && tool.state !== 'acknowledged' && (
                 <button type="button" className="toolsp__btn toolsp__btn--small" disabled={busy} onClick={() => ack([tool.name])} data-repo-ack={tool.name}>
                   {repoTools?.requireApproval ? t('tools.repo.approve') : t('tools.repo.seen')}
                 </button>
               )}
-            </div>
-            <p className="arch-tools__desc">{tool.description}</p>
-            {tool.problem && <div className="toolsp__err" role="alert" data-repo-tool-problem>⚠ {tool.problem}</div>}
-            {!tool.problem && tool.why && <div className="toolsp__dim" data-repo-tool-why>⏸ {tool.why}</div>}
-            <div className="toolsp__run"><span className="toolsp__dim">{t('tools.repo.runs')}</span> <code>{describeRun(tool)}</code>{tool.kind === 'command' ? <span className="toolsp__dim"> · {t('tools.repo.timeout', { s: tool.timeoutSec })}</span> : null}</div>
-            {tool.env && Object.keys(tool.env).length > 0 && <div className="toolsp__dim" data-repo-env>env: {envWords(tool.env).join(' · ')}</div>}
-            <HarnessParams schema={tool.inputSchema} />
-          </div>
-        );
-      })}
+              extraBody={(
+                <>
+                  {tool.problem && <div className="toolsp__err" role="alert" data-repo-tool-problem>⚠ {tool.problem}</div>}
+                  {!tool.problem && tool.why && <div className="toolsp__dim" data-repo-tool-why>⏸ {tool.why}</div>}
+                  <div className="toolsp__run"><span className="toolsp__dim">{t('tools.repo.runs')}</span> <code>{describeRun(tool)}</code>{tool.kind === 'command' ? <span className="toolsp__dim"> · {t('tools.repo.timeout', { s: tool.timeoutSec })}</span> : null}</div>
+                  {tool.env && Object.keys(tool.env).length > 0 && <div className="toolsp__dim" data-repo-env>env: {envWords(tool.env).join(' · ')}</div>}
+                </>
+              )}
+            />
+          ))}
+        </CardGrid>
+      )}
     </section>
   );
 }
 
-function HarnessTools({ harness, t }) {
+// The harness's own server as it reaches this repo's turns (openspec repo-agent-harness-tools):
+// always on, nothing to save — the catalogue comes from the server's own tools/list, so this list
+// cannot differ from what the agent sees. Every agent of every repo has these.
+function HarnessTools({ harness, t, q, openAll }) {
   if (!harness) return null;
   const server = harness.server || {};
-  const tools = harness.tools || [];
+  const all = harness.tools || [];
+  const tools = all.filter((x) => matches(x, q));
   return (
-    <section className="toolsp__tool toolsp__harness" data-tools-harness data-tools-harness-count={tools.length}>
-      <div className="toolsp__toolhead arch-tools__toolhead">
+    <section className="toolsp__group toolsp__harness" data-tools-harness data-tools-harness-count={all.length}>
+      <div className="toolsp__toolhead toolsp__grouphead">
         <b><span className="toolsp__badge toolsp__badge--common" data-common-badge>COMMON</span> {t('tools.harness.title', { name: server.name || 'claude-web' })}</b>
-        <span className="arch-tools__usage">{t('tools.harness.count', { n: tools.length })}</span>
+        <span className="arch-tools__usage">{q ? `${tools.length} / ` : ''}{t('tools.harness.count', { n: all.length })}</span>
       </div>
       <p className="toolsp__intro">{t('tools.harness.intro')} <code>{server.url}</code></p>
-      {tools.map((tool) => (
-        <div className="arch-tools__tool toolsp__harness-tool" key={tool.name} data-tools-harness-tool={tool.name}>
-          <div className="arch-tools__toolhead"><b className="arch-tools__name">{tool.name}</b></div>
-          <p className="arch-tools__desc">{tool.description}</p>
-          <HarnessParams schema={tool.inputSchema} />
-        </div>
-      ))}
+      <CardGrid empty={t('tools.filter.none')}>
+        {tools.map((tool) => <ToolCard key={tool.name} tool={tool} scope="common" t={t} openAll={openAll} attrs={{ 'data-tools-harness-tool': tool.name }} />)}
+      </CardGrid>
     </section>
+  );
+}
+
+// The filter box + expand switch shared by both groups.
+function ToolsBar({ q, setQ, openAll, setOpenAll, t }) {
+  return (
+    <div className="toolsp__bar">
+      <input type="search" className="toolsp__filter" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('tools.filter')} aria-label={t('tools.filter')} data-tools-filter />
+      <button type="button" className="toolsp__link" onClick={() => setOpenAll(!openAll)} data-tools-expand-all>{openAll ? t('tools.card.collapseAll') : t('tools.card.expandAll')}</button>
+    </div>
   );
 }
 
@@ -127,6 +197,8 @@ export default function ToolsPanel({ repoId }) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [pf, setPf] = useState(null); // null | {running} | {error} | preflight result
+  const [q, setQ] = useState(''); // card filter (name / description)
+  const [openAll, setOpenAll] = useState(false); // expand every card
 
   // Draft state, seeded from the loaded view.
   const [enabled, setEnabled] = useState(false);
@@ -221,8 +293,9 @@ export default function ToolsPanel({ repoId }) {
       </div>
       <p className="toolsp__intro">{t('tools.intro')}</p>
 
-      <RepoTools repoTools={view.repoTools} repoId={repoId} t={t} onView={seed} />
-      <HarnessTools harness={view.harness} t={t} />
+      <ToolsBar q={q} setQ={setQ} openAll={openAll} setOpenAll={setOpenAll} t={t} />
+      <RepoTools repoTools={view.repoTools} repoId={repoId} t={t} onView={seed} q={q.trim().toLowerCase()} openAll={openAll} />
+      <HarnessTools harness={view.harness} t={t} q={q.trim().toLowerCase()} openAll={openAll} />
 
       <section className="toolsp__tool" data-tools-birokrat>
         <label className="toolsp__toolhead">

@@ -90,6 +90,17 @@ try {
   result.checks.runsLineNamesTheScript = /openspec-changes\.mjs/.test(lane.runs || '') && /node/.test(lane.runs || '');
   result.checks.introNamesTheFile = /repo-tools\.json/.test(lane.intro || '');
   await shot(page.locator('.dash--solo .phone'), 'repo-tools-tab.png');
+  // expanded: every card opens to its full description, what runs and the parameter table
+  await page.click('[data-tools-expand-all]');
+  await page.waitForSelector('[data-tools-repo-tool="openspec_changes"] .toolsp__card-body:not([hidden])', { timeout: 10000 });
+  result.checks.expandAllOpensTheCards = await page.evaluate(() => document.querySelectorAll('.toolsp__card--open').length >= 10);
+  await shot(page.locator('.dash--solo .phone'), 'repo-tools-tab-expanded.png');
+  await page.click('[data-tools-expand-all]');
+  // the filter narrows both groups by name / description
+  await page.fill('[data-tools-filter]', 'openspec');
+  await page.waitForTimeout(300);
+  result.checks.filterNarrowsBothGroups = await page.evaluate(() => document.querySelectorAll('[data-tools-repo-tool]').length === 1 && document.querySelectorAll('[data-tools-harness-tool]').length < 5);
+  await page.fill('[data-tools-filter]', '');
 
   // ---- 3. mark as seen + the approval setting ------------------------------------------------
   result.checks.markSeenOffered = /Mark 1 as seen/.test(lane.ackLabel || '');
