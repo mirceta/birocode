@@ -11,7 +11,8 @@
   }
   window.addEventListener('hashchange', showTab); showTab();
   const when = (iso) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  const rows = (t) => t.querySelectorAll('tr:not(:first-child)').forEach((r) => r.remove());
+  // every row but the header: by position in the table, not :first-child (each inserted row can get its own tbody)
+  const rows = (t) => t.querySelectorAll('tr').forEach((r, i) => { if (i > 0) r.remove(); });
   const post = (path, body) => fetch(path, { method: 'POST', headers: { 'x-cockpit': '1', 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }).then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok && !j.error) j.error = 'HTTP ' + r.status; return j; });
   const SPIN = '<span class="spin"></span>';
 
@@ -188,7 +189,7 @@
     const st = Object.fromEntries(d.checks.map((c) => [c.id, c]));
     sum.innerHTML = `<span class="pill ${d.summary.ready ? (d.summary.warns ? 'warn' : 'ok') : 'fail'}">${d.summary.ready ? 'ready' : 'not yet'}</span> ${esc(d.summary.text)}`;
     $('#deskAt').textContent = 'checked ' + when(d.at);
-    const t = $('#deskChecks'); rows(t); let g = '';
+    const t = $('#deskChecks'); t.querySelectorAll('tr').forEach((r, i) => { if (i > 0) r.remove(); }); let g = '';
     for (const c of d.checks) { t.insertAdjacentHTML('beforeend', `<tr><td class="dim">${c.group === g ? '' : esc(c.group)}</td><td>${esc(c.label)}</td><td><span class="pill ${c.state === 'skip' ? 'wait' : c.state}">${c.state === 'ok' ? 'pass' : c.state === 'skip' ? 'not needed' : c.state}</span></td><td class="dim">${esc(c.evidence)}</td><td>${esc(c.fix)}</td></tr>`); g = c.group; }
     // the chain: glasses - phone - link - harness, coloured by the checks
     const hop = (ico, name, sub, c) => `<div class="hop ${c}"><div class="ico">${ico}</div><b>${name}</b><span>${esc(sub)}</span></div>`;
