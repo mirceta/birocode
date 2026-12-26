@@ -82,7 +82,15 @@ public class FleetClient
         // Repo-agent subagents (openspec repo-agent-subagents); null = an older build or none.
         [property: JsonPropertyName("subagents")] PeerSubagentCounts? Subagents = null,
         // The repo's registered local apps (openspec recurring-open-local-app); null = a build that predates it.
-        [property: JsonPropertyName("apps")] List<PeerApp>? Apps = null);
+        [property: JsonPropertyName("apps")] List<PeerApp>? Apps = null,
+        // The repository's own tools (openspec repo-agent-tools); null = none or a build that predates it.
+        [property: JsonPropertyName("repoTools")] PeerRepoTools? RepoTools = null);
+
+    /// <summary>A peer repo's own tools as its describe reports them (openspec repo-agent-tools), read-only.</summary>
+    public sealed record PeerRepoTools(
+        [property: JsonPropertyName("count")] int Count,
+        [property: JsonPropertyName("names")] List<string>? Names,
+        [property: JsonPropertyName("problem")] string? Problem);
 
     public sealed record PeerSubagentCounts(
         [property: JsonPropertyName("running")] int Running,

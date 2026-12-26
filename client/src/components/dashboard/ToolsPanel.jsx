@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { apiGet, apiPut } from '../../api/client';
+import { apiGet, apiPut, apiPost } from '../../api/client';
+import { describeRun, stateBadge, summarize, envWords, FILE as REPO_TOOLS_FILE } from './repoTools';
 import { useT } from '../../i18n/LanguageContext';
 import './toolsPanel.css';
 import '../arch/archTools.css';
@@ -33,6 +34,70 @@ function HarnessParams({ schema }) {
   );
 }
 
+// The repository's OWN tools (openspec repo-agent-tools): declared in repo-tools.json at the repo
+// root, read by the harness on use, exposed to THIS repo's agent only. Listed FIRST and apart from
+// the common harness tools, each with its kind, what runs, its parameters, and a NEW / CHANGED
+// mark against what the Operator last acknowledged; a broken file shows its problem here.
+function RepoTools({ repoTools, repoId, t, onView }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  if (repoTools === undefined) return null; // the harness predates the module
+  const sum = summarize(repoTools);
+  const tools = repoTools?.tools || [];
+  const call = async (fn) => {
+    setBusy(true); setErr(null);
+    try { onView(await fn()); } catch (e) { setErr(e?.message || String(e)); } finally { setBusy(false); }
+  };
+  const ack = (names) => call(() => apiPost(`/tools/repo/ack?repoId=${encodeURIComponent(repoId)}`, { names: names || null }, { repoId }));
+  const setApproval = (on) => call(() => apiPut(`/tools/repo/approval?repoId=${encodeURIComponent(repoId)}`, { requireApproval: on }, { repoId }));
+  return (
+    <section className="toolsp__tool toolsp__repo" data-tools-repo data-tools-repo-count={sum.valid} data-tools-repo-pending={sum.pending} data-tools-repo-problem={sum.problem ? '' : undefined}>
+      <div className="toolsp__toolhead arch-tools__toolhead">
+        <b><span className="toolsp__badge toolsp__badge--repo" data-repo-badge>REPO</span> {t('tools.repo.title')}</b>
+        <span className="arch-tools__usage">{t('tools.harness.count', { n: sum.valid })}{sum.invalid ? ` · ${sum.invalid} invalid` : ''}{sum.pending ? ` · ${sum.pending} ${t('tools.repo.pendingWord')}` : ''}</span>
+      </div>
+      <p className="toolsp__intro">{t('tools.repo.intro')} <code title={repoTools?.path || ''}>{REPO_TOOLS_FILE}</code>{repoTools?.path ? <span className="toolsp__dim"> · {repoTools.path}</span> : null}</p>
+      <div className="toolsp__repo-ctl">
+        <label className="toolsp__check" title={t('tools.repo.requireApprovalHint')}>
+          <input type="checkbox" checked={!!repoTools?.requireApproval} disabled={busy} onChange={(e) => setApproval(e.target.checked)} data-repo-approval />
+          <span>{t('tools.repo.requireApproval')}</span>
+        </label>
+        {sum.pending > 0 && (
+          <button type="button" className="toolsp__btn" disabled={busy} onClick={() => ack(null)} data-repo-ack-all>
+            {repoTools?.requireApproval ? t('tools.repo.approveAll', { n: sum.pending }) : t('tools.repo.markSeen', { n: sum.pending })}
+          </button>
+        )}
+      </div>
+      {err && <div className="toolsp__err" role="alert">{err}</div>}
+      {sum.problem && <div className="toolsp__err" role="alert" data-repo-problem>⚠ {sum.problem}</div>}
+      {!sum.exists && !sum.problem && <div className="toolsp__empty" data-repo-empty>{t('tools.repo.none')}</div>}
+      {tools.map((tool) => {
+        const badge = stateBadge(tool);
+        return (
+          <div className={`arch-tools__tool toolsp__repo-tool${tool.problem ? ' toolsp__repo-tool--invalid' : ''}${tool.callable ? '' : ' toolsp__repo-tool--off'}`} key={tool.name} data-tools-repo-tool={tool.name} data-repo-state={tool.state} data-repo-callable={tool.callable ? 'yes' : 'no'}>
+            <div className="arch-tools__toolhead">
+              <b className="arch-tools__name">{tool.name}</b>
+              <span className="toolsp__kind" data-repo-kind={tool.kind}>{tool.kind}</span>
+              {badge && <span className={`toolsp__badge toolsp__badge--${badge.tone}`} data-repo-badge-state={badge.word}>{badge.word}</span>}
+              {!tool.problem && tool.state !== 'acknowledged' && (
+                <button type="button" className="toolsp__btn toolsp__btn--small" disabled={busy} onClick={() => ack([tool.name])} data-repo-ack={tool.name}>
+                  {repoTools?.requireApproval ? t('tools.repo.approve') : t('tools.repo.seen')}
+                </button>
+              )}
+            </div>
+            <p className="arch-tools__desc">{tool.description}</p>
+            {tool.problem && <div className="toolsp__err" role="alert" data-repo-tool-problem>⚠ {tool.problem}</div>}
+            {!tool.problem && tool.why && <div className="toolsp__dim" data-repo-tool-why>⏸ {tool.why}</div>}
+            <div className="toolsp__run"><span className="toolsp__dim">{t('tools.repo.runs')}</span> <code>{describeRun(tool)}</code>{tool.kind === 'command' ? <span className="toolsp__dim"> · {t('tools.repo.timeout', { s: tool.timeoutSec })}</span> : null}</div>
+            {tool.env && Object.keys(tool.env).length > 0 && <div className="toolsp__dim" data-repo-env>env: {envWords(tool.env).join(' · ')}</div>}
+            <HarnessParams schema={tool.inputSchema} />
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 function HarnessTools({ harness, t }) {
   if (!harness) return null;
   const server = harness.server || {};
@@ -40,7 +105,7 @@ function HarnessTools({ harness, t }) {
   return (
     <section className="toolsp__tool toolsp__harness" data-tools-harness data-tools-harness-count={tools.length}>
       <div className="toolsp__toolhead arch-tools__toolhead">
-        <b>{t('tools.harness.title', { name: server.name || 'claude-web' })}</b>
+        <b><span className="toolsp__badge toolsp__badge--common" data-common-badge>COMMON</span> {t('tools.harness.title', { name: server.name || 'claude-web' })}</b>
         <span className="arch-tools__usage">{t('tools.harness.count', { n: tools.length })}</span>
       </div>
       <p className="toolsp__intro">{t('tools.harness.intro')} <code>{server.url}</code></p>
@@ -156,6 +221,7 @@ export default function ToolsPanel({ repoId }) {
       </div>
       <p className="toolsp__intro">{t('tools.intro')}</p>
 
+      <RepoTools repoTools={view.repoTools} repoId={repoId} t={t} onView={seed} />
       <HarnessTools harness={view.harness} t={t} />
 
       <section className="toolsp__tool" data-tools-birokrat>

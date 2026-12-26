@@ -206,3 +206,22 @@
 .toolsp__pf-skip {
   color: var(--color-text-soft, #777);
 }
+
+/* The repository's own tools (openspec repo-agent-tools): the group apart from the common ones. */
+.toolsp__repo { border-color: var(--color-accent, #5ea0ef); }
+.toolsp__badge { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 1px 6px; border-radius: 6px; margin-right: 6px; vertical-align: middle; border: 1px solid currentColor; }
+.toolsp__badge--repo { color: var(--color-accent, #5ea0ef); }
+.toolsp__badge--common { color: var(--color-text-muted, #9aa); }
+.toolsp__badge--new { color: #3fb950; margin-left: 6px; }
+.toolsp__badge--warn { color: #d29922; margin-left: 6px; }
+.toolsp__badge--bad { color: #e5734b; margin-left: 6px; }
+.toolsp__kind { font-size: 11px; color: var(--color-text-muted, #9aa); border: 1px dashed var(--color-border, #444); border-radius: 6px; padding: 0 6px; margin-left: 8px; }
+.toolsp__repo-ctl { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0 8px; font-size: 12.5px; }
+.toolsp__check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.toolsp__btn { font: inherit; font-size: 12px; padding: 3px 10px; border: 1px solid var(--color-accent, #5ea0ef); border-radius: 7px; background: transparent; color: var(--color-text, #eee); cursor: pointer; }
+.toolsp__btn--small { padding: 1px 8px; font-size: 11px; margin-left: auto; }
+.toolsp__btn:disabled { opacity: .5; cursor: default; }
+.toolsp__dim { color: var(--color-text-muted, #9aa); font-size: 12px; }
+.toolsp__run { font-size: 12px; margin: 4px 0; word-break: break-all; }
+.toolsp__repo-tool--invalid { border-left: 3px solid #e5734b; padding-left: 8px; }
+.toolsp__repo-tool--off { opacity: .8; }

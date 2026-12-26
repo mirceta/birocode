@@ -3,127 +3,93 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Why many harness tabs wedge the UI — and the proposed fix</title>
-<link rel="stylesheet" href="./conn.css">
+<title>Repo-specific tools — how repo-tools.json reaches exactly one agent</title>
+<link rel="stylesheet" href="./repotools.css">
 </head>
 <body>
 <header>
-  <h1>Why many harness tabs wedge the UI</h1>
-  <p class="sub">A proposal, not built yet: <code>openspec/changes/one-connection-per-browser</code>. The numbers below come from reading the code; the split of the six connections on your computer is not measured yet.</p>
+  <h1>Repo-specific tools: one file in the repo, tools only that repo's agent has</h1>
+  <p class="sub">openspec <code>repo-agent-tools</code> · fleet task 96a1b5fb · branch <code>feat/repo-agent-tools</code>. Convention: <code>docs/repo-tools-convention.md</code>.</p>
+  <div class="tabs">
+    <button class="on" data-view="flow">1 · The path</button>
+    <button data-view="gate">2 · Marks and the approval gate (try it)</button>
+    <button data-view="file">3 · The file</button>
+    <button data-view="scope">4 · Scope, rights, fleet, not done</button>
+  </div>
 </header>
 <main>
-  <section class="panel verdictbox">
-    <h2>The short answer</h2>
-    <div class="cards">
-      <div class="card"><div class="q">What is it?</div><div class="a">A fix in the web page, not in the harness. Today every tab keeps its own lines open to the harness. The proposal gives the whole browser one shared line.</div></div>
-      <div class="card ok"><div class="q">Is it a good idea?</div><div class="a"><b>Yes, in steps.</b> The direction is right. Built all at once it is a big, risky change to the path every chat uses. Two of its four parts carry most of the gain.</div></div>
-      <div class="card warn"><div class="q">Will the hanging stop?</div><div class="a"><b>Probably, for this kind of hang.</b> The harness is not what hangs: it answers in 0.2 s. The browser makes your click wait in a queue. The proposal empties that queue.</div></div>
-      <div class="card"><div class="q">How sure?</div><div class="a"><b>Fairly, not fully.</b> Three devices sit at exactly 6 connections right now, which is the browser's limit. What those six are doing has not been looked at from inside a browser.</div></div>
-    </div>
-  </section>
-
-  <section class="panel">
-    <h2>What the evidence says</h2>
-    <table class="t wide">
-      <tr><th>Observed</th><th>When</th><th>Points to</th></tr>
-      <tr><td>The harness answers in 0.2 s, at about 5% of one processor core</td><td>23 Dec, by the other agent</td><td>The harness is healthy. The wait is somewhere else.</td></tr>
-      <tr><td>Three devices each hold exactly 6 connections to the harness: this PC's browser, the living-room screen, and one more</td><td>counted now</td><td>6 is the browser's limit per site. Sitting exactly on it means requests are queueing.</td></tr>
-      <tr><td>Your other computer (192.168.0.215) holds 8</td><td>counted now</td><td>Not clean evidence: that computer also runs a fleet harness, whose own traffic is in the count.</td></tr>
-      <tr><td>Each tab opens its own live stream; a sent prompt stays open for the whole turn; each tab runs about 20 timers</td><td>read in the code</td><td>Tabs add up. Three agents started from three tabs already take all six.</td></tr>
-      <tr><td class="un">Which of the six are busy and which are idle</td><td class="un">not measured</td><td class="un">The one missing piece. Ten minutes in Chrome's dev tools on your computer settles it.</td></tr>
+<section id="flow" class="view on panel">
+  <h2>From a committed file to the agent's tool list <button id="play" style="font:inherit;margin-left:8px">▶ replay</button></h2>
+  <div class="flow">
+    <div class="step" data-say="repo-tools.json sits at the repo root, next to local-apps.json. It is committed, so every checkout of the repo gets the same tools."><b>1 · repo-tools.json</b><small>at the repo root, format <code>claude-web/repo-tools@1</code>; kinds command / http / mcp; parameters declared</small></div>
+    <div class="step" data-say="RepoToolsStore stats the file on every use. Same mtime and length → the cached view. Otherwise it re-parses and the dock's Event Console gets a 'Repo tools · declared / changed / removed / file problem' line. No watcher: a pull or a hand edit shows up on the next list or call."><b>2 · RepoToolsStore</b><small>stat on use (mtime, length) → parse; event line on change; broken file = problem, zero tools, common tools kept</small></div>
+    <div class="step" data-say="RepoToolsCatalog turns the parsed tools into states (new / changed / acknowledged / invalid) against the acks store, decides which are callable, and renders the Tools-tab JSON and the fleet summary."><b>3 · RepoToolsCatalog</b><small>state per tool from fingerprints + acks; callable = valid ∧ (setting off ∨ acknowledged)</small></div>
+    <div class="step" data-say="RepoAgentMcpServer answers tools/list for ?repo=<id> with the 23 common tools plus that repo's callable command/http tools, each description tagged '[repo tool · repo-tools.json]'. tools/call falls through to the catalogue after the common switch. mcp-kind tools become repo:<name> servers in that repo's turn config."><b>4 · RepoAgentMcpServer</b><small>common ∪ repo(id) on <code>tools/list</code>; dispatch fallback on <code>tools/call</code>; <code>repo:&lt;name&gt;</code> servers via ToolsConfigStore</small></div>
+    <div class="step" data-say="A command runs with the repo as cwd (or a cwd under it), no shell, args substituted one argv entry each, env by name from the harness process; capped output; killed at timeoutSec. An http tool only reaches one of that repo's own registered local apps on 127.0.0.1."><b>5 · RepoToolRunner</b><small>Process in the checkout, 64 KB cap, timeout kill; http → one of the repo's registered local apps only</small></div>
+  </div>
+  <p id="flowtext" class="note" style="min-height:3em;margin-top:10px"></p>
+</section>
+<section id="gate" class="view panel">
+  <h2>What the Tools tab shows, and what the Operator's setting changes</h2>
+  <div class="ctl">
+    <label><input type="checkbox" id="require"> Require my approval before a new or changed repo tool is callable</label>
+    <button id="edit">simulate: someone edits <code>ping_console</code> (pull)</button>
+    <button id="reset">reset</button>
+    <span class="note">exposed on this agent's list: <b id="exposed">0</b></span>
+  </div>
+  <div id="tools"></div>
+  <p class="note">Default is OFF (D6): a repo tool adds no right the agent does not already have through its shell, so the marks are the honest signal, not a gate. Turning it ON hides any tool the Operator has not approved at its current fingerprint. Fingerprint = SHA-256 of the canonical (sorted-key) tool JSON, first 16 hex; a reformat is not a change.</p>
+</section>
+<section id="file" class="view panel">
+  <h2>The example tool in this repo (<code>repo-tools.json</code>)</h2>
+  <div class="two">
+    <pre>{
+  "format": "claude-web/repo-tools@1",
+  "tools": [
+    {
+      "name": "openspec_changes",
+      "kind": "command",
+      "description": "List this repo's in-flight OpenSpec changes …",
+      "command": "node",
+      "args": ["tools/repo-tools/openspec-changes.mjs", "{filter}"],
+      "timeoutSec": 30,
+      "parameters": {
+        "filter": { "type": "string", "description": "only changes whose id contains this text (default: all)" }
+      }
+    }
+  ]
+}</pre>
+    <table>
+      <tr><th>kind</th><th>needs</th><th>what runs</th></tr>
+      <tr><td><code>command</code></td><td><code>command</code>, optional <code>args</code> (<code>{param}</code> placeholders), <code>cwd</code> under the repo, <code>timeoutSec</code> 1–600, <code>env</code></td><td>a process in the checkout; <code>env</code> values of the form <code>$NAME</code> are copied from the harness environment by name, so no secret is ever in the file</td></tr>
+      <tr><td><code>http</code></td><td><code>app</code> (one of this repo's registered local apps), <code>method</code>, <code>path</code> starting with <code>/</code>, optional <code>body</code></td><td>one request to <code>http://127.0.0.1:&lt;that app's port&gt;</code>; path params URL-encoded, body params JSON-escaped</td></tr>
+      <tr><td><code>mcp</code></td><td><code>server.command</code> + <code>args</code>, or an absolute <code>server.url</code></td><td>declared as <code>repo:&lt;name&gt;</code> in that repo's turn MCP config; its tools come from the server itself (not enumerated in the tab)</td></tr>
     </table>
-  </section>
-
-  <section class="panel">
-    <h2>Is it worth it? Part by part</h2>
-    <p class="note">Gain and effort are my estimates from the code. Longer green is better; longer red is more work or more risk.</p>
-    <div id="worth"></div>
-    <p class="note" style="margin-top:10px"><b>My recommendation:</b> measure, then do part B alone and look again. It is the smallest change with the largest expected gain. Parts C and D follow only if tabs still pile up.</p>
-  </section>
-
-  <section class="panel">
-    <h2>What it will and will not fix</h2>
-    <div class="cols">
-      <div class="col"><h3>Gets better</h3><table class="t wide">
-        <tr><td>Clicks, saves and panel loads that hang with many tabs open</td></tr>
-        <tr><td>"Loading…" that never ends while agents are mid-turn</td></tr>
-        <tr><td>The number of open tabs stops mattering</td></tr>
-        <tr><td>Far fewer requests to the harness: with 8 tabs, roughly an eighth of today's polling</td></tr>
-      </table></div>
-      <div class="col"><h3>Stays as it is</h3><table class="t wide">
-        <tr><td>Anything slow inside the harness itself, such as the first Babysitter pass after a restart</td></tr>
-        <tr><td>A slow or broken network to another machine</td></tr>
-        <tr><td>Agents that stop or wait: that is the Babysitter's subject, not this</td></tr>
-        <tr><td>A phone browser without the shared worker: works as today, no gain</td></tr>
-      </table></div>
+  </div>
+  <p class="note">Names: <code>^[a-z][a-z0-9_]{1,39}$</code>, not a common tool name, not declared twice. An invalid tool stays in the tab with its problem and is never exposed; an unreadable file keeps the common tools and shows the problem.</p>
+</section>
+<section id="scope" class="view panel">
+  <h2>Scope, rights, fleet — and what is not done</h2>
+  <div class="two">
+    <div>
+      <p><b>Only that repo's agent.</b> The MCP URL carries <code>?repo=&lt;id&gt;</code>; the catalogue reads the file of <em>that</em> repo. Repo B's <code>tools/list</code> never shows A's tools and a call by name answers "unknown tool" (−32602). Tested with two repos in a temp registry.</p>
+      <p><b>No more rights than the agent.</b> Same process identity as the harness's other tool runs, working directory inside the checkout, no shell, output capped, timeout enforced. An http tool cannot leave 127.0.0.1 or reach another repo's app.</p>
+      <p><b>Visible.</b> Dock → 🔌 Tools: group <span class="badge repo">REPO</span> "This repo's own tools" above <span class="badge common">COMMON</span>; marks <span class="badge new">NEW</span> / <span class="badge chg">CHANGED</span> / <span class="badge bad">INVALID</span>; Event Console line on each change. Management → Status → agent details: read-only "repo tools 1 · openspec_changes" row, also for peers through the fleet describe.</p>
     </div>
-  </section>
-
-  <section class="panel">
-    <h2>Cheaper ways, and why not just those</h2>
-    <table class="t wide">
-      <tr><th>Instead</th><th>Cost</th><th>Catch</th></tr>
-      <tr><td>Keep fewer tabs open; open agents inside the dashboard</td><td>None</td><td>Works today, but it is you working around the tool.</td></tr>
-      <tr><td>Only part B: a sent prompt no longer holds a connection</td><td>Small</td><td>May be enough on its own. The measurement tells.</td></tr>
-      <tr><td>Secure connection (HTTPS), which lifts the limit of 6 entirely</td><td>Large</td><td>A certificate on every device and every machine. Ruled out for now.</td></tr>
-    </table>
-  </section>
-
-  <section class="panel">
-    <h2>Try it</h2>
-    <p class="note">Your browser allows 6 connections to the harness, shared by every tab. Move the sliders and compare.</p>
-    <div class="controls">
-      <label>Harness tabs open <input type="range" id="tabs" min="1" max="12" value="8"> <b id="tabsV"></b></label>
-      <label>of which with an agent mid-turn <input type="range" id="busy" min="0" max="12" value="4"> <b id="busyV"></b></label>
-      <label><input type="checkbox" id="sent" checked> those turns were started from their own tab</label>
+    <div>
+      <p><b>Not done</b> (said plainly):</p>
+      <ul>
+        <li>No cross-machine calls: a peer's repo tools are listed read-only, never invoked remotely.</li>
+        <li>No FileSystemWatcher: the file is re-read on the next list/call, not pushed to an open Tools tab.</li>
+        <li><code>mcp</code>-kind tools are declared as servers; their tool names are not enumerated in the tab.</li>
+        <li>The arch agent's <code>list_agents</code> does not mention repo tools (the Status tab does).</li>
+        <li>Approval is per harness (one setting), not per repo.</li>
+      </ul>
+      <p class="note">Open questions for the Operator: approval default OFF acceptable? file name/location fine? should literal <code>env</code> values be forbidden outright (only <code>$NAME</code>)?</p>
     </div>
-    <div class="cols">
-      <div class="col">
-        <h3>Today</h3>
-        <div class="slots" id="slotsNow"></div>
-        <div class="verdict" id="vNow"></div>
-        <table class="t" id="tNow"></table>
-      </div>
-      <div class="col">
-        <h3>Proposed</h3>
-        <div class="slots" id="slotsNew"></div>
-        <div class="verdict" id="vNew"></div>
-        <table class="t" id="tNew"></table>
-      </div>
-    </div>
-    <div class="legend"><span class="sw stream"></span>live-update stream <span class="sw send"></span>a sent prompt, held open for the whole turn <span class="sw poll"></span>polls in flight <span class="sw free"></span>free for your click, save or panel load</div>
-  </section>
-
-  <section class="panel">
-    <h2>How it would be wired</h2>
-    <div class="cols">
-      <div class="col"><h3>Today: every tab talks to the harness by itself</h3><div class="wire" id="wireNow"></div></div>
-      <div class="col"><h3>Proposed: one broker for the whole browser</h3><div class="wire" id="wireNew"></div></div>
-    </div>
-  </section>
-
-  <section class="panel">
-    <h2>The four changes</h2>
-    <table class="t wide">
-      <tr><th>#</th><th>Change</th><th>What it removes</th><th>Risk</th></tr>
-      <tr><td>1</td><td>A broker shared by all tabs (a SharedWorker) owns the one live-update stream</td><td>One stream per tab</td><td>High: every live chat goes through it. The per-tab path stays as the fallback.</td></tr>
-      <tr><td>2</td><td>Sending a prompt returns at once; the turn arrives over the shared stream</td><td>One held request per agent started from a tab</td><td>High, same path. Behind a flag, so an older page keeps working.</td></tr>
-      <tr><td>3</td><td>Polls are asked of the broker: one request per interval for all tabs, only while a tab that wants it is visible</td><td>N tabs meaning N times the polling</td><td>Low. Moved one poll at a time.</td></tr>
-      <tr><td>4</td><td>The broker never uses more than 2 connections</td><td>Clicks queued behind background traffic</td><td>Low</td></tr>
-    </table>
-  </section>
-
-  <section class="panel">
-    <h2>Before anything is built</h2>
-    <table class="t wide">
-      <tr><th>Open point</th><th>Why it matters</th></tr>
-      <tr><td>Measure on your computer with 8 tabs: which requests sit in "Stalled" in Chrome's dev tools</td><td>The six connections were counted from the server side only. If they are mostly idle, this is not the cause and the plan changes.</td></tr>
-      <tr><td>The shared worker on your phone's browser</td><td>Not verified. It does not decide the design: without it a tab behaves exactly as today, and a phone rarely has many tabs.</td></tr>
-      <tr><td>Agents on other machines</td><td>Their tabs open at that machine's own address, so they have their own six. Read in the code, not observed.</td></tr>
-      <tr><td>The tab that got "not signed in" twice a second for a day</td><td>A separate small change: a tab that is signed out should stop polling and show the sign-in screen.</td></tr>
-    </table>
-  </section>
+  </div>
+</section>
 </main>
-<script src="./conn.js"></script>
+<script src="./repotools.js"></script>
 </body>
 </html>

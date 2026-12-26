@@ -384,6 +384,15 @@ function AgentDetail({ a, self, root, sourceId, machine, onChanged, onChecked })
       <div className="fs__detail-row fs__detail-row--badges">
         <StatusBadges badges={[occupancyBadge(a), ...agentDetailBadges(a, { runningFor: running ? ago(Date.now() - a.runningSince) : '' })]} data-detail-facts={a.key} />
       </div>
+      {/* The repository's own tools (openspec repo-agent-tools), read-only: from the file here, from the describe on a peer. */}
+      {a.repoTools && (
+        <div className="fs__detail-row" data-detail-repo-tools={a.key} data-repo-tools-count={a.repoTools.count}>
+          <span className="fs__detail-k">repo tools</span> <b>{a.repoTools.count}</b>
+          {a.repoTools.names?.length ? <span className="fs__dim"> · {a.repoTools.names.join(', ')}</span> : null}
+          {a.repoTools.problem ? <span className="fs__dim"> · ⚠ {a.repoTools.problem}</span> : null}
+          <span className="fs__dim"> · repo-tools.json, this agent only</span>
+        </div>
+      )}
       {finished && (
         <div className="fs__detail-row fs__detail-row--finished" data-detail-finished={a.key}>
           <span className="fs__chip-bang" aria-hidden="true">!</span>
