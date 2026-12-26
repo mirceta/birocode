@@ -235,7 +235,9 @@ public sealed class AgentRequestStore
         lock (_gate)
         {
             var mine = _rows.Where(r => r.SourceId is null && r.RepoId == repoId && r.Status == Pending).ToList();
-            var same = mine.FirstOrDefault(r => string.Equals(r.Text, body, StringComparison.Ordinal));
+            // The same text for another recipient is another task (a fan-out of one brief), not a duplicate.
+            var recipient = string.IsNullOrWhiteSpace(to) ? null : to.Trim();
+            var same = mine.FirstOrDefault(r => string.Equals(r.Text, body, StringComparison.Ordinal) && string.Equals(r.To, recipient, StringComparison.OrdinalIgnoreCase));
             if (same is not null) return (same, "duplicate", null);
             if (mine.Count >= MaxPendingPerAgent)
                 return (null, "too-many", $"you already have {mine.Count} pending requests; wait for the Operator to decide on them");

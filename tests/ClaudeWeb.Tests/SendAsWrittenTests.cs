@@ -439,4 +439,21 @@ public sealed class SendAsWrittenTests : IDisposable
         Assert.Equal("operator", log.Single(m => m.Id == "x2").Approval);
         Assert.Equal(("pending", "the cap was reached"), (log.Single(m => m.Id == "x3").Approval, log.Single(m => m.Id == "x3").Detail));
     }
+
+    [Fact]
+    public void The_same_brief_for_three_recipients_is_three_tasks_and_only_a_true_repeat_is_a_duplicate()
+    {
+        // Found on the first real fan-out (2026-12-26): one brief for three machines collapsed into one request.
+        var store = Store();
+        var tb = Toolbox(store);
+        var o = tb.RequestArchTasks("r-prg", "pre-flight", new (string?, string?)[] { ("razvoj2016/web#1", "report your build"), ("BAZURE2/web#1", "report your build"), ("SPACEX-HOST/web#1", "report your build") });
+        Assert.True(o.Ok);
+        Assert.Contains("3 task(s) recorded", o.Detail);
+        Assert.Equal(new[] { "BAZURE2/web#1", "razvoj2016/web#1", "SPACEX-HOST/web#1" }, store.Local().Select(r => r.To!).OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
+        var again = tb.RequestArchTasks("r-prg", "pre-flight", new (string?, string?)[] { ("bazure2/web#1", "report your build") });
+        Assert.Contains("0 task(s) recorded for the Operator, 1 already pending", again.Detail);
+        Assert.Equal(3, store.Local().Count);
+        // A plain request with the same words as a task is its own row too.
+        Assert.Equal("recorded", store.Record("r-prg", "prg#1", "spacex", null, "report your build").Status);
+    }
 }
