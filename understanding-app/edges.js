@@ -57,6 +57,13 @@
       [['G', 'writes GOAL_VERIFIED — and three FLAG lines', 'wait'], ['H', 'the loop ends as "done · 3 open points"', 'fix'], ['H>Y', 'the three points, in "Needs you"', 'fix']],
       'You see what "verified" left out, without opening the transcript.', 'small'],
 
+    ['stop', 'The next prompt waits for your click', 'you', 'live',
+      [['G', 'finishes a turn', 'ok'], ['H', 'its loop is in "suggest" mode: the next prompt is ready', 'wait'], ['H', 'Babysitter: "waiting-send"', 'wait'], ['Y>G', 'you press send, when you see it', 'you']],
+      'By design: suggest mode never sends by itself. It still means the agent waits for you.',
+      ['The "Needs you" list shows the ready prompt with one button: send.', 'Or the loop is switched to "drive", which sends by itself.'],
+      [['G', 'finishes a turn', 'ok'], ['H>Y', '"Needs you": the next prompt, ready to send', 'fix'], ['Y>H', 'one click', 'you'], ['H>G', 'the prompt', 'fix']],
+      'One place to press send for every waiting agent.', 'small'],
+
     ['ask', 'Recipient cannot be resolved', 'part', 'iso',
       [['A>H', 'request_arch: a task for "web"', 'ok'], ['H', 'recorded as pending; the name is not checked', 'wait'], OKY, ['H>Y', 'refused: two agents are called "web"', 'bad'], ['A', 'reads "pending"; knows nothing', 'bad']],
       'It stays pending with the reason on the card. The agent is never told.',
@@ -108,7 +115,7 @@
       [['A>H', 'a task for B', 'ok'], ['H>R', 'by itself', 'ok'], ['R>H', 'a task for C', 'ok'], ['H>C', 'by itself', 'ok'], ['C>H', 'a task for A', 'wait'], ['H>A', 'by itself — it is not a return leg', 'bad'], ['H', '…until each has sent 6 this hour', 'wait']],
       'Only the cap stops it: bounded, but it burns turns.',
       ['Each brief carries the chain of requests it came from.', 'A brief whose chain already contains its recipient is held for you.', 'So is a chain longer than N.', 'The critique rounds dropped the chain as unneeded while every brief had your click; with approval off it earns its place.'],
-      [['A>H', 'a task for B', 'ok'], ['H>R', 'by itself', 'ok'], ['R>H', 'a task for C', 'ok'], ['H>C', 'by itself', 'ok'], ['C>H', 'a task for A', 'wait'], ['H', 'A is already in this chain: held', 'fix'], ['H>Y', 'card: "this would close a ring A → B → C → A"', 'you']],
+      [['A>H', 'a task for B', 'ok'], ['H>R', 'by itself', 'ok'], ['R>H', 'a task for C', 'ok'], ['H>C', 'by itself', 'ok'], ['C>H', 'a task for A', 'wait'], ['H', 'A is already in this chain: held', 'fix'], ['H', 'a card for you: "this would close a ring A → B → C → A"', 'you']],
       'The ring stops at the first repeat.', 'medium', 'AHRC'],
     ['approve', 'Approval off: a brief that asks for something harmful', 'none', 'code',
       [['A>H', 'a task: "delete the old checkout and redeploy"', 'wait'], ['H>R', 'delivered by itself', 'bad'], ['R', 'the envelope says delete and deploy are not authorised — it may do it anyway', 'bad']],
@@ -277,62 +284,104 @@
       ['Not solvable in the harness.', 'What holds today: agents have no credentials for other machines.'], null, '', 'none'],
   ].map((c, i) => ({ id: i, stage: c[0], name: c[1], lv: c[2], ev: c[3], today: c[4], end: c[5], change: c[6] || null, after: c[7] || null, endAfter: c[8] || '', size: c[9] || '', lanes: c[10] || STAGES.find((s) => s[0] === c[0])[2] }));
 
-  const count = (lv, stage) => C.filter((c) => c.lv === lv && (!stage || c.stage === stage)).length;
-  const covered = (stage) => count('self', stage) + count('you', stage);
-  const KIND = { ok: '#3fb97a', wait: '#e0a23a', bad: '#d9605a', you: '#4da3ff', fix: '#7fe0ad' };
-
-  // The sequence diagram: one column per lane, one row per step.
-  const diagram = (lanes, steps, shown) => {
-    const n = lanes.length, col = (k) => lanes.indexOf(k);
-    const rows = steps.map((s, i) => {
-      const on = i < shown ? ' on' : '';
-      if (s[0].includes('>')) {
-        const [f, t] = s[0].split('>'); const a = col(f), b = col(t), lo = Math.min(a, b), hi = Math.max(a, b), span = hi - lo + 1;
-        return `<div class="sq-row${on}" style="grid-template-columns:repeat(${n},1fr)"><div class="sq-msg ${b > a ? 'r' : 'l'}" style="grid-column:${lo + 1}/${hi + 2};margin-inline:calc(100%/${2 * span});--k:${KIND[s[2]]}"><span>${s[1]}</span><i></i></div></div>`;
-      }
-      return `<div class="sq-row${on}" style="grid-template-columns:repeat(${n},1fr)"><div class="sq-note" style="grid-column:${col(s[0]) + 1};--k:${KIND[s[2]]}">${s[1]}</div></div>`;
-    }).join('');
-    return `<div class="sq"><div class="sq-head" style="grid-template-columns:repeat(${n},1fr)">${lanes.split('').map((k) => `<div class="sq-lane sq-lane--${k}">${LANE[k]}</div>`).join('')}</div><div class="sq-body">${lanes.split('').map((k, i) => `<i class="sq-line" style="left:${((i + 0.5) / n) * 100}%"></i>`).join('')}${rows}</div></div>`;
+  // Which half of the work a case belongs to, how much it matters, and which change closes it.
+  // group: one = you and a single agent · many = agents handing work to each other.
+  // imp: 1 fix first · 2 fix next · 3 can wait (covered cases are "already handled").
+  const META = {
+    'Finished, nothing lined up': ['one', 1, 'keeper'], 'Asked a question nobody reads': ['one', 1, 'keeper'], 'Stuck mid-turn': ['one', 2, 'keeper'],
+    'Hit its loop cap': ['one', 2, 'keeper'], 'Turn ended in an error': ['one', 2, 'keeper'], 'Said "done" but it is not': ['one', 2, 'keeper'],
+    'The next prompt waits for your click': ['one', 3, 'keeper'], 'A deploy restarts the hub mid-job': ['one', 2, 'store'],
+    'Turn started, but the proof came late': ['many', 1, 'place'], 'Receiver\'s turn dies': ['many', 1, 'tell'], 'Someone prompts the receiver before its reply is read': ['many', 1, 'place'],
+    'Recipient outside the hub\'s scope': ['many', 1, 'tell'], 'Recipient cannot be resolved': ['many', 1, 'tell'], 'Receiver\'s machine is unreachable': ['many', 1, 'retry'],
+    'Approval off: a brief that asks for something harmful': ['many', 1, 'guards'],
+    'Nobody ever decides': ['many', 2, 'tell'], 'Asker\'s hub never pulls its request': ['many', 2, 'tell'], 'Approval off: a ring of three or more': ['many', 2, 'guards'],
+    'Receiver does more than the brief allows': ['many', 2, 'guards'], 'The request file cannot be read': ['many', 2, 'store'], 'Hub restarts between approval and sending': ['many', 2, 'retry'],
+    'Receiver has no conversation that can be resumed': ['many', 2, 'retry'], 'Receiver works for many hours': ['many', 2, 'place'], 'Asker stays busy for 12 hours': ['many', 2, 'answer'],
+    'Asker is outside the hub\'s scope': ['many', 2, 'answer'], 'You are chatting with the asker when the answer arrives': ['many', 2, 'answer'], 'Receiver replies with a question': ['many', 2, 'answer'],
+    'Asker withdrew or moved on': ['many', 3, 'answer'], 'Interim text glued to the reply': ['many', 3, 'answer'], 'Old history': ['many', 3, 'store'], 'Clocks differ between machines': ['many', 3, 'place'],
   };
+  const CHG = {
+    keeper: ['A "Needs you" list, and rules for stopped agents', 'One list on the dashboard for everything that waits for you, with one-click answers. Rules, off by default, that send the next queued item, retry a passing error once, and stop-and-resend a stuck turn once.', 'medium'],
+    tell: ['Never let an agent wait for nothing', 'Refuse a bad recipient when it is asked, naming who can be reached. Tell the asker when nobody decides, when no hub has seen its request, and when the other agent\'s turn ended without a reply.', 'small'],
+    place: ['Find the reply by its place, not by the clock', 'The answer is the text right after the brief in the other agent\'s transcript. Keep looking while that turn runs, however long, and after a late confirmation.', 'medium'],
+    retry: ['Carry on without you after a hiccup', 'Try an unreachable machine again after 1, 5 and 15 minutes. After a hub restart, ask the receiver whether the brief arrived. Start a fresh conversation when none can be resumed.', 'small to medium'],
+    answer: ['Treat an answer as an answer', 'No deadline, no scope check, no cutting into your chat. A clarifying question can be answered on the same request.', 'small'],
+    guards: ['Guards for approval off', 'A read-only brief goes to the lane that cannot write. A brief that would close a ring of agents, or that asks to deploy / delete / push / pay, is held for you.', 'medium'],
+    store: ['Protect the records and running work', 'Never overwrite an unreadable request file. Keep every message in a file that is not trimmed. A deploy waits for running turns.', 'small to medium'],
+  };
+  C.forEach((c) => { const m = META[c.name]; c.group = m ? m[0] : (c.stage === 'stop' ? 'one' : 'many'); c.imp = m ? m[1] : (c.lv === 'self' || c.lv === 'you' ? 0 : 3); c.chg = m ? m[2] : null; if (c.lv === 'self') c.imp = 0; if (c.lv === 'you' && !m) c.imp = 0; });
+  window.EDGE = { C, CHG, LV, LANE };
 
-  const side = STAGES.map((s) => `<div class="eg-st"><b>${s[1]}</b><span>${covered(s[0])} of ${C.filter((c) => c.stage === s[0]).length}</span></div>${C.filter((c) => c.stage === s[0]).map((c) => `<button type="button" class="eg-it" data-id="${c.id}"><i style="background:${LV[c.lv][1]}"></i>${c.name}</button>`).join('')}`).join('');
+  const IMP = [[1, 'Fix first', '#d9605a'], [2, 'Fix next', '#e0a23a'], [3, 'Can wait', '#6b7684'], [0, 'Already handled', '#3fb97a']];
+  const GROUPS = [['one', 'You and one agent', 'It stops, asks, gets stuck — nothing to do with other agents.'], ['many', 'Agents handing work to each other', 'One agent asks another, across machines, through the hub.']];
+  const KIND = { ok: ['#3fb97a', '✅'], wait: ['#e0a23a', '⏳'], bad: ['#d9605a', '❌'], you: ['#4da3ff', '👆'], fix: ['#7fe0ad', '✨'] };
+  const FACE = { A: '🤖', R: '🤖', G: '🤖', C: '🤖', H: '📮', Y: '🧑' };
+  const inGroup = (g) => C.filter((c) => c.group === g);
+
+  // The picture of one step: the parties in a row, an envelope travelling between two of them or a
+  // thought bubble over one, and the same thing as a plain sentence underneath.
+  const scene = (lanes, st, i) => {
+    const n = lanes.length, x = (k) => ((lanes.indexOf(k) + 0.5) / n) * 100;
+    const s = st[Math.min(i, st.length - 1)], shown = i < st.length;
+    const msg = s[0].includes('>'), [f, t] = msg ? s[0].split('>') : [s[0], s[0]], k = KIND[s[2]];
+    const actors = lanes.split('').map((key) => {
+      const active = shown && (key === f || key === t);
+      return `<div class="sc-actor sc-actor--${key}${active ? ' on' : ''}" style="left:${x(key)}%;--k:${active ? k[0] : 'transparent'}">${shown && !msg && key === f ? `<div class="sc-think${lanes.indexOf(key) === 0 ? ' el' : lanes.indexOf(key) === n - 1 ? ' er' : ''}" style="--k:${k[0]}">${s[1]}</div>` : ''}<div class="sc-face">${FACE[key]}</div><div class="sc-name">${LANE[key]}</div></div>`;
+    }).join('');
+    const wire = shown && msg ? `<div class="sc-wire ${x(t) > x(f) ? 'r' : 'l'}" style="left:${Math.min(x(f), x(t))}%;width:${Math.abs(x(t) - x(f))}%;--k:${k[0]}"><span class="sc-say">${s[1]}</span><i></i><b class="sc-env" style="--from:${x(t) > x(f) ? '0%' : '100%'};--to:${x(t) > x(f) ? '100%' : '0%'}">✉️</b></div>` : '';
+    return `<div class="sc">${actors}${wire}</div>`;
+  };
+  const sentence = (s) => (s[0].includes('>') ? `<span class="sc-who">${LANE[s[0].split('>')[0]]}</span> → <span class="sc-who">${LANE[s[0].split('>')[1]]}</span> ${s[1]}` : `<span class="sc-who">${LANE[s[0]]}</span> ${s[1]}`);
 
   host.innerHTML =
-    `<section class="panel eg-top"><div class="eg-sum"><div><div class="pn">Edge cases · ${C.length} charted · 26 December</div><h2>${covered()} of ${C.length} are covered. ${count('none')} are not handled. ${C.filter((c) => c.after).length} have a proposed change you can play.</h2></div>
-      <div class="eg-bar"><div class="stack tall">${Object.keys(LV).map((k) => count(k) ? `<div style="width:${(count(k) / C.length) * 100}%;background:${LV[k][1]}" title="${LV[k][0]}">${count(k)}</div>` : '').join('')}</div><div class="bleg">${Object.keys(LV).map((k) => `<span><i style="background:${LV[k][1]}"></i>${LV[k][0]}</span>`).join('')}</div></div></div></section>
-     <div class="eg"><aside class="eg-side">${side}</aside><section class="panel eg-main" id="egMain"></section></div>`;
+    `<section class="panel eg-top"><div class="pn">Edge cases · ${C.length} ways a job can go wrong · 26 December</div>
+       <div class="eg-nums">${[[C.length, 'charted', ''], [C.filter((c) => c.imp === 0).length, 'already handled', '#3fb97a'], [C.filter((c) => c.imp === 1).length, 'to fix first', '#d9605a'], [C.filter((c) => c.imp === 2).length, 'to fix next', '#e0a23a'], [C.filter((c) => c.imp === 3).length, 'can wait', '#6b7684']].map((x) => `<div><b style="color:${x[2] || 'var(--tx)'}">${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>
+       <div class="eg-groups">${GROUPS.map((g) => `<button type="button" data-g="${g[0]}"><b>${g[1]} · ${inGroup(g[0]).length}</b><span>${g[2]}</span><em>${inGroup(g[0]).filter((c) => c.imp === 1).length} to fix first</em></button>`).join('')}</div></section>
+     <div class="eg"><aside class="eg-side" id="egSide"></aside><section class="panel eg-main" id="egMain"></section></div>`;
 
-  const main = host.querySelector('#egMain');
-  let cur = 0, mode = 'today', shown = 0, timer = null;
+  const main = host.querySelector('#egMain'), sideEl = host.querySelector('#egSide');
+  let group = 'one', cur = 0, mode = 'today', shown = 0, timer = null;
   const steps = () => (mode === 'after' ? C[cur].after : C[cur].today);
+  const order = () => IMP.flatMap((im) => inGroup(group).filter((c) => c.imp === im[0]));
+  const renderSide = () => {
+    sideEl.innerHTML = IMP.map((im) => { const list = inGroup(group).filter((c) => c.imp === im[0]); return list.length ? `<div class="eg-st" style="--k:${im[2]}"><b>${im[1]}</b><span>${list.length}</span></div>${list.map((c, n) => `<button type="button" class="eg-it${c.id === cur ? ' on' : ''}" data-id="${c.id}"><i style="background:${LV[c.lv][1]}"></i>${c.name}</button>`).join('')}` : ''; }).join('');
+    host.querySelectorAll('.eg-groups button').forEach((b) => b.classList.toggle('on', b.dataset.g === group));
+  };
   const render = () => {
-    const c = C[cur], st = steps(), done = shown >= st.length;
-    const idx = C.filter((x) => x.stage === c.stage).indexOf(c) + 1, tot = C.filter((x) => x.stage === c.stage).length;
+    const c = C[cur], st = steps(), done = shown >= st.length, at = Math.max(0, Math.min(shown, st.length) - 1);
+    const im = IMP.find((x) => x[0] === c.imp), chg = c.chg ? CHG[c.chg] : null;
     main.innerHTML =
-      `<div class="eg-h"><div><div class="pn">${STAGES.find((s) => s[0] === c.stage)[1]} · case ${idx} of ${tot}</div><h2>${c.name}</h2></div>
-         <div class="eg-pills"><span class="eg-lv" style="color:${LV[c.lv][1]};border-color:${LV[c.lv][1]}">${LV[c.lv][0]}</span><span class="eg-ev">${EV[c.ev]}</span></div></div>
-       <div class="eg-ctl">
-         <div class="eg-mode">${c.after ? `<button type="button" data-mode="today" class="${mode === 'today' ? 'on' : ''}">What happens today</button><button type="button" data-mode="after" class="${mode === 'after' ? 'on' : ''}">After the change</button>` : '<span class="eg-only">What happens today</span>'}</div>
-         <div class="eg-play"><button type="button" class="btn" data-act="play">${done ? '↻ Replay' : '▶ Play'}</button><button type="button" class="btn" data-act="step"${done ? ' disabled' : ''}>Step</button><span>${Math.min(shown, st.length)} / ${st.length}</span></div>
+      `<div class="eg-h"><div><div class="pn">${GROUPS.find((g) => g[0] === c.group)[1]} · ${STAGES.find((s) => s[0] === c.stage)[1].replace(/^\d · /, '')}</div><h2>${c.name}</h2></div>
+         <div class="eg-pills"><span class="eg-lv" style="color:${im[2]};border-color:${im[2]}">${im[1]}</span><span class="eg-lv" style="color:${LV[c.lv][1]};border-color:${LV[c.lv][1]}">${LV[c.lv][0]}</span><span class="eg-ev">${EV[c.ev]}</span></div></div>
+       <div class="eg-ba">
+         <button type="button" data-mode="today" class="eg-bac${mode === 'today' ? ' on' : ''}" style="--k:${LV[c.lv][1]}"><em>${c.lv === 'self' || c.lv === 'you' ? '✅' : c.lv === 'unk' ? '❔' : c.lv === 'part' ? '⚠️' : '❌'} Today</em><b>${c.end}</b></button>
+         ${c.after ? `<span class="eg-arrow">→</span><button type="button" data-mode="after" class="eg-bac${mode === 'after' ? ' on' : ''}" style="--k:#7fe0ad"><em>✨ After the change</em><b>${c.endAfter}</b></button>` : ''}
        </div>
-       ${diagram(c.lanes, st, shown)}
-       <div class="eg-end${done ? ' on' : ''}" style="--k:${mode === 'after' ? KIND.fix : LV[c.lv][1]}"><b>${mode === 'after' ? 'With the change' : 'How it ends today'}</b>${mode === 'after' ? c.endAfter : c.end}</div>
-       ${c.change ? `<div class="eg-chg"><h3>${c.after ? 'What would have to change' : 'What closes it'}${c.size && c.size !== 'none' ? `<span class="pill ${c.size === 'small' ? 'g' : 'y'}">${c.size} change</span>` : ''}${c.size === 'none' ? '<span class="pill dim">nothing to build</span>' : ''}</h3><ol>${c.change.map((x) => `<li>${x}</li>`).join('')}</ol>${c.after ? '<p class="note">A proposal. Not built.</p>' : ''}</div>`
+       <div class="eg-ctl"><div class="eg-play"><button type="button" class="btn pri" data-act="play">${done ? '↻ Play again' : '▶ Play the story'}</button><button type="button" class="btn" data-act="back"${shown <= 1 ? ' disabled' : ''}>‹ Back</button><button type="button" class="btn" data-act="step"${done ? ' disabled' : ''}>Next ›</button></div><span class="eg-cnt">${mode === 'after' ? 'After the change' : 'Today'} · step ${Math.min(shown, st.length) || 1} of ${st.length}</span></div>
+       ${scene(c.lanes, st, at)}
+       <div class="sc-cap" style="--k:${KIND[st[at][2]][0]}"><span class="sc-ico">${KIND[st[at][2]][1]}</span><div>${sentence(st[at])}</div></div>
+       <ol class="sc-list">${st.map((s, i) => `<li class="${i < shown ? (i === at ? 'now' : 'past') : 'next'}" data-step="${i}" style="--k:${KIND[s[2]][0]}"><span>${KIND[s[2]][1]}</span><div>${sentence(s)}</div></li>`).join('')}</ol>
+       ${c.change ? `<div class="eg-chg"><h3>${c.after ? 'What would have to change' : 'What closes it'}${c.size && c.size !== 'none' ? `<span class="pill ${c.size === 'small' ? 'g' : 'y'}">${c.size} change</span>` : ''}${c.size === 'none' ? '<span class="pill dim">nothing to build</span>' : ''}</h3><ol>${c.change.map((x) => `<li>${x}</li>`).join('')}</ol>${chg ? `<p class="note">Part of the change "<b>${chg[0]}</b>", which closes ${C.filter((x) => x.chg === c.chg).length} cases. A proposal — not built.</p>` : ''}</div>`
         : `<div class="eg-chg eg-chg--ok"><h3>Nothing to change</h3><p class="note">This case is resolved as shown.</p></div>`}
-       <div class="eg-nav"><button type="button" class="btn" data-act="prev"${cur === 0 ? ' disabled' : ''}>← Previous case</button><button type="button" class="btn" data-act="next"${cur === C.length - 1 ? ' disabled' : ''}>Next case →</button></div>`;
-    host.querySelectorAll('.eg-it').forEach((b) => b.classList.toggle('on', Number(b.dataset.id) === cur));
+       <div class="eg-nav"><button type="button" class="btn" data-act="prev">← Previous case</button><button type="button" class="btn" data-act="next">Next case →</button></div>`;
+    renderSide();
   };
   const stop = () => { clearInterval(timer); timer = null; };
-  const play = () => { stop(); if (shown >= steps().length) shown = 0; render(); timer = setInterval(() => { shown += 1; render(); if (shown >= steps().length) stop(); }, 850); };
-  const open = (id, m) => { stop(); cur = id; mode = m || 'today'; shown = steps().length; render(); };
+  const play = () => { stop(); shown = 1; render(); timer = setInterval(() => { if (shown >= steps().length) { stop(); return; } shown += 1; render(); }, 2000); };
+  const open = (id, m) => { stop(); cur = id; group = C[id].group; mode = m || 'today'; shown = 1; render(); };
+  window.EDGE.open = (id, m) => open(id, m);
   main.addEventListener('click', (e) => {
+    const li = e.target.closest('li[data-step]'); if (li) { stop(); shown = Number(li.dataset.step) + 1; render(); return; }
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.mode) { stop(); mode = b.dataset.mode; shown = 0; play(); }
+    const list = order(), pos = list.findIndex((c) => c.id === cur);
+    if (b.dataset.mode) { stop(); mode = b.dataset.mode; play(); }
     else if (b.dataset.act === 'play') play();
     else if (b.dataset.act === 'step') { stop(); shown = Math.min(steps().length, shown + 1); render(); }
-    else if (b.dataset.act === 'prev') { open(cur - 1); host.querySelector('.eg-it.on')?.scrollIntoView({ block: 'nearest' }); }
-    else if (b.dataset.act === 'next') { open(cur + 1); host.querySelector('.eg-it.on')?.scrollIntoView({ block: 'nearest' }); }
+    else if (b.dataset.act === 'back') { stop(); shown = Math.max(1, shown - 1); render(); }
+    else if (b.dataset.act === 'prev') open(list[(pos - 1 + list.length) % list.length].id);
+    else if (b.dataset.act === 'next') open(list[(pos + 1) % list.length].id);
   });
-  host.querySelectorAll('.eg-it').forEach((b) => b.addEventListener('click', () => open(Number(b.dataset.id))));
-  open(C.findIndex((c) => c.name.startsWith('Turn started')));
+  sideEl.addEventListener('click', (e) => { const b = e.target.closest('.eg-it'); if (b) open(Number(b.dataset.id)); });
+  host.querySelectorAll('.eg-groups button').forEach((b) => b.addEventListener('click', () => { group = b.dataset.g; open(order()[0].id); }));
+  open(C.find((c) => c.group === 'one' && c.imp === 1).id);
 })();

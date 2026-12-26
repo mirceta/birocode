@@ -2,7 +2,7 @@
 // clicks. The address carries the open tab (#t-edges), so a reload or a shared link lands on it.
 (function () {
   const GROUPS = [
-    ['now', 'Where we stand', 'The goal, and what can still go wrong', ['t-goal', 't-edges']],
+    ['now', 'Where we stand', 'The goal, what can go wrong, and the fix', ['t-goal', 't-edges', 't-after']],
     ['ours', 'Our system', 'How agents talk here today, and where it hurts', ['t-problem', 't-anti']],
     ['research', 'Research', 'How Anthropic and others do it', ['t-agent', 't-talk', 't-proto', 't-use', 't-src']],
     ['plan', 'The plan', 'From first proposals to what is built', ['t-prop', 't-crit', 't-final']],
