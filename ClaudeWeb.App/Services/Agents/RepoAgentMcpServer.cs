@@ -17,11 +17,26 @@ public class RepoAgentMcpServer
     public const string ProtocolVersion = "2025-03-26";
     public const string ServerName = "claude-web";
     private readonly RepoAgentToolbox _tools;
+    private readonly RepoTools.RepoToolsCatalog? _repoTools;
 
-    public RepoAgentMcpServer(RepoAgentToolbox tools)
+    public RepoAgentMcpServer(RepoAgentToolbox tools, RepoTools.RepoToolsCatalog? repoTools = null)
     {
         _tools = tools;
+        _repoTools = repoTools;
     }
+
+    /// <summary>The list ONE repo's agent sees: the common tools plus that repository's own
+    /// callable command / http tools from its repo-tools.json (openspec repo-agent-tools).</summary>
+    public JsonArray ToolsListFor(string? repoId)
+    {
+        var list = ToolsList();
+        if (_repoTools is null || string.IsNullOrWhiteSpace(repoId)) return list;
+        foreach (var t in _repoTools.McpTools(repoId)) list.Add(t!.DeepClone());
+        return list;
+    }
+
+    /// <summary>The common tools' names — a repo tool may not shadow one.</summary>
+    public static IEnumerable<string> CommonToolNames() => ToolsList().Select(t => t!["name"]!.GetValue<string>());
 
     public sealed record Reply(int Status, JsonNode? Body);
 
@@ -67,12 +82,13 @@ public class RepoAgentMcpServer
             case "ping":
                 return Result(id, new JsonObject());
             case "tools/list":
-                return Result(id, new JsonObject { ["tools"] = ToolsList() });
+                return Result(id, new JsonObject { ["tools"] = ToolsListFor(repoId) });
             case "tools/call":
             {
                 var name = msg["params"]?["name"]?.GetValue<string>() ?? "";
                 var args = msg["params"]?["arguments"] as JsonObject ?? new JsonObject();
-                var outcome = Call(name, args, repoId, subagentId);
+                // A name that is not a common tool may be one of the repository's own (openspec repo-agent-tools).
+                var outcome = Call(name, args, repoId, subagentId) ?? _repoTools?.Call(repoId, name, args);
                 if (outcome is null) return Error(id, -32602, $"unknown tool \"{name}\"");
                 var text = JsonSerializer.Serialize(new { ok = outcome.Ok, status = outcome.Status, detail = outcome.Detail, data = outcome.Data });
                 return Result(id, new JsonObject
