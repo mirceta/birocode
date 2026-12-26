@@ -78,7 +78,7 @@ export function deskPreflights(f) {
   const wide = /3840/.test(f.glasses || '');
   add('glassesMode', 'Screens', 'The glasses\' own mode: 2D, Follow, Stabilizer off', !f.glasses ? 'skip' : wide ? 'fail' : 'warn',
     !f.glasses ? 'not plugged in' : wide ? 'the glasses report 3840×1080: their 3D (side by side) or Ultrawide mode is on, so each eye gets half the picture' : 'the glasses report 1920×1080 (2D). Their REAL 3D, Follow / Anchor and Stabilizer cannot be read from here',
-    !f.glasses ? '' : 'On the glasses: double-press X → menu → 3D Mode off; press X once for Follow; Spatial Screen → Stabilizer off. Test: both eyes must see the same picture.');
+    !f.glasses ? '' : 'On the glasses (X = the red button): double-press X → menu → 3D Mode off; press X once for Follow; Spatial Screen → Stabilizer off. Test: both eyes must see the same picture.');
   return c;
 }
 
