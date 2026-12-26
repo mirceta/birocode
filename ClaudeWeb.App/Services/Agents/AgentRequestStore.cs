@@ -56,6 +56,8 @@ public sealed class AgentRequestStore
         string? Answer = null, long? AnswerAt = null, string? AnswerRelay = null, string? AnswerRelayDetail = null, long? AnswerRelayAt = null,
         // Hub side, for a row pulled from a peer: the progress last pushed to the asker's machine.
         string? PushedSig = null,
+        // The asking agent was told that the brief is not through (which delivery state it was told about), and may withdraw.
+        string? NoticeFor = null, long? NoticeAt = null, long? WithdrawnAt = null,
         // Why the approval switch did not let this task through by itself (it then waits for the Operator).
         string? AutoNote = null)
     {
@@ -132,6 +134,57 @@ public sealed class AgentRequestStore
             _auto = new AutoSend(enabled ?? _auto.Enabled, Math.Clamp(maxPerHour ?? _auto.MaxPerHour, 1, 60), _now(), by);
             Save();
             return _auto;
+        }
+    }
+
+    /// <summary>The asking agent takes its own request back: a pending one is closed, an approved
+    /// brief that has not been delivered will not be. A delivered brief cannot be taken back, and
+    /// a request the arch already has is the arch's.</summary>
+    public (AgentRequest? Row, string? Error) Withdraw(string repoId, string? id, string by)
+    {
+        lock (_gate)
+        {
+            var i = _rows.FindIndex(r => r.Id == id && r.SourceId is null && r.RepoId == repoId);
+            if (i < 0) return (null, $"no request {id} of yours on this harness");
+            var r = _rows[i];
+            var now = _now();
+            if (r.WithdrawnAt is not null) return (r, null);
+            if (r.Status == Pending)
+                _rows[i] = r with { Status = Dismissed, DecidedAt = now, DecidedBy = by, DecisionSynced = true, WithdrawnAt = now, AutoNote = null };
+            else if (r.Status == Approved && r.Mode == ModeSend && r.Delivery != DeliveryDelivered && r.Delivery != DeliveryCancelled)
+                _rows[i] = r with { Delivery = DeliveryCancelled, DeliveryDetail = $"withdrawn by {by}; not sent", DeliveryAt = now, WithdrawnAt = now };
+            else if (r.Status == Approved && r.Mode == ModeSend && r.Delivery == DeliveryDelivered) return (null, $"request {id} was already delivered to {r.TargetLabel}; it cannot be taken back");
+            else if (r.Status == Approved && r.Mode != ModeSend) return (null, $"request {id} is already with the arch; tell the arch if it is no longer needed");
+            else return (null, $"request {id} is already closed ({(r.Delivery ?? r.Status)})");
+            Save();
+            return (_rows[i], null);
+        }
+    }
+
+    /// <summary>Approved briefs that are not through and whose asker has not been told about this state yet.</summary>
+    public IReadOnlyList<AgentRequest> BriefsToReport(long now, long waitingAfterMs)
+    {
+        lock (_gate) return _rows.Where(r => r.Status == Approved && r.Mode == ModeSend && r.WithdrawnAt is null
+            && (r.Delivery is DeliveryFailed or DeliveryReconfirm || (r.Delivery == DeliveryWaiting && now - (r.ConfirmedAt ?? r.DecidedAt ?? now) > waitingAfterMs))
+            && r.NoticeFor != r.Delivery).OrderBy(r => r.DeliveryAt).ToList();
+    }
+
+    /// <summary>Close failed / re-confirm deliveries nobody acted on for <paramref name="lifeMs"/>. Returns how many.</summary>
+    public int ExpireUndelivered(long lifeMs)
+    {
+        lock (_gate)
+        {
+            var now = _now(); var n = 0;
+            for (var i = 0; i < _rows.Count; i++)
+            {
+                var r = _rows[i];
+                if (r.Status != Approved || r.Mode != ModeSend || r.Delivery is not (DeliveryFailed or DeliveryReconfirm)) continue;
+                if (now - (r.DeliveryAt ?? r.DecidedAt ?? now) <= lifeMs) continue;
+                _rows[i] = r with { Delivery = DeliveryCancelled, DeliveryDetail = $"expired: not delivered and nobody acted for {lifeMs / 3_600_000} hours; not sent (was: {r.DeliveryDetail})", DeliveryAt = now };
+                n++;
+            }
+            if (n > 0) Save();
+            return n;
         }
     }
 
@@ -330,7 +383,14 @@ public sealed class AgentRequestStore
                 if (mine.SourceId is null) continue;                       // a local row never takes a peer's view of it
                 if (mine.Status == Pending && p.Status != Pending)
                 {
-                    _rows[i] = mine with { Status = p.Status, DecidedAt = p.DecidedAt, DecidedBy = p.DecidedBy ?? machine, DecisionSynced = true };
+                    _rows[i] = mine with { Status = p.Status, DecidedAt = p.DecidedAt, DecidedBy = p.DecidedBy ?? machine, DecisionSynced = true, WithdrawnAt = p.WithdrawnAt };
+                    changed++;
+                }
+                // The asking agent withdrew a brief this hub approved but has not delivered: it must not go out.
+                else if (p.WithdrawnAt is not null && mine.WithdrawnAt is null && mine.Status == Approved && mine.Mode == ModeSend
+                         && mine.Delivery is not (DeliveryDelivered or DeliveryCancelled))
+                {
+                    _rows[i] = mine with { Delivery = DeliveryCancelled, DeliveryDetail = $"withdrawn by {mine.Machine}/{mine.Agent}; not sent", DeliveryAt = _now(), WithdrawnAt = p.WithdrawnAt };
                     changed++;
                 }
             }

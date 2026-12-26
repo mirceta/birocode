@@ -464,4 +464,103 @@ public sealed class SendAsWrittenTests : IDisposable
         Assert.Equal("BAZURE2/claude-web-this-app", ArchAgentService.FallbackLabel("BAZURE2", "BAZURE2/claude-web-this-app"));
         Assert.Equal("BAZURE2/claude-web-this-app", ArchAgentService.FallbackLabel("BAZURE2", " claude-web-this-app "));
     }
+
+    // ---- the asker is told, can withdraw; undelivered briefs expire ------------------------------
+
+    [Fact]
+    public void An_agent_withdraws_a_pending_request_and_an_undelivered_brief_but_not_a_delivered_one()
+    {
+        var store = Store();
+        var tb = Toolbox(store);
+        tb.RequestArchTasks("r-prg", null, new (string?, string?)[] { ("A/web#1", "one"), ("B/web#1", "two"), ("C/web#1", "three") });
+        var ids = store.Local().OrderBy(r => r.Brief).Select(r => r.Id).ToArray();   // one, three, two
+        var (pending, failed, delivered) = (ids[0], ids[2], ids[1]);
+        foreach (var id in new[] { failed, delivered }) store.Decide(id, AgentRequestStore.Approved, "hub", mode: AgentRequestStore.ModeSend);
+        store.Change(failed, r => r with { Delivery = AgentRequestStore.DeliveryFailed, DeliveryDetail = "unmanaged", TargetLabel = "B/web#1" });
+        store.Change(delivered, r => r with { Delivery = AgentRequestStore.DeliveryDelivered, TargetLabel = "C/web#1" });
+
+        var a = tb.WithdrawRequest("r-prg", pending);
+        Assert.True(a.Ok);
+        Assert.Equal(AgentRequestStore.Dismissed, store.Get(pending)!.Status);
+        Assert.NotNull(store.Get(pending)!.WithdrawnAt);
+        Assert.Empty(store.PendingTasks());
+
+        Assert.True(tb.WithdrawRequest("r-prg", failed).Ok);
+        var f = store.Get(failed)!;
+        Assert.Equal((AgentRequestStore.Approved, AgentRequestStore.DeliveryCancelled), (f.Status, f.Delivery));
+        Assert.Contains("withdrawn by spacex/prg#1", f.DeliveryDetail);
+        Assert.False(ArchAgentService.NeedsOperator(f));                        // gone from the Operator's lists and the card
+        Assert.Empty(store.BriefsWaiting());
+
+        var d = tb.WithdrawRequest("r-prg", delivered);
+        Assert.False(d.Ok);
+        Assert.Contains("already delivered", d.Detail);
+        Assert.False(tb.WithdrawRequest("r-web", failed).Ok);                   // not another agent's request
+        Assert.True(tb.WithdrawRequest("r-prg", failed).Ok);                    // twice is the same answer
+
+        // Through the tool: my_requests with withdraw.
+        var server = new RepoAgentMcpServer(Toolbox(store));
+        tb.RequestArchTasks("r-prg", null, new (string?, string?)[] { ("D/web#1", "four") });
+        var four = store.PendingTasks().Single().Id;
+        var call = server.Handle(System.Text.Json.Nodes.JsonNode.Parse("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"my_requests\",\"arguments\":{\"withdraw\":\"" + four + "\"}}}"), "r-prg");
+        Assert.Equal("withdrawn", JsonDocument.Parse(call.Body!["result"]!["content"]![0]!["text"]!.GetValue<string>()).RootElement.GetProperty("status").GetString());
+        Assert.Empty(store.PendingTasks());
+    }
+
+    [Fact]
+    public void A_withdrawal_on_the_askers_machine_stops_the_hubs_undelivered_brief()
+    {
+        var peer = Store();
+        Toolbox(peer).RequestArchTasks("r-prg", null, new (string?, string?)[] { ("MONSTER/web#1", "do A") });
+        var id = peer.Local()[0].Id;
+        var hubDir = Path.Combine(_dir, "hub2"); Directory.CreateDirectory(hubDir);
+        var hub = new AgentRequestStore(new Logger(), hubDir, () => _now);
+        hub.MergePulled("src-1", "spacex", peer.Local());
+        hub.Decide(id, AgentRequestStore.Approved, "hub", mode: AgentRequestStore.ModeSend);
+        hub.Change(id, r => r with { Delivery = AgentRequestStore.DeliveryFailed, TargetLabel = "MONSTER/web#1" });
+        peer.ApplyPushedDecision(id, AgentRequestStore.Approved, "operator@hub", _now, hub.Get(id)!.ProgressView);
+
+        Assert.True(Toolbox(peer).WithdrawRequest("r-prg", id).Ok);
+        var wire = JsonSerializer.SerializeToElement(peer.Local().Select(RequestView.Row).ToList(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.Equal(1, hub.MergePulled("src-1", "spacex", ArchAgentService.ParsePulled(wire)));
+        var after = hub.Get(id)!;
+        Assert.Equal(AgentRequestStore.DeliveryCancelled, after.Delivery);
+        Assert.Contains("withdrawn", after.DeliveryDetail);
+        Assert.Equal(0, hub.MergePulled("src-1", "spacex", ArchAgentService.ParsePulled(wire)));   // once
+    }
+
+    [Fact]
+    public void The_asker_is_told_once_per_state_and_an_undelivered_brief_expires_after_twelve_hours()
+    {
+        var store = Store();
+        var (a, _, _) = store.Record("r-prg", "prg#1", "spacex", "pre-flight", "do A", null, "BAZURE2/web#1", "do A", "g");
+        store.Decide(a!.Id, AgentRequestStore.Approved, "hub", mode: AgentRequestStore.ModeSend);
+        var half = (long)ArchAgentService.WaitingNoticeAfter.TotalMilliseconds;
+        store.Change(a.Id, r => r with { Delivery = AgentRequestStore.DeliveryWaiting, ConfirmedAt = _now, DeliveryAt = _now, TargetLabel = "BAZURE2/web#1" });
+        Assert.Empty(store.BriefsToReport(_now + 60_000, half));                 // waiting a minute is normal
+        Assert.Single(store.BriefsToReport(_now + half + 1, half));              // waiting half an hour is worth telling
+        store.Change(a.Id, r => r with { Delivery = AgentRequestStore.DeliveryFailed, DeliveryDetail = "unmanaged: not a managed agent" });
+        var due = Assert.Single(store.BriefsToReport(_now, half));               // a failure is told at once
+        var text = ArchAgentService.ComposeDeliveryNotice(due);
+        Assert.StartsWith($"[delivery report for your request {a.Id} — to BAZURE2/web#1", text);
+        Assert.Contains("could NOT be delivered", text);
+        Assert.Contains("unmanaged: not a managed agent", text);
+        Assert.Contains("Do NOT wait for it", text);
+        Assert.Contains($"withdraw: \"{a.Id}\"", text);
+        store.Change(a.Id, r => r with { NoticeFor = r.Delivery, NoticeAt = _now });
+        Assert.Empty(store.BriefsToReport(_now + 999_999, half));                // told once for this state
+        store.Change(a.Id, r => r with { Delivery = AgentRequestStore.DeliveryReconfirm });
+        Assert.Single(store.BriefsToReport(_now, half));                         // a new state is a new message
+
+        var life = (long)ArchAgentService.BriefConfirmationLife.TotalMilliseconds;
+        Assert.Equal(0, store.ExpireUndelivered(life));
+        _now += life + 1;
+        Assert.Equal(1, store.ExpireUndelivered(life));
+        var gone = store.Get(a.Id)!;
+        Assert.Equal(AgentRequestStore.DeliveryCancelled, gone.Delivery);
+        Assert.Contains("expired", gone.DeliveryDetail);
+        Assert.False(ArchAgentService.NeedsOperator(gone));
+        Assert.Empty(store.BriefsToReport(_now, half));
+        Assert.Equal(0, store.ExpireUndelivered(life));
+    }
 }

@@ -37,6 +37,15 @@
 - [x] 6.3 Requests tab: the switch with a confirmation that names what it allows and what it cannot stop; "sent without approval" on the card and in the message log.
 - [x] 6.4 Tests (1203 server, 444 client); isolated harness: off → nothing moves; on → one brief sent and answered by itself, the capped one, the return leg and the out-of-scope one held with their reasons, a plain request still pending.
 
+## 7. What the first real fan-out showed (2026-12-26, hub → razvoj2016, laptop_pisarna, spacex)
+
+- [x] 7.1 Fix: the same brief for several recipients is one task each (three collapsed into one).
+- [x] 7.2 Fix: a recipient outside the hub's scope is refused before the decision is spent; its label no longer doubles the machine.
+- [x] 7.3 The asking agent is told when its brief is not through (failed, needs re-confirm, waiting 30 min), once per state.
+- [x] 7.4 `my_requests(withdraw: id)`: the asker takes back a pending request or an undelivered brief; a withdrawal on the asker's machine stops the hub's copy.
+- [x] 7.5 An undelivered brief expires 12 hours after its last attempt; the card shows the attempt's age.
+- [x] 7.6 Tests: 1208 server, 444 client. Real run: three briefs delivered 1.4–2.6 s after the click, answers stored 48–57 s later; two briefs to out-of-scope agents failed with the reason shown.
+
 ## Evidence
 
 - `dotnet test`: 1199 pass (14 new: `SendAsWrittenTests`). `npm test`: 441 pass (3 new: `requestApprovalsModel.test.mjs`). Both bundles built. `openspec validate send-as-written --strict`: valid.

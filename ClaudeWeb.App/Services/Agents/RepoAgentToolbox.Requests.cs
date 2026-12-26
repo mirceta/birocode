@@ -76,6 +76,23 @@ public sealed partial class RepoAgentToolbox
             new { group, requests = rows, pendingForYou = env.Requests.PendingCount(repoId) });
     }
 
+    /// <summary><c>my_requests(withdraw: id)</c> (openspec send-as-written): the agent takes its own
+    /// request back — a pending one, or an approved brief that has not been delivered — so it can
+    /// never be sent late, and plans another way.</summary>
+    public ToolOutcome WithdrawRequest(string? repoId, string? id)
+    {
+        if (string.IsNullOrWhiteSpace(repoId)) return new ToolOutcome(false, "error", NoIdentity);
+        var env = Environment;
+        if (env?.Requests is null) return new ToolOutcome(false, "unavailable", "my_requests is not available on this harness (no request store wired)");
+        var repo = env.Repo(repoId);
+        if (repo is null) return new ToolOutcome(false, "error", $"unknown repo {repoId}");
+        var agent = string.IsNullOrWhiteSpace(repo.Handle) ? _label(null, repoId) : repo.Handle;
+        var (row, err) = env.Requests.Withdraw(repoId, id?.Trim(), $"{env.Machine}/{agent}");
+        env.Audit?.Invoke("my_requests", repoId, repo.Name, row is null ? "withdraw-refused" : "withdrawn");
+        if (row is null) return new ToolOutcome(false, "error", err!);
+        return new ToolOutcome(true, "withdrawn", $"request {row.Id} is withdrawn: it is closed and cannot be sent any more. If you still need the work, ask another way — a recipient my_peers shows as reachable and managed, or a plain request to the arch.", RequestView.Row(row));
+    }
+
     /// <summary><c>my_requests</c>: this agent's own requests with a status that tells silence,
     /// approval, rejection and an answer apart. <c>answered</c> = approved and the arch has sent
     /// this agent a prompt since (the harness stamps every arch send).</summary>
@@ -93,7 +110,7 @@ public sealed partial class RepoAgentToolbox
                 id = r.Id, title = r.Title, text = r.Text, probe = r.Probe, ifFits = r.IfFits, ifNone = r.IfNone, meanwhile = r.Meanwhile,
                 createdAt = r.CreatedAt, status, decidedAt = r.DecidedAt, decidedBy = r.DecidedBy, mode = r.Mode,
                 to = r.To, group = r.GroupId, delivery = r.Delivery, deliveryDetail = r.DeliveryDetail,
-                answer = r.Answer, answerAt = r.AnswerAt,
+                answer = r.Answer, answerAt = r.AnswerAt, withdrawn = r.WithdrawnAt is not null,
                 meaning = r.Mode == AgentRequestStore.ModeSend ? DeliveryMeaning(r.Delivery) : StatusMeaning(status),
             };
         }).Where(x => includeDecided || x.status == AgentRequestStore.Pending).ToList();
@@ -120,8 +137,8 @@ public sealed partial class RepoAgentToolbox
     {
         AgentRequestStore.DeliveryWaiting => "approved; the brief waits for the other agent to be free and is then delivered word for word",
         AgentRequestStore.DeliveryDelivered => "the other agent received your brief word for word; when its turn ends its reply appears here as `answer` and is sent to you as one message",
-        AgentRequestStore.DeliveryReconfirm => "approved, but the Operator must confirm the delivery again (the target changed, is in use by the Operator, or too much time passed)",
-        AgentRequestStore.DeliveryFailed => "approved, but the delivery failed — see deliveryDetail; the Operator can retry it",
+        AgentRequestStore.DeliveryReconfirm => "approved, but NOT sent: the Operator must confirm the delivery again (the target changed, is in use by the Operator, or too much time passed). Do not wait for it; withdraw it (my_requests withdraw: id) if you go another way",
+        AgentRequestStore.DeliveryFailed => "approved, but the delivery FAILED — see deliveryDetail. Do not wait for it: the Operator can retry it, or you withdraw it (my_requests withdraw: id) and ask another way. It expires by itself after 12 hours",
         AgentRequestStore.DeliveryCancelled => "the Operator cancelled the delivery; the brief was not sent",
         _ => "approved; delivery has not started",
     };
@@ -150,7 +167,7 @@ public static class RequestView
         targetLabel = r.TargetLabel, targetBranch = r.TargetBranch,
         delivery = r.Delivery, deliveryDetail = r.DeliveryDetail, deliveryAt = r.DeliveryAt,
         answer = r.Answer, answerAt = r.AnswerAt, answerRelay = r.AnswerRelay, answerRelayDetail = r.AnswerRelayDetail,
-        auto = r.IsAuto, autoNote = r.AutoNote,
+        auto = r.IsAuto, autoNote = r.AutoNote, withdrawnAt = r.WithdrawnAt,
     };
 
     public static string When(long at, long now)

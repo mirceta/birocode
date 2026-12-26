@@ -97,7 +97,7 @@ function Row({ r, goal, now, busy, onApprove, onApproveGoal, onDismiss, onSend, 
             {r.delivery === 'reconfirm' && <button type="button" className="rq__btn rq__btn--send" disabled={busy} onClick={() => onDeliver(r, true)} data-rq-deliver={r.id}>{t('rq.deliverAnyway')}</button>}
             {r.delivery !== 'delivered' && <button type="button" className="rq__btn rq__btn--dismiss" disabled={busy} onClick={() => onCancel(r)} data-rq-cancel={r.id}>{t('rq.cancelDelivery')}</button>}
             {r.delivery === 'delivered' && r.answerRelay === 'failed' && <button type="button" className="rq__btn rq__btn--send" disabled={busy} onClick={() => onDeliver(r, false)} data-rq-deliver={r.id}>{t('rq.answerAgain')}</button>}
-            {r.delivery !== 'delivered' && <span className="rq__hint" data-rq-delivery-detail={r.id}>{r.deliveryDetail}</span>}
+            {r.delivery !== 'delivered' && <span className="rq__hint" data-rq-delivery-detail={r.id}>{r.deliveryDetail}{r.deliveryAt && r.delivery !== 'waiting' ? ` · ${t('rq.attemptAge', { when: ago(now - r.deliveryAt), left: Math.max(0, Math.ceil(12 - (now - r.deliveryAt) / 3600000)) })}` : ''}</span>}
           </>
         ) : (
           <span className="rq__hint">

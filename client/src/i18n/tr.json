@@ -1397,6 +1397,7 @@
   "rq.auto.held": "Kendiliğinden gönderilmedi: {why}",
   "rq.auto.tag": "onaysız gönderildi · ",
   "ml.approval.auto": "kimse (onay kapalı)",
+  "rq.attemptAge": "{when} önce denendi · kimse işlem yapmazsa {left} saat içinde sona erer",
   "rq.field.meanwhile": "Bu arada",
   "fs.title": "Hub dosya sistemi — {hub}",
   "fs.stats": "{n} dosya · {bytes} kullanimda · hub diskinde {free} bos · boyut siniri yok",

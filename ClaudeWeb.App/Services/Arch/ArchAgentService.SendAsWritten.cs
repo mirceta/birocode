@@ -183,6 +183,8 @@ public sealed partial class ArchAgentService
     {
         if (_agentRequests is null) return;
         var changed = AutoApproveBriefs();
+        if (_agentRequests.ExpireUndelivered((long)BriefConfirmationLife.TotalMilliseconds) > 0) changed = true;
+        if (ReportOneTroubledBrief()) changed = true;
         if (_agentRequests.BriefsWaiting().FirstOrDefault() is { } next) { DeliverBrief(next.Id, overrideClaimed: false); changed = true; }
         if (CollectOneAnswer()) changed = true;
         if (_agentRequests.AnswersToRelay().FirstOrDefault() is { } relay) { RelayAnswer(relay.Id); changed = true; }
@@ -240,6 +242,47 @@ public sealed partial class ArchAgentService
         var targetInScope = agent.Target.IsSelf ? IsManaged(agent.RepoId) : IsManagedFleet(sourceId, agent.RepoId);
         if (!targetInScope) return $"\"{row.To}\" is outside the arch's scope";
         return AgentRequestStore.AutoRefusal(row, sourceId, agent.RepoId, _agentRequests!.All(), Now(), maxPerHour);
+    }
+
+    /// <summary>A waiting brief is reported to its asker after this long.</summary>
+    public static readonly TimeSpan WaitingNoticeAfter = TimeSpan.FromMinutes(30);
+
+    /// <summary>The message that tells the asking agent its brief is NOT through, so it never waits for nothing.</summary>
+    public static string ComposeDeliveryNotice(AgentRequestStore.AgentRequest r)
+    {
+        var to = r.TargetLabel ?? r.To;
+        var what = r.Delivery switch
+        {
+            AgentRequestStore.DeliveryFailed => "could NOT be delivered",
+            AgentRequestStore.DeliveryReconfirm => "was NOT sent: it waits for the Operator's OK again",
+            _ => $"is still NOT delivered after {WaitingNoticeAfter.TotalMinutes:0} minutes: the recipient has not been free",
+        };
+        var sb = new StringBuilder();
+        sb.Append("[delivery report for your request ").Append(r.Id).Append(" — to ").Append(to).Append(", from the harness]\n");
+        sb.Append("Your brief");
+        if (!string.IsNullOrWhiteSpace(r.Title)) sb.Append(" \"").Append(r.Title).Append('"');
+        sb.Append(' ').Append(what).Append(". Reason: ").Append(string.IsNullOrWhiteSpace(r.DeliveryDetail) ? "not given" : r.DeliveryDetail).Append("\n");
+        sb.Append("Do NOT wait for it. Decide now: (a) if another agent can do the same work, withdraw this request (my_requests with withdraw: \"").Append(r.Id)
+          .Append("\") so it can never be sent late, and ask that agent instead — my_peers shows who is reachable and in scope; (b) if only this recipient will do, leave it: the Operator can still deliver it from the Requests tab, and it expires by itself after ")
+          .Append(BriefConfirmationLife.TotalHours.ToString("0")).Append(" hours; (c) if the work is no longer needed, withdraw it. Then carry on with what does not depend on it, and say in your reply what you chose.");
+        return sb.ToString();
+    }
+
+    /// <summary>Engine tick: tell ONE asking agent that its brief is not through (once per state).</summary>
+    private bool ReportOneTroubledBrief()
+    {
+        var store = _agentRequests!;
+        var r = store.BriefsToReport(Now(), (long)WaitingNoticeAfter.TotalMilliseconds).FirstOrDefault();
+        if (r is null || !_gate.Enabled) return false;
+        var state = r.Delivery;
+        ToolOutcome o;
+        try { o = SendTask(r.SourceId, r.RepoId, ComposeDeliveryNotice(r), null, requireArmed: false, overrideClaimed: true, meta: new SendMeta($"{r.Id}:notice:{state}:{r.DeliveryAt}", Brief: true)); }
+        catch (Exception ex) { o = new ToolOutcome(false, "error", ex.Message); }
+        if (!o.Ok && o.Status == Busy) return false;                       // the asker is mid-turn: next tick
+        // Told, or cannot be told (out of scope, unreachable): either way this state is not tried again.
+        store.Change(r.Id, x => x.Delivery == state ? x with { NoticeFor = state, NoticeAt = Now() } : x);
+        _logger.Info($"[REQUESTS] request {r.Id}: asker {r.Machine}/{r.Agent} told its brief is {state} ({o.Status})");
+        return true;
     }
 
     /// <summary>How long after delivery the harness keeps looking for the receiver's reply.</summary>

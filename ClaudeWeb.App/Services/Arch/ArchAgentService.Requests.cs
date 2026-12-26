@@ -293,7 +293,7 @@ public partial class ArchAgentService
             rows.Add(new AgentRequestStore.AgentRequest(id, null, S("machine") ?? "", repoId, S("agent") ?? repoId, S("title"), text,
                 L("createdAt") ?? 0, S("status") ?? AgentRequestStore.Pending, L("decidedAt"), S("decidedBy"),
                 Probe: S("probe"), IfFits: S("ifFits"), IfNone: S("ifNone"), Meanwhile: S("meanwhile"),
-                To: S("to"), Brief: S("brief"), GroupId: S("groupId")));
+                To: S("to"), Brief: S("brief"), GroupId: S("groupId"), WithdrawnAt: L("withdrawnAt")));
         }
         return rows;
     }

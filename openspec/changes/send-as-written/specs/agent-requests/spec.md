@@ -181,3 +181,30 @@ Operator.
 #### Scenario: Switched back
 - **WHEN** the Operator turns the switch off
 - **THEN** every task recorded from then on waits for approval again
+
+### Requirement: The asking agent learns that its brief did not arrive, and can withdraw it
+The harness SHALL tell the asking agent when its approved brief is not through: when the
+delivery fails, asks the Operator for a re-confirm, or has waited 30 minutes for a busy target.
+It SHALL do so once per such state, with one message naming the request, the recipient and the
+reason, and saying that it should not wait for it. An agent SHALL be able to withdraw its own request through
+`my_requests` while it is pending or approved but not delivered; a withdrawn request SHALL be
+closed, SHALL leave the Requests tab's waiting lists and the approve card, and SHALL NOT be
+deliverable afterwards. A request that was delivered SHALL NOT be withdrawable. A withdrawal
+made on the asking agent's machine SHALL reach the hub that decides.
+
+#### Scenario: A recipient the hub may not send to
+- **WHEN** a brief's delivery fails because the recipient is outside the hub's scope
+- **THEN** the asking agent receives one message saying so, and can withdraw the request and ask another way
+
+#### Scenario: Withdrawn, then clicked
+- **WHEN** an agent has withdrawn a request whose delivery had failed
+- **THEN** the request is no longer offered to the Operator and cannot be delivered
+
+### Requirement: An undelivered brief does not stay deliverable for ever
+A brief whose delivery failed or needs a re-confirm SHALL expire 12 hours after its last
+attempt when nobody acted on it: it SHALL be closed as not sent and SHALL NOT be deliverable
+afterwards. Its card SHALL show how long ago the attempt was.
+
+#### Scenario: Nobody acts
+- **WHEN** a failed delivery is left alone for 12 hours
+- **THEN** it shows as expired, not sent, and offers no "Try again"

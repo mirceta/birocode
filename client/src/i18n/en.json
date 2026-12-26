@@ -1400,6 +1400,7 @@
   "rq.auto.held": "Not sent by itself: {why}",
   "rq.auto.tag": "sent without approval · ",
   "ml.approval.auto": "nobody (approval off)",
+  "rq.attemptAge": "tried {when} ago · expires in {left} h if nobody acts",
   "rq.field.meanwhile": "Meanwhile",
   "fs.title": "Hub file system — {hub}",
   "fs.stats": "{n} files · {bytes} used · {free} free on the hub's volume · no size limit",
