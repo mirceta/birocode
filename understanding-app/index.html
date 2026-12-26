@@ -3,104 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent to agent: ours, and how Anthropic does it</title>
-<link rel="stylesheet" href="./a2a.css">
+<title>The office desk in the glasses</title>
+<link rel="stylesheet" href="./glasses.css">
 </head>
 <body>
 <header>
-  <h1>Agents that carry a job without babysitting</h1>
-  <p class="sub">Four groups: where we stand, our system, the research, the plan. State as of 2026-12-26.</p>
+  <h1>The office desk in the glasses</h1>
+  <p class="sub">Phone + XREAL glasses + the harness: two of your big screens, away from the office. A plan, 26 December 2026. Nothing here is built yet.</p>
   <nav id="tabs">
-    <button data-tab="t-goal" class="on">The goal</button>
-    <button data-tab="t-edges">Edge cases</button>
-    <button data-tab="t-after">After the changes</button>
-    <button data-tab="t-problem">The problem</button>
-    <button data-tab="t-agent">What Anthropic calls an agent</button>
-    <button data-tab="t-talk">How their agents talk</button>
-    <button data-tab="t-proto">The protocols</button>
-    <button data-tab="t-use">What we could use</button>
-    <button data-tab="t-anti">Anti-patterns · 8</button>
-    <button data-tab="t-prop">Proposals · first draft</button>
-    <button data-tab="t-crit">Critique · 5 rounds</button>
-    <button data-tab="t-final">Final plan · built</button>
-    <button data-tab="t-src">Sources</button>
+    <button data-tab="t-idea" class="on">The idea</button>
+    <button data-tab="t-link">How it connects</button>
+    <button data-tab="t-routes">Three routes</button>
+    <button data-tab="t-have">What exists</button>
+    <button data-tab="t-plan">Plan and hand-over</button>
   </nav>
 </header>
 <main>
-<div class="tab on" id="t-goal"></div>
-<div class="tab" id="t-edges"></div>
-<div class="tab" id="t-after"></div>
-<div class="tab" id="t-problem">
-  <section class="panel">
-    <h2>In one sentence</h2>
-    <p class="lead">Two repo agents cannot talk to each other. Every exchange is relayed by the arch, in whole model turns, on a timer, after you approve it, and the answer comes back as a new prompt instead of as an answer.</p>
-    <div class="tiles" id="tiles"></div>
-  </section>
-
-  <section class="panel">
-    <h2>One question, step by step</h2>
-    <p class="note">Agent A needs one fact from agent B on another machine: "do you have SQL Server with these databases?" Press Next and watch what it takes.</p>
-    <div class="controls">
-      <button class="btn pri" id="next">Next step</button><button class="btn" id="all">Show all</button><button class="btn" id="reset">Start over</button>
-      <span class="counter">hops <b id="cHops">0</b></span><span class="counter">model turns <b id="cTurns">0</b></span><span class="counter">waits <b id="cWaits">0</b></span><span class="counter">people <b id="cPeople">0</b></span>
-    </div>
-    <div class="lanes" id="lanes"></div>
-    <div class="steptext" id="steptext"></div>
-  </section>
-
-  <section class="panel">
-    <h2>What this hub's own history says</h2>
-    <p class="note">All 43 requests repo agents have made on this hub so far.</p>
-    <div class="cols">
-      <div><h3>What happened to them</h3><div id="outcome"></div></div>
-      <div><h3>How long until you decided</h3><div id="waits"></div></div>
-    </div>
-  </section>
-
-  <section class="panel">
-    <h2>Where it is clunky, and why it was built that way</h2>
-    <p class="note">Each rough edge is a deliberate choice that was right at the time. That is why it feels primitive rather than broken.</p>
-    <div class="scroll"><table class="t" id="friction"></table></div>
-  </section>
-
-  <section class="panel">
-    <h2>One need, several different tools</h2>
-    <p class="note">There is no single "talk to another agent". What an agent must use depends on what it wants, and the same words mean different things.</p>
-    <div class="scroll"><table class="t" id="needs"></table></div>
-    <p class="note" style="margin-top:10px"><b>The naming trap:</b> "goal conversation" is two things. For the arch it is the arch on a timer, driving other agents. For a repo agent it is a second conversation in its own checkout, which talks to no other agent at all.</p>
-  </section>
-
-  <section class="panel">
-    <h2>What the current design does give you</h2>
-    <div class="scroll"><table class="t" id="good"></table></div>
-  </section>
-
-  <section class="panel">
-    <h2>The questions an evolution would have to answer</h2>
-    <p class="note">Not a plan. These are the decisions hiding inside "make it less clunky", and most of them are yours.</p>
-    <div class="scroll"><table class="t" id="questions"></table></div>
-  </section>
-</div>
-<div class="tab" id="t-agent"></div>
-<div class="tab" id="t-talk"></div>
-<div class="tab" id="t-proto"></div>
-<div class="tab" id="t-use"></div>
-<div class="tab" id="t-anti"></div>
-<div class="tab" id="t-prop"></div>
-<div class="tab" id="t-crit"></div>
-<div class="tab" id="t-final"></div>
-<div class="tab" id="t-src"></div>
+<div class="tab on" id="t-idea"></div>
+<div class="tab" id="t-link"></div>
+<div class="tab" id="t-routes"></div>
+<div class="tab" id="t-have"></div>
+<div class="tab" id="t-plan"></div>
 </main>
-<script src="./goal.js"></script>
-<script src="./edges.js"></script>
-<script src="./after.js"></script>
-<script src="./a2a.js"></script>
-<script src="./antipatterns.js"></script>
-<script src="./proposals.js"></script>
-<script src="./critique.js"></script>
-<script src="./finalplan.js"></script>
-<script src="./built.js"></script>
-<script src="./research.js"></script>
-<script src="./nav.js"></script>
+<script src="./glasses.js"></script>
 </body>
 </html>
