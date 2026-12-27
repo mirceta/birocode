@@ -42,8 +42,8 @@ const SELF_REPO = process.env.HARNESS_SELF_REPO || 'c7a98bafdf4d433d990f870a0eda
 const CDP_PORT = 9333;
 // The desk's own settings: how big the two screens are, and when the Operator last said the glasses' own settings are right.
 const DESK_FILE = join(DATA_DIR, 'desk.json');
-const SIZES = { both: 100, big: 150, full: 200, huge: 250 };   // % of pocket-xr's default window: both in view · bigger · one fills the view · larger than the view
-const deskSettings = () => { try { return { size: 250, ...JSON.parse(readFileSync(DESK_FILE, 'utf8')) }; } catch { return { size: 250 }; } };
+const SIZES = { asis: 0, both: 100, big: 150, full: 200, huge: 250 };   // 0 = the cockpit leaves size and distance alone (set by hand in pocket-xr)   // % of pocket-xr's default window: both in view · bigger · one fills the view · larger than the view
+const deskSettings = () => { try { return { size: 0, ...JSON.parse(readFileSync(DESK_FILE, 'utf8')) }; } catch { return { size: 0 }; } };
 const saveDesk = (patch) => { const s = { ...deskSettings(), ...patch }; mkdirSync(DATA_DIR, { recursive: true }); writeFileSync(DESK_FILE, JSON.stringify(s, null, 2)); return s; };
 const httpJson = async (url, ms = 4000) => { const c = new AbortController(); const t = setTimeout(() => c.abort(), ms); try { const r = await fetch(url, { signal: c.signal }); return { status: r.status, body: await r.json().catch(() => null) }; } catch { return { status: 0, body: null }; } finally { clearTimeout(t); } };
 
@@ -675,6 +675,7 @@ const setupActions = {
   },
   /** The size of the two screens, set BEFORE the windows are opened (open windows keep their size). */
   async deskSize() {
+    if (!deskSettings().size) return { ok: true, note: 'left as it is: size and distance are whatever is set in pocket-xr (chosen under "How big")' };
     const plan = screenPlan(deskSettings().size), said = [], bad = [];
     for (const [what, want] of [['size', plan.size], ['distance', plan.distance]]) {
       const r = await menuSliderTo(what, want);
@@ -802,7 +803,7 @@ createServer(async (req, res) => {
   try {
     if (p === '/api/state' && req.method === 'GET') return json(res, 200, await state());
     if (p === '/api/desk' && req.method === 'GET') { const f = await deskFacts(); const checks = deskPreflights(f); const pages = f.devtools ? await deskPages().catch(() => null) : null; return json(res, 200, { at: new Date().toISOString(), settings: deskSettings(), sizes: SIZES, route: f.route, urls: deskUrls(f.route.base, SELF_REPO), checks, summary: summarizeDesk(checks), pages: pages?.ok ? pages.pages : [] }); }
-    if (p === '/api/desk/size' && req.method === 'POST') { if (!acts(req, res)) return; const b = await readBody(req); const size = SIZES[String(b.size)] || 0; if (!size) return json(res, 400, { error: 'size: both | big | full | huge' }); const s = saveDesk({ size }); appendLog({ task: 'desk', what: `screen size set to ${size} % (applies when the windows are rebuilt: Start over)`, result: 'note' }); return json(res, 200, { ok: true, note: `${size} % — press Start over to rebuild the two screens at this size`, settings: s }); }
+    if (p === '/api/desk/size' && req.method === 'POST') { if (!acts(req, res)) return; const b = await readBody(req); const size = SIZES[String(b.size)]; if (size === undefined) return json(res, 400, { error: 'size: both | big | full | huge' }); const s = saveDesk({ size }); appendLog({ task: 'desk', what: `screen size choice: ${size || 'left as it is'} (applies when the windows are rebuilt: Start over)`, result: 'note' }); return json(res, 200, { ok: true, note: size ? `${size} % — press Start over to rebuild the two screens at this size` : 'the cockpit will leave size and distance alone', settings: s }); }
     if (p === '/api/desk/open' && req.method === 'POST') { if (!acts(req, res)) return; const b = await readBody(req); const r = await openHarnessPage(Number(b.screen) || 1, { swap: !!b.swap }); appendLog({ task: 'desk', what: `open harness page on screen ${b.screen}${b.swap ? ' (swapped)' : ''}: ${r.note || r.error}`, result: r.ok ? 'pass' : 'fail' }); return json(res, 200, r); }
     if (p === '/api/log' && req.method === 'GET') return json(res, 200, readLog());
     if (p === '/api/log' && req.method === 'POST') { if (!acts(req, res)) return; const b = await readBody(req); return json(res, 200, appendLog({ task: String(b.task || ''), what: String(b.what || ''), result: String(b.result || 'note'), note: String(b.note || '') })); }
