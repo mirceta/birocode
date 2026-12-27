@@ -349,11 +349,14 @@ h2.part{margin:26px 0 0;font-size:18px;padding:8px 12px;border-left:4px solid va
 .sc-who{display:inline-flex;width:24px;height:24px;border-radius:50%;align-items:center;justify-content:center;color:#0f1318;font-weight:700;font-size:12px;align-self:center}
 .sc-whon{color:var(--mut);font-size:13px;text-transform:uppercase;letter-spacing:.04em}
 .sc-at{margin-left:auto;color:var(--mut);font-size:12px}
-.sc-saws{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:8px;margin-top:8px}
+.sc-saws{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:8px;margin-top:8px}
 .sc-saw{background:#12171d;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
 .sc-saw-h{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin-bottom:4px}
 .sc-saw pre{margin:0;white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.4;color:#c8d3df;max-height:220px;overflow:auto}
-.sc-shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:10px;margin-top:10px}
+/* The Scenarios tab is a picture book: the page opens to twice its width there, and each screenshot (taken at 1280 px) gets a column of at least 620 px, so two sit side by side on a wide screen and one fills the row on a narrow one. */
+main:has(#t-cases.on){max-width:2500px}
+.sc-shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(620px,100%),1fr));gap:12px;margin-top:10px}
+.sc-shot figcaption{font-size:13px}
 .sc-shot{margin:0;background:#12171d;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .sc-shot img{display:block;width:100%;height:auto;cursor:zoom-in;border-bottom:1px solid var(--line)}
 .sc-shot figcaption{padding:6px 10px;font-size:12px;color:var(--mut)}
