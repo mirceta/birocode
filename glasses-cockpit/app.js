@@ -226,6 +226,16 @@
     } catch (e) { done(false, e.message); }
     loadDesk(); loadLog();
   });
+  // the glasses' mode, watched while the page is open: they can flip to 3D / UltraWide when taken off and put back on
+  async function watchGlasses() {
+    const box = $('#deskAlarm'); if (!box || document.hidden) return;
+    try {
+      const st = await fetch('./api/state', { cache: 'no-store' }).then((r) => r.json());
+      const g = st.glasses;
+      box.innerHTML = g && g.width > 1920 ? `<div class="alarm"><b>⚠ The glasses are in 3D or UltraWide right now (${g.width}×${g.height}).</b> That is why the view doubles or runs away when you turn your head. On the glasses: <b>red button twice</b> → Spatial Screen → <b>UltraWide Mode off</b>, and <b>3D Mode off</b>. This goes away by itself when they report 1920×1080.</div>` : '';
+    } catch { /* server away */ }
+  }
+  setInterval(watchGlasses, 15000); watchGlasses();
   window.addEventListener('hashchange', () => { if (location.hash === '#desk') loadDesk(); });
   loadDesk();
 
