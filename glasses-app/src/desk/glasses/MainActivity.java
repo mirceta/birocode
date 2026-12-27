@@ -59,6 +59,10 @@ public class MainActivity extends Activity {
         LinearLayout c1 = card("IS IT READY"); checks = new LinearLayout(this); checks.setOrientation(LinearLayout.VERTICAL); c1.addView(checks);
         c1.addView(row(button("Check again", 0xFF24303D, v -> refresh()))); add(root, c1);
 
+        LinearLayout c0 = card("MOUSE AND SCROLL");
+        c0.addView(row(button("🖱  Open the trackpad", 0xFF1F4F7D, v -> worker("trackpad"))));
+        c0.addView(text("pocket-xr's trackpad. Come back here from the notification \"Glasses Desk\" or the app switcher: the windows stay.", 12, MUT, false)); add(root, c0);
+
         LinearLayout c2 = card("SET UP");
         c2.addView(text("Glasses plugged in, lying as on a face or on your head. Keep them still while it runs.", 13, AMB, false));
         c2.addView(row(button("▶  Set up the two screens", 0xFF238636, v -> runSetup())));
@@ -94,6 +98,7 @@ public class MainActivity extends Activity {
             String err = adb.connected() ? null : adb.connect();
             if (err != null) { check(c, "fail", "This app can reach the phone's controls", err); show(c, null); return; }
             check(c, "ok", "This app can reach the phone's controls", "connected");
+            if (!granted) { granted = true; adb.sh("pm grant desk.glasses android.permission.POST_NOTIFICATIONS", 8000); }
             int bat = phone.battery(); check(c, bat < 20 ? "fail" : bat < 40 ? "warn" : "ok", "Battery", bat + " %" + (bat < 40 ? " — the glasses draw from the phone" : ""));
             Phone.Disp g = phone.glasses();
             if (g == null) check(c, "warn", "Glasses", "not plugged in");
@@ -122,7 +127,7 @@ public class MainActivity extends Activity {
 
     // ---- jobs that put another app in front run outside this app (see Worker): the phone freezes this app while it is covered ----
     static final String WLOG = "/data/local/tmp/glassesdesk.log";
-    int shown;
+    int shown; boolean granted;
     void worker(String... args) {
         if (busy) return; busy = true; log.removeAllViews(); shown = 0;
         StringBuilder a = new StringBuilder(); for (String x : args) a.append(" '").append(x.replace("'", "")).append("'");

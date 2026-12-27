@@ -33,6 +33,8 @@ public final class Worker {
     }
     static void out(String state, String text) { trace("[" + state + "] " + text); System.out.println(state + "\t" + String.valueOf(text).replace('\n', ' ').replace('\t', ' ')); System.out.flush(); }
 
+    /** Trackpad and Recentre leave pocket-xr's trackpad in front: that is where the hand goes next. */
+    static boolean stay;
     public static void main(String[] a) {
         Phone p = new Phone(Worker::sh); String job = a.length > 0 ? a[0] : "";
         new java.io.File(TRACE).delete(); trace("job " + String.join(" ", a));
@@ -43,12 +45,13 @@ public final class Worker {
             else {
                 String r;
                 if ("settings".equals(job)) { out("run", "pocket-xr's settings: its own 3D off, level recentre…"); r = p.fixSettings(); }
-                else if ("recentre".equals(job)) { out("run", "Recentre…"); String e = p.key("Recentre"); r = e == null ? "Recentre pressed" : "!" + e; }
+                else if ("trackpad".equals(job)) { stay = true; r = Phone.find(p.trackpad(), "Recentre") != null ? "Trackpad open" : "!pocket-xr's trackpad did not open"; }
+                else if ("recentre".equals(job)) { out("run", "Recentre…"); stay = true; String e = p.key("Recentre"); r = e == null ? "Recentre pressed" : "!" + e; }
                 else r = "!unknown job " + job;
                 out(r.startsWith("!") ? "fail" : "ok", r.replace("!", ""));
             }
         } catch (Throwable e) { out("fail", String.valueOf(e)); }
-        sh("am start --display 0 -n desk.glasses/.MainActivity >/dev/null 2>&1", 8000);
+        if (!stay) sh("am start --display 0 -n desk.glasses/.MainActivity >/dev/null 2>&1", 8000);
         out("end", "");
         System.exit(0);
     }

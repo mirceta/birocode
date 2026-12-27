@@ -15,7 +15,7 @@ public class KeepAlive extends Service {
     @Override public int onStartCommand(Intent i, int flags, int id) {
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("work", "Working", NotificationManager.IMPORTANCE_LOW));
-        Notification n = new Notification.Builder(this, "work").setContentTitle("Glasses Desk").setContentText("Ready").setSmallIcon(android.R.drawable.ic_menu_view).setOngoing(true).build();
+        Notification n = new Notification.Builder(this, "work").setContentTitle("Glasses Desk").setContentText("Tap to come back from the trackpad").setContentIntent(android.app.PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), android.app.PendingIntent.FLAG_IMMUTABLE)).setSmallIcon(android.R.drawable.ic_menu_view).setOngoing(true).build();
         startForeground(1, n);
         return START_STICKY;
     }
