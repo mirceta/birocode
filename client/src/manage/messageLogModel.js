@@ -2,12 +2,12 @@
 
 export const KINDS = ['brief', 'answer', 'notice', 'arch-task', 'request'];
 
-// Narrow by kind (a set of kinds; empty = all) and by a piece of an agent's name, on either end.
+// Narrow by kind (a set of kinds; empty = all) and by a piece of an agent's name, on either end — or by the request id.
 export function filterMessages(messages, { kinds = [], agent = '' } = {}) {
   const q = agent.trim().toLowerCase();
   return (messages || []).filter((m) =>
     (kinds.length === 0 || kinds.includes(m.kind))
-    && (!q || (m.from || '').toLowerCase().includes(q) || (m.to || '').toLowerCase().includes(q)));
+    && (!q || (m.from || '').toLowerCase().includes(q) || (m.to || '').toLowerCase().includes(q) || (m.requestId || '').toLowerCase() === q));
 }
 
 // The tiles above the log: what went through in the last 24 hours and what is stuck now.

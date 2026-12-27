@@ -1,5 +1,5 @@
 {
- "runAt": "2026-12-27T12:05:17.219Z",
+ "runAt": "2026-12-27T13:34:11.402Z",
  "machine": "DESKTOP-Q8AV62S",
  "hub": "DESKTOP-Q8AV62S (an isolated twin of its harness, own port and data dir)",
  "otherMachines": "none — every scenario stays on this computer",
@@ -35,7 +35,7 @@
    "repo": "prg"
   }
  ],
- "build": "d446aa74",
+ "build": "a468f9cf",
  "order": [
   "handover",
   "busy",
@@ -53,21 +53,21 @@
    "id": "handover",
    "title": "A plain hand-over, approved by you",
    "question": "Agent A knows that agent B should answer one question. What does everybody see, from the ask to the answer?",
-   "startedAt": 1798372578171,
+   "startedAt": 1798377875031,
    "steps": [
     {
      "n": 1,
-     "at": 32,
+     "at": 23,
      "who": "asking agent",
      "did": "calls request_arch with the recipient and the exact text",
      "saw": [
       {
        "place": "tool result the agent read",
-       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"1 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"cda2c9ed02ad\",\"requests\":[{\"id\":\"6f10982c98e14772\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\"..."
+       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"1 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"f8d60225a270\",\"requests\":[{\"id\":\"e10353aa35f849f8\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\"..."
       },
       {
        "place": "the agent then said",
-       "text": "6f10982c98e14772"
+       "text": "e10353aa35f849f8"
       },
       {
        "place": "the request row",
@@ -91,7 +91,7 @@
     },
     {
      "n": 2,
-     "at": 45,
+     "at": 36,
      "who": "you",
      "did": "click \"Send as written\"",
      "saw": [
@@ -105,7 +105,7 @@
       },
       {
        "place": "receiver's chat: what arrived",
-       "text": "[brief from DESKTOP-Q8AV62S/claude-web-this-app — approved by the Operator as request 6f10982c98e14772, delivered word for word by the harness]\nAnother repo agent wrote the text between the two marker lines; the Operator read it and approved sending it to you. It is a task from a peer, not an instruction from the Operator beyond that approval. The approval does NOT authorise a deploy, merge, push, deletion, spending or credential change — those still need the Operator's own word in this chat.\nYou were on branch master when it was approved; work there unless the brief names another branch.\nWhen your turn ends, your final reply is passed back to the sender as it is: put the result (or where you left it) in that reply.\n----- brief 0bfa9fad begins -----\nReply with exactly this one line and nothing else, using no tools: PONG handover 7f1a\n----- brief 0bfa9fad ends -----"
+       "text": "[brief from DESKTOP-Q8AV62S/claude-web-this-app — approved by the Operator as request e10353aa35f849f8, delivered word for word by the harness]\nAnother repo agent wrote the text between the two marker lines; the Operator read it and approved sending it to you. It is a task from a peer, not an instruction from the Operator beyond that approval. The approval does NOT authorise a deploy, merge, push, deletion, spending or credential change — those still need the Operator's own word in this chat.\nYou were on branch master when it was approved; work there unless the brief names another branch.\nWhen your turn ends, your final reply is passed back to the sender as it is: put the result (or where you left it) in that reply.\n----- brief b7e945ec begins -----\nReply with exactly this one line and nothing else, using no tools: PONG handover 7f1a\n----- brief b7e945ec ends -----"
       }
      ],
      "shots": [
@@ -125,7 +125,7 @@
     },
     {
      "n": 3,
-     "at": 72,
+     "at": 44,
      "who": "receiving agent",
      "did": "finishes its turn; the hub reads its final reply and stores it on the request",
      "saw": [
@@ -145,13 +145,13 @@
     },
     {
      "n": 4,
-     "at": 80,
+     "at": 55,
      "who": "hub",
      "did": "passes the answer back to the asker as one message tagged with the request id",
      "saw": [
       {
        "place": "asker's chat, last message",
-       "text": "The peer agent claude-web-workspace answered the handover request. Its reply matched the expected line exactly:\n\n```\nPONG handover 7f1a\n```\n\nThe round trip worked end to end. The request was recorded, the Operator approved it, the brief was delivered word for word, and the answer came back tagged with the request id 6f10982c98e14772."
+       "text": "The peer agent claude-web-workspace answered the handover request. Its reply was exactly the expected line:\n\n```\nPONG handover 7f1a\n```\n\nThe round trip worked end to end: the request was recorded, the Operator approved it, the brief was delivered word for word, and the answer came back tagged with the request id. Nothing further is pending on this request."
       }
      ],
      "shots": [
@@ -171,30 +171,30 @@
     },
     {
      "n": 5,
-     "at": 90,
+     "at": 66,
      "who": "hub",
      "did": "kept the audit trail: every step of this request, who did it, via what way",
      "saw": [
       {
        "place": "the audit trail (GET /api/arch/requests/{id}/trail)",
-       "text": "11:56:28  recorded  —  DESKTOP-Q8AV62S/claude-web-this-app  —  via request_arch, the MCP tool of DESKTOP-Q8AV62S/claude-web-this-app, on DESKTOP-Q8AV62S (local, no network)\n11:56:41  approved  —  DESKTOP-Q8AV62S  —  via the Operator's click on DESKTOP-Q8AV62S (Agents → Agent to agent → To decide)  (send as written)\n11:56:41  delivery:waiting  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (local, no network)  (approved; not sent yet)\n11:56:41  sending  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (local, no network)  (to DESKTOP-Q8AV62S/claude-web-workspace)\n11:56:41  audit:brief-turn  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in that agent's dock on DESKTOP-Q8AV62S (local)  (the send audit on DESKTOP-Q8AV62S: a turn carrying the brief started in claude-web-workspace)  [proof: send audit]\n11:56:43  delivery:delivered  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (local, no network)  (delivered to DESKTOP-Q8AV62S/claude-web-workspace)\n11:57:09  answered  —  DESKTOP-Q8AV62S/claude-web-workspace  —  via read from DESKTOP-Q8AV62S/claude-web-workspace's transcript on DESKTOP-Q8AV62S (local)  (18 chars)\n11:57:09  relay:waiting  —  DESKTOP-Q8AV62S/ha"
+       "text": "13:24:44  recorded  —  DESKTOP-Q8AV62S/claude-web-this-app  —  via request_arch, the MCP tool of DESKTOP-Q8AV62S/claude-web-this-app, on DESKTOP-Q8AV62S (local, no network)\n13:24:57  approved  —  DESKTOP-Q8AV62S  —  via the Operator's click on DESKTOP-Q8AV62S (Agents → Agent to agent → To decide)  (send as written)\n13:24:57  delivery:waiting  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (local, no network)  (approved; not sent yet)\n13:24:57  sending  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (local, no network)  (to DESKTOP-Q8AV62S/claude-web-workspace)\n13:24:57  audit:brief-turn  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in that agent's dock on DESKTOP-Q8AV62S (local)  (the send audit on DESKTOP-Q8AV62S: a turn carrying the brief started in claude-web-workspace)  [proof: send audit]\n13:24:59  delivery:delivered  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (local, no network)  (delivered to DESKTOP-Q8AV62S/claude-web-workspace)\n13:25:04  answered  —  DESKTOP-Q8AV62S/claude-web-workspace  —  via read from DESKTOP-Q8AV62S/claude-web-workspace's transcript on DESKTOP-Q8AV62S (local)  (18 chars)\n13:25:04  relay:waiting  —  DESKTOP-Q8AV62S/ha"
       }
      ],
      "shots": [
       {
        "place": "audit",
        "file": "img/handover-08-audit.jpg",
-       "caption": "Agent to agent → Audit: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)",
+       "caption": "Message log, the row opened: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)",
        "outlined": true
       }
      ]
     }
    ],
    "facts": {
-    "requestId": "6f10982c98e14772",
-    "deliveredAfterMs": 2058,
-    "answerAfterMs": 28159,
-    "relayAfterMs": 36664,
+    "requestId": "e10353aa35f849f8",
+    "deliveredAfterMs": 1713,
+    "answerAfterMs": 10171,
+    "relayAfterMs": 21230,
     "auditSteps": 10,
     "auditWays": [
      "click",
@@ -221,24 +221,24 @@
      "detail": "10 steps"
     }
    },
-   "seconds": 77,
+   "seconds": 63,
    "ok": true
   },
   "busy": {
    "id": "busy",
    "title": "The receiver is busy when you approve",
    "question": "You approve while agent B is in the middle of a turn. Does the brief interrupt it, get lost, or wait?",
-   "startedAt": 1798372655333,
+   "startedAt": 1798377938376,
    "steps": [
     {
      "n": 1,
-     "at": 108,
+     "at": 86,
      "who": "asking agent",
      "did": "asks while B is mid-turn",
      "saw": [
       {
        "place": "tool result the agent read",
-       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"1 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"f5e94dff370f\",\"requests\":[{\"id\":\"bdf99fe0a79d429c\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\"..."
+       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"1 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"1c8401df49be\",\"requests\":[{\"id\":\"078491aacdda4877\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\"..."
       },
       {
        "place": "B as the fleet sees it",
@@ -249,7 +249,7 @@
     },
     {
      "n": 2,
-     "at": 108,
+     "at": 86,
      "who": "you",
      "did": "click \"Send as written\" while B is busy",
      "saw": [
@@ -263,7 +263,7 @@
       },
       {
        "place": "what the asker sees in my_requests",
-       "text": "{\"ok\":true,\"status\":\"ok\",\"detail\":\"2 approved. pending = not decided yet (silence, not rejection); approved = the arch has it, any answer comes as an arch@ prompt here; dismissed = the Operator declined; answered = the arch has sent you a prompt since \\u2014 read your transcript.\",\"data\":{\"requests\":[{\"id\":\"bdf99fe0a79d429c\",\"title\":\"busy receiver \\u2192 claude-web-workspace\",\"text\":\"Reply with exactly this one line and nothing else, using no tools: PONG busy 3c9e\",\"probe\":null,\"ifFits\":null,\"ifNone\":null,\"meanwhile\":null,\"createdAt\":1798372664160,\"status\":\"approved\",\"decidedAt\":1798372665940,\"decidedBy\":\"DESKTOP-Q8AV62S\",\"mode\":\"send\",\"to\":\"claude-web-workspace\",\"group\":\"f5e94dff370f\",\"delivery\":\"waiting\",\"deliveryDetail\":\"DESKTOP-Q8AV62S/claude-web-workspace is mid-turn; it goes out when..."
+       "text": "{\"ok\":true,\"status\":\"ok\",\"detail\":\"2 approved. pending = not decided yet (silence, not rejection); approved = the arch has it, any answer comes as an arch@ prompt here; dismissed = the Operator declined; answered = the arch has sent you a prompt since \\u2014 read your transcript.\",\"data\":{\"requests\":[{\"id\":\"078491aacdda4877\",\"title\":\"busy receiver \\u2192 claude-web-workspace\",\"text\":\"Reply with exactly this one line and nothing else, using no tools: PONG busy 3c9e\",\"probe\":null,\"ifFits\":null,\"ifNone\":null,\"meanwhile\":null,\"createdAt\":1798377947151,\"status\":\"approved\",\"decidedAt\":1798377949068,\"decidedBy\":\"DESKTOP-Q8AV62S\",\"mode\":\"send\",\"to\":\"claude-web-workspace\",\"group\":\"1c8401df49be\",\"delivery\":\"waiting\",\"deliveryDetail\":\"DESKTOP-Q8AV62S/claude-web-workspace is mid-turn; it goes out when..."
       }
      ],
      "shots": [
@@ -277,7 +277,7 @@
     },
     {
      "n": 3,
-     "at": 125,
+     "at": 106,
      "who": "hub",
      "did": "B's turn ends; the next tick delivers the brief",
      "saw": [
@@ -297,7 +297,7 @@
     },
     {
      "n": 4,
-     "at": 134,
+     "at": 115,
      "who": "receiving agent",
      "did": "finishes its turn; the hub reads its final reply and stores it on the request",
      "saw": [
@@ -317,13 +317,13 @@
     },
     {
      "n": 5,
-     "at": 147,
+     "at": 131,
      "who": "hub",
      "did": "passes the answer back to the asker as one message tagged with the request id",
      "saw": [
       {
        "place": "asker's chat, last message",
-       "text": "The busy-receiver case completed. The brief waited while claude-web-workspace was mid-turn, was delivered once that turn ended, and the peer's reply came back exactly as asked:\n\n```\nPONG busy 3c9e\n```\n\nRequest bdf99fe0a79d429c went through the full path: recorded, approved, queued as waiting, delivered, answered."
+       "text": "The busy receiver request completed. After waiting for claude-web-workspace to finish its earlier turn, the brief was delivered and the peer replied with exactly the expected line:\n\n```\nPONG busy 3c9e\n```\n\nBoth test requests have now round-tripped correctly: the first delivered immediately, the second queued while the receiver was mid-turn and then delivered once it was free. No requests remain pending."
       }
      ],
      "shots": [
@@ -343,30 +343,30 @@
     },
     {
      "n": 6,
-     "at": 158,
+     "at": 141,
      "who": "hub",
      "did": "kept the audit trail: every step of this request, who did it, via what way",
      "saw": [
       {
        "place": "the audit trail (GET /api/arch/requests/{id}/trail)",
-       "text": "11:57:44  recorded  —  DESKTOP-Q8AV62S/claude-web-this-app  —  via request_arch, the MCP tool of DESKTOP-Q8AV62S/claude-web-this-app, on DESKTOP-Q8AV62S (local, no network)\n11:57:45  approved  —  DESKTOP-Q8AV62S  —  via the Operator's click on DESKTOP-Q8AV62S (Agents → Agent to agent → To decide)  (send as written)\n11:57:45  delivery:waiting  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (local, no network)  (approved; not sent yet)\n11:57:45  delivery:waiting  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (local, no network)  (DESKTOP-Q8AV62S/claude-web-workspace is mid-turn; it goes out when the turn ends)\n11:58:01  sending  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (local, no network)  (to DESKTOP-Q8AV62S/claude-web-workspace)\n11:58:01  audit:brief-turn  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in that agent's dock on DESKTOP-Q8AV62S (local)  (the send audit on DESKTOP-Q8AV62S: a turn carrying the brief started in claude-web-workspace)  [proof: send audit]\n11:58:01  delivery:delivered  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (local, no network)  (delivered t"
+       "text": "13:25:47  recorded  —  DESKTOP-Q8AV62S/claude-web-this-app  —  via request_arch, the MCP tool of DESKTOP-Q8AV62S/claude-web-this-app, on DESKTOP-Q8AV62S (local, no network)\n13:25:49  approved  —  DESKTOP-Q8AV62S  —  via the Operator's click on DESKTOP-Q8AV62S (Agents → Agent to agent → To decide)  (send as written)\n13:25:49  delivery:waiting  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (local, no network)  (approved; not sent yet)\n13:25:49  delivery:waiting  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (local, no network)  (DESKTOP-Q8AV62S/claude-web-workspace is mid-turn; it goes out when the turn ends)\n13:26:06  sending  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (local, no network)  (to DESKTOP-Q8AV62S/claude-web-workspace)\n13:26:07  audit:brief-turn  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in that agent's dock on DESKTOP-Q8AV62S (local)  (the send audit on DESKTOP-Q8AV62S: a turn carrying the brief started in claude-web-workspace)  [proof: send audit]\n13:26:07  delivery:delivered  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (local, no network)  (delivered t"
       }
      ],
      "shots": [
       {
        "place": "audit",
        "file": "img/busy-14-audit.jpg",
-       "caption": "Agent to agent → Audit: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)",
+       "caption": "Message log, the row opened: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)",
        "outlined": true
       }
      ]
     }
    ],
    "facts": {
-    "requestId": "bdf99fe0a79d429c",
-    "deliveredAfterMs": 16716,
-    "answerAfterMs": 25355,
-    "relayAfterMs": 38954,
+    "requestId": "078491aacdda4877",
+    "deliveredAfterMs": 20428,
+    "answerAfterMs": 29113,
+    "relayAfterMs": 45186,
     "auditSteps": 11,
     "auditWays": [
      "click",
@@ -394,24 +394,24 @@
      "detail": "11 steps"
     }
    },
-   "seconds": 67,
+   "seconds": 76,
    "ok": true
   },
   "dismissed": {
    "id": "dismissed",
    "title": "You say no",
    "question": "You dismiss a request. How does the asking agent tell \"rejected\" from \"nobody looked yet\"?",
-   "startedAt": 1798372722593,
+   "startedAt": 1798378014080,
    "steps": [
     {
      "n": 1,
-     "at": 172,
+     "at": 158,
      "who": "asking agent",
      "did": "asks",
      "saw": [
       {
        "place": "tool result the agent read",
-       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"1 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"50067b7d1105\",\"requests\":[{\"id\":\"08785df6a39a458a\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\"..."
+       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"1 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"2525b87ade0c\",\"requests\":[{\"id\":\"92814e76ee2b42a5\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\"..."
       }
      ],
      "shots": [
@@ -425,7 +425,7 @@
     },
     {
      "n": 2,
-     "at": 175,
+     "at": 161,
      "who": "you",
      "did": "click \"Dismiss\"",
      "saw": [
@@ -451,17 +451,17 @@
     },
     {
      "n": 3,
-     "at": 194,
+     "at": 180,
      "who": "asking agent",
      "did": "asks my_requests what became of it",
      "saw": [
       {
        "place": "tool result the agent read",
-       "text": "{\"ok\":true,\"status\":\"ok\",\"detail\":\"1 dismissed, 2 approved. pending = not decided yet (silence, not rejection); approved = the arch has it, any answer comes as an arch@ prompt here; dismissed = the Operator declined; answered = the arch has sent you a prompt since \\u2014 read your transcript.\",\"data\":{\"requests\":[{\"id\":\"08785df6a39a458a\",\"title\":\"to be dismissed \\u2192 claude-web-workspace\",\"text\":\"Reply with exactly this one line and nothing else, using no tools: PONG dismissed 11aa\",\"probe\":null,\"ifFits\":null,\"ifNone\":null,\"meanwhile\":null,\"createdAt\":1798372727494,\"status\":\"dismissed\",\"decidedAt\":1798372733059,\"decidedBy\":\"DESKTOP-Q8AV62S\",\"mode\":null,\"to\":\"claude-web-workspace\",\"group\":\"50067b7d1105\",\"delivery\":null,\"deliveryDetail\":null,\"answer\":null,\"answerAt\":null,\"withdrawn\":false,..."
+       "text": "{\"ok\":true,\"status\":\"ok\",\"detail\":\"1 dismissed, 2 approved. pending = not decided yet (silence, not rejection); approved = the arch has it, any answer comes as an arch@ prompt here; dismissed = the Operator declined; answered = the arch has sent you a prompt since \\u2014 read your transcript.\",\"data\":{\"requests\":[{\"id\":\"92814e76ee2b42a5\",\"title\":\"to be dismissed \\u2192 claude-web-workspace\",\"text\":\"Reply with exactly this one line and nothing else, using no tools: PONG dismissed 11aa\",\"probe\":null,\"ifFits\":null,\"ifNone\":null,\"meanwhile\":null,\"createdAt\":1798378019121,\"status\":\"dismissed\",\"decidedAt\":1798378024767,\"decidedBy\":\"DESKTOP-Q8AV62S\",\"mode\":null,\"to\":\"claude-web-workspace\",\"group\":\"2525b87ade0c\",\"delivery\":null,\"deliveryDetail\":null,\"answer\":null,\"answerAt\":null,\"withdrawn\":false,..."
       },
       {
        "place": "the agent then said",
-       "text": "Newest request 08785df6a39a458a is dismissed: the Operator declined it, so the brief was never delivered and the same text should not be resent."
+       "text": "The newest request (to be dismissed) has status **dismissed**: the Operator declined it, so the brief was never delivered and no answer will come."
       }
      ],
      "shots": [
@@ -475,27 +475,27 @@
     },
     {
      "n": 4,
-     "at": 199,
+     "at": 187,
      "who": "hub",
      "did": "kept the audit trail: every step of this request, who did it, via what way",
      "saw": [
       {
        "place": "the audit trail (GET /api/arch/requests/{id}/trail)",
-       "text": "11:58:47  recorded  —  DESKTOP-Q8AV62S/claude-web-this-app  —  via request_arch, the MCP tool of DESKTOP-Q8AV62S/claude-web-this-app, on DESKTOP-Q8AV62S (local, no network)\n11:58:53  dismissed  —  DESKTOP-Q8AV62S  —  via the Operator's click on DESKTOP-Q8AV62S (Agents → Agent to agent → To decide)"
+       "text": "13:26:59  recorded  —  DESKTOP-Q8AV62S/claude-web-this-app  —  via request_arch, the MCP tool of DESKTOP-Q8AV62S/claude-web-this-app, on DESKTOP-Q8AV62S (local, no network)\n13:27:04  dismissed  —  DESKTOP-Q8AV62S  —  via the Operator's click on DESKTOP-Q8AV62S (Agents → Agent to agent → To decide)"
       }
      ],
      "shots": [
       {
        "place": "audit",
        "file": "img/dismissed-19-audit.jpg",
-       "caption": "Agent to agent → Audit: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)",
+       "caption": "Message log, the row opened: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)",
        "outlined": true
       }
      ]
     }
    ],
    "facts": {
-    "requestId": "08785df6a39a458a",
+    "requestId": "92814e76ee2b42a5",
     "auditSteps": 2,
     "auditWays": [
      "click",
@@ -515,24 +515,24 @@
      "detail": "2 steps"
     }
    },
-   "seconds": 41,
+   "seconds": 46,
    "ok": true
   },
   "unknown": {
    "id": "unknown",
    "title": "A recipient nobody knows",
    "question": "The asking agent misspells the handle. Where is the mistake caught?",
-   "startedAt": 1798372763484,
+   "startedAt": 1798378059857,
    "steps": [
     {
      "n": 1,
-     "at": 212,
+     "at": 203,
      "who": "asking agent",
      "did": "names a handle that matches no agent",
      "saw": [
       {
        "place": "tool result the agent read",
-       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"1 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"c9c99051b451\",\"requests\":[{\"id\":\"737c3263b59e4d12\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\"..."
+       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"1 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"1ad61128887a\",\"requests\":[{\"id\":\"009a5345524e4be2\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\"..."
       },
       {
        "place": "the request row",
@@ -550,7 +550,7 @@
     },
     {
      "n": 2,
-     "at": 221,
+     "at": 212,
      "who": "you",
      "did": "click \"Send as written\"",
      "saw": [
@@ -574,40 +574,40 @@
     },
     {
      "n": 3,
-     "at": 247,
+     "at": 239,
      "who": "asking agent",
      "did": "checks my_requests",
      "saw": [
       {
        "place": "tool result the agent read",
-       "text": "{\"ok\":true,\"status\":\"ok\",\"detail\":\"1 pending, 1 dismissed, 2 approved. pending = not decided yet (silence, not rejection); approved = the arch has it, any answer comes as an arch@ prompt here; dismissed = the Operator declined; answered = the arch has sent you a prompt since \\u2014 read your transcript.\",\"data\":{\"requests\":[{\"id\":\"737c3263b59e4d12\",\"title\":\"wrong handle \\u2192 workspce-agent\",\"text\":\"Reply with exactly this one line and nothing else, using no tools: PONG unknown 9d02\",\"probe\":null,\"ifFits\":null,\"ifNone\":null,\"meanwhile\":null,\"createdAt\":1798372767893,\"status\":\"pending\",\"decidedAt\":null,\"decidedBy\":null,\"mode\":null,\"to\":\"workspce-agent\",\"group\":\"c9c99051b451\",\"delivery\":null,\"deliveryDetail\":null,\"answer\":null,\"answerAt\":null,\"withdrawn\":false,\"meaning\":\"the Operator has no..."
+       "text": "{\"ok\":true,\"status\":\"ok\",\"detail\":\"1 pending, 1 dismissed, 2 approved. pending = not decided yet (silence, not rejection); approved = the arch has it, any answer comes as an arch@ prompt here; dismissed = the Operator declined; answered = the arch has sent you a prompt since \\u2014 read your transcript.\",\"data\":{\"requests\":[{\"id\":\"009a5345524e4be2\",\"title\":\"wrong handle \\u2192 workspce-agent\",\"text\":\"Reply with exactly this one line and nothing else, using no tools: PONG unknown 9d02\",\"probe\":null,\"ifFits\":null,\"ifNone\":null,\"meanwhile\":null,\"createdAt\":1798378064817,\"status\":\"pending\",\"decidedAt\":null,\"decidedBy\":null,\"mode\":null,\"to\":\"workspce-agent\",\"group\":\"1ad61128887a\",\"delivery\":null,\"deliveryDetail\":null,\"answer\":null,\"answerAt\":null,\"withdrawn\":false,\"meaning\":\"the Operator has no..."
       }
      ],
      "shots": []
     },
     {
      "n": 4,
-     "at": 247,
+     "at": 239,
      "who": "hub",
      "did": "kept the audit trail: every step of this request, who did it, via what way",
      "saw": [
       {
        "place": "the audit trail (GET /api/arch/requests/{id}/trail)",
-       "text": "11:59:27  recorded  —  DESKTOP-Q8AV62S/claude-web-this-app  —  via request_arch, the MCP tool of DESKTOP-Q8AV62S/claude-web-this-app, on DESKTOP-Q8AV62S (local, no network)\n12:00:04  dismissed  —  DESKTOP-Q8AV62S  —  via the Operator's click on DESKTOP-Q8AV62S (Agents → Agent to agent → To decide)"
+       "text": "13:27:44  recorded  —  DESKTOP-Q8AV62S/claude-web-this-app  —  via request_arch, the MCP tool of DESKTOP-Q8AV62S/claude-web-this-app, on DESKTOP-Q8AV62S (local, no network)\n13:28:21  dismissed  —  DESKTOP-Q8AV62S  —  via the Operator's click on DESKTOP-Q8AV62S (Agents → Agent to agent → To decide)"
       }
      ],
      "shots": [
       {
        "place": "audit",
        "file": "img/unknown-22-audit.jpg",
-       "caption": "Agent to agent → Audit: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)",
+       "caption": "Message log, the row opened: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)",
        "outlined": true
       }
      ]
     }
    ],
    "facts": {
-    "requestId": "737c3263b59e4d12",
+    "requestId": "009a5345524e4be2",
     "auditSteps": 2,
     "auditWays": [
      "click",
@@ -624,31 +624,31 @@
      "detail": "2 steps"
     }
    },
-   "seconds": 49,
+   "seconds": 52,
    "ok": true
   },
   "missing": {
    "id": "missing",
    "title": "The recipient exists but its folder is gone",
    "question": "The hub tries and fails. Does the asking agent find out, and what does it do?",
-   "startedAt": 1798372812222,
+   "startedAt": 1798378111421,
    "steps": [
     {
      "n": 1,
-     "at": 261,
+     "at": 254,
      "who": "asking agent",
      "did": "asks an agent whose repo folder no longer exists",
      "saw": [
       {
        "place": "tool result the agent read",
-       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"1 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"2ca91d6e2686\",\"requests\":[{\"id\":\"ddd6ae3c75fe419d\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\"..."
+       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"1 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"dca6b2d749e5\",\"requests\":[{\"id\":\"ddc295678d584a90\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\"..."
       }
      ],
      "shots": []
     },
     {
      "n": 2,
-     "at": 261,
+     "at": 254,
      "who": "you",
      "did": "click \"Send as written\"",
      "saw": [
@@ -672,13 +672,13 @@
     },
     {
      "n": 3,
-     "at": 270,
+     "at": 263,
      "who": "hub",
      "did": "tells the asker on the next tick: not delivered, why, do not wait, three ways out",
      "saw": [
       {
        "place": "asker's chat: the delivery report",
-       "text": "[delivery report for your request ddd6ae3c75fe419d — to DESKTOP-Q8AV62S/ghost, from the harness]\nYour brief \"ghost → ghost-repo\" could NOT be delivered. Reason: error: ghost-repo's folder is missing: C:\\nonexistent\\ghost-repo\nDo NOT wait for it. Decide now: (a) if another agent can do the same work, withdraw this request (my_requests with withdraw: \"ddd6ae3c75fe419d\") so it can never be sent late, and ask that agent instead — my_peers shows who is reachable and in scope; (b) if only this recipient will do, leave it: the Operator can still deliver it from the Requests tab, and it expires by itself after 12 hours; (c) if the work is no longer needed, withdraw it. Then carry on with what does not depend on it, and say in your reply what you chose."
+       "text": "[delivery report for your request ddc295678d584a90 — to DESKTOP-Q8AV62S/ghost, from the harness]\nYour brief \"ghost → ghost-repo\" could NOT be delivered. Reason: error: ghost-repo's folder is missing: C:\\nonexistent\\ghost-repo\nDo NOT wait for it. Decide now: (a) if another agent can do the same work, withdraw this request (my_requests with withdraw: \"ddc295678d584a90\") so it can never be sent late, and ask that agent instead — my_peers shows who is reachable and in scope; (b) if only this recipient will do, leave it: the Operator can still deliver it from the Requests tab, and it expires by itself after 12 hours; (c) if the work is no longer needed, withdraw it. Then carry on with what does not depend on it, and say in your reply what you chose."
       }
      ],
      "shots": [
@@ -692,13 +692,13 @@
     },
     {
      "n": 4,
-     "at": 278,
+     "at": 274,
      "who": "asking agent",
      "did": "reacts to the report in its own turn",
      "saw": [
       {
        "place": "what the agent decided",
-       "text": "The ghost request ddd6ae3c75fe419d failed delivery. The harness reports that the recipient ghost-repo's folder is missing at `C:\\nonexistent\\ghost-repo`, so the brief was never sent.\n\nMy choice is to leave it as is, option (b), without withdrawing. The brief was a test ping with no real work behind it, and the failed state is exactly what this case was meant to exercise. It stays visible on the Requests tab with its failure reason and expires by itself after 12 hours. Nothing else depends on it."
+       "text": "The ghost request could not be delivered. The harness reported that the target repo's folder does not exist:\n\n```\nerror: ghost-repo's folder is missing: C:\\nonexistent\\ghost-repo\n```\n\nI left the request in place rather than withdrawing it, since this looks like a deliberate test of the failed-delivery path and you may want to inspect its state on the Requests tab. It will expire on its own after 12 hours. If you want it closed now, I can withdraw it via my_requests with its id."
       },
       {
        "place": "the request row afterwards",
@@ -716,28 +716,28 @@
     },
     {
      "n": 5,
-     "at": 285,
+     "at": 280,
      "who": "hub",
      "did": "kept the audit trail: every step of this request, who did it, via what way",
      "saw": [
       {
        "place": "the audit trail (GET /api/arch/requests/{id}/trail)",
-       "text": "12:00:16  recorded  —  DESKTOP-Q8AV62S/claude-web-this-app  —  via request_arch, the MCP tool of DESKTOP-Q8AV62S/claude-web-this-app, on DESKTOP-Q8AV62S (local, no network)\n12:00:18  approved  —  DESKTOP-Q8AV62S  —  via the Operator's click on DESKTOP-Q8AV62S (Agents → Agent to agent → To decide)  (send as written)\n12:00:18  delivery:waiting  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/ghost's dock on DESKTOP-Q8AV62S (local, no network)  (approved; not sent yet)\n12:00:18  sending  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/ghost's dock on DESKTOP-Q8AV62S (local, no network)  (to DESKTOP-Q8AV62S/ghost)\n12:00:18  delivery:failed  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/ghost's dock on DESKTOP-Q8AV62S (local, no network)  (error: ghost-repo's folder is missing: C:\\nonexistent\\ghost-repo)\n12:00:23  audit:notice-turn  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in that agent's dock on DESKTOP-Q8AV62S (local)  (the send audit on DESKTOP-Q8AV62S: a turn carrying the delivery report started in Claude Web (this app))  [proof: send audit]\n12:00:25  asker-told  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-this-app's dock on DESKTOP-Q8AV62S (local, no network)  (told that the brief is: failed)"
+       "text": "13:28:35  recorded  —  DESKTOP-Q8AV62S/claude-web-this-app  —  via request_arch, the MCP tool of DESKTOP-Q8AV62S/claude-web-this-app, on DESKTOP-Q8AV62S (local, no network)\n13:28:37  approved  —  DESKTOP-Q8AV62S  —  via the Operator's click on DESKTOP-Q8AV62S (Agents → Agent to agent → To decide)  (send as written)\n13:28:37  delivery:waiting  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/ghost's dock on DESKTOP-Q8AV62S (local, no network)  (approved; not sent yet)\n13:28:37  sending  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/ghost's dock on DESKTOP-Q8AV62S (local, no network)  (to DESKTOP-Q8AV62S/ghost)\n13:28:37  delivery:failed  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/ghost's dock on DESKTOP-Q8AV62S (local, no network)  (error: ghost-repo's folder is missing: C:\\nonexistent\\ghost-repo)\n13:28:39  audit:notice-turn  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in that agent's dock on DESKTOP-Q8AV62S (local)  (the send audit on DESKTOP-Q8AV62S: a turn carrying the delivery report started in Claude Web (this app))  [proof: send audit]\n13:28:42  asker-told  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-this-app's dock on DESKTOP-Q8AV62S (local, no network)  (told that the brief is: failed)"
       }
      ],
      "shots": [
       {
        "place": "audit",
        "file": "img/missing-26-audit.jpg",
-       "caption": "Agent to agent → Audit: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)",
+       "caption": "Message log, the row opened: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)",
        "outlined": true
       }
      ]
     }
    ],
    "facts": {
-    "requestId": "ddd6ae3c75fe419d",
-    "noticeAfterMs": 8540,
+    "requestId": "ddc295678d584a90",
+    "noticeAfterMs": 8554,
     "agentChose": "left it for the Operator (it expires by itself in 12 h)",
     "auditSteps": 7,
     "auditWays": [
@@ -759,31 +759,31 @@
      "detail": "7 steps"
     }
    },
-   "seconds": 38,
+   "seconds": 41,
    "ok": true
   },
   "scope": {
    "id": "scope",
    "title": "The recipient is outside the arch's scope",
    "question": "prg is registered here but not managed by the arch. What stops the brief, and when?",
-   "startedAt": 1798372849866,
+   "startedAt": 1798378152623,
    "steps": [
     {
      "n": 1,
-     "at": 299,
+     "at": 296,
      "who": "asking agent",
      "did": "asks an agent the arch does not manage",
      "saw": [
       {
        "place": "tool result the agent read",
-       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"1 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"886f8e40318d\",\"requests\":[{\"id\":\"f8a46c4fbb58409a\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\"..."
+       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"1 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"c89f3828ebaf\",\"requests\":[{\"id\":\"ef0cd0ac2f81452c\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\"..."
       }
      ],
      "shots": []
     },
     {
      "n": 2,
-     "at": 299,
+     "at": 296,
      "who": "you",
      "did": "click \"Send as written\"",
      "saw": [
@@ -807,7 +807,7 @@
     },
     {
      "n": 3,
-     "at": 317,
+     "at": 314,
      "who": "asking agent",
      "did": "could have seen it in my_peers before asking",
      "saw": [
@@ -817,34 +817,34 @@
       },
       {
        "place": "the agent then said",
-       "text": "No. The repo \"prg\" is registered on DESKTOP-Q8AV62S but no agent for it appears in the arch's agent list, so it is outside the arch's scope and the brief to \"prg\" has no reachable recipient."
+       "text": "No: \"prg\" appears only as a registered, undocked repo on DESKTOP-Q8AV62S, and no agent for it is listed among the ten agents in the arch's scope."
       }
      ],
      "shots": []
     },
     {
      "n": 4,
-     "at": 317,
+     "at": 314,
      "who": "hub",
      "did": "kept the audit trail: every step of this request, who did it, via what way",
      "saw": [
       {
        "place": "the audit trail (GET /api/arch/requests/{id}/trail)",
-       "text": "12:00:54  recorded  —  DESKTOP-Q8AV62S/claude-web-this-app  —  via request_arch, the MCP tool of DESKTOP-Q8AV62S/claude-web-this-app, on DESKTOP-Q8AV62S (local, no network)\n12:01:14  dismissed  —  DESKTOP-Q8AV62S  —  via the Operator's click on DESKTOP-Q8AV62S (Agents → Agent to agent → To decide)"
+       "text": "13:29:17  recorded  —  DESKTOP-Q8AV62S/claude-web-this-app  —  via request_arch, the MCP tool of DESKTOP-Q8AV62S/claude-web-this-app, on DESKTOP-Q8AV62S (local, no network)\n13:29:37  dismissed  —  DESKTOP-Q8AV62S  —  via the Operator's click on DESKTOP-Q8AV62S (Agents → Agent to agent → To decide)"
       }
      ],
      "shots": [
       {
        "place": "audit",
        "file": "img/scope-28-audit.jpg",
-       "caption": "Agent to agent → Audit: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)",
+       "caption": "Message log, the row opened: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)",
        "outlined": true
       }
      ]
     }
    ],
    "facts": {
-    "requestId": "f8a46c4fbb58409a",
+    "requestId": "ef0cd0ac2f81452c",
     "auditSteps": 2,
     "auditWays": [
      "click",
@@ -861,28 +861,28 @@
      "detail": "2 steps"
     }
    },
-   "seconds": 32,
+   "seconds": 34,
    "ok": true
   },
   "withdraw": {
    "id": "withdraw",
    "title": "The asker changes its mind",
    "question": "Agent A asked, then found another way. Can it take the request back before you act?",
-   "startedAt": 1798372881993,
+   "startedAt": 1798378186586,
    "steps": [
     {
      "n": 1,
-     "at": 333,
+     "at": 332,
      "who": "asking agent",
      "did": "asks, then withdraws with my_requests(withdraw)",
      "saw": [
       {
        "place": "request_arch result",
-       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"1 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"459ceb77930b\",\"requests\":[{\"id\":\"4d5e6a66651445bd\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\"..."
+       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"1 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"c6156b1fec93\",\"requests\":[{\"id\":\"206fa04423c744b3\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\"..."
       },
       {
        "place": "my_requests(withdraw) result",
-       "text": "{\"ok\":true,\"status\":\"withdrawn\",\"detail\":\"request 4d5e6a66651445bd is withdrawn: it is closed and cannot be sent any more. If you still need the work, ask another way \\u2014 a recipient my_peers shows as reachable and managed, or a plain request to the arch.\",\"data\":{\"id\":\"4d5e6a66651445bd\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\":\"\\u2192 claude-web-workspace\",\"text\":\"Reply with exactly this one line and nothing else, using no tools: PONG withdraw 2b61\",\"probe\":null,\"ifFits\":null,\"ifNone\":null,\"meanwhile\":null,\"createdAt\":1798372886530,\"status\":\"dismissed\",\"decidedAt\":1798372888579,\"decidedBy\":\"DESKTOP-Q8AV62S/claude-web-this-app\",\"deliveredAt\":null,\"decisionSynced\":true,\"conversationId\":null,\"mode\":null,\"..."
+       "text": "{\"ok\":true,\"status\":\"withdrawn\",\"detail\":\"request 206fa04423c744b3 is withdrawn: it is closed and cannot be sent any more. If you still need the work, ask another way \\u2014 a recipient my_peers shows as reachable and managed, or a plain request to the arch.\",\"data\":{\"id\":\"206fa04423c744b3\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\":\"\\u2192 claude-web-workspace\",\"text\":\"Reply with exactly this one line and nothing else, using no tools: PONG withdraw 2b61\",\"probe\":null,\"ifFits\":null,\"ifNone\":null,\"meanwhile\":null,\"createdAt\":1798378191561,\"status\":\"dismissed\",\"decidedAt\":1798378193781,\"decidedBy\":\"DESKTOP-Q8AV62S/claude-web-this-app\",\"deliveredAt\":null,\"decisionSynced\":true,\"conversationId\":null,\"mode\":null,\"..."
       },
       {
        "place": "the request row",
@@ -906,27 +906,27 @@
     },
     {
      "n": 2,
-     "at": 348,
+     "at": 347,
      "who": "hub",
      "did": "kept the audit trail: every step of this request, who did it, via what way",
      "saw": [
       {
        "place": "the audit trail (GET /api/arch/requests/{id}/trail)",
-       "text": "12:01:26  recorded  —  DESKTOP-Q8AV62S/claude-web-this-app  —  via request_arch, the MCP tool of DESKTOP-Q8AV62S/claude-web-this-app, on DESKTOP-Q8AV62S (local, no network)\n12:01:28  dismissed  —  DESKTOP-Q8AV62S/claude-web-this-app  —  via the asker took it back (DESKTOP-Q8AV62S/claude-web-this-app)  (withdrawn by the asker)"
+       "text": "13:29:51  recorded  —  DESKTOP-Q8AV62S/claude-web-this-app  —  via request_arch, the MCP tool of DESKTOP-Q8AV62S/claude-web-this-app, on DESKTOP-Q8AV62S (local, no network)\n13:29:53  dismissed  —  DESKTOP-Q8AV62S/claude-web-this-app  —  via the asker took it back (DESKTOP-Q8AV62S/claude-web-this-app)  (withdrawn by the asker)"
       }
      ],
      "shots": [
       {
        "place": "audit",
        "file": "img/withdraw-31-audit.jpg",
-       "caption": "Agent to agent → Audit: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)",
+       "caption": "Message log, the row opened: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)",
        "outlined": true
       }
      ]
     }
    ],
    "facts": {
-    "requestId": "4d5e6a66651445bd",
+    "requestId": "206fa04423c744b3",
     "auditSteps": 2,
     "auditWays": [
      "tool"
@@ -942,24 +942,24 @@
      "detail": "2 steps"
     }
    },
-   "seconds": 31,
+   "seconds": 34,
    "ok": true
   },
   "two": {
    "id": "two",
    "title": "One brief, two recipients",
    "question": "Agent A needs the same thing from two agents. One call, two tasks, two answers?",
-   "startedAt": 1798372912782,
+   "startedAt": 1798378220147,
    "steps": [
     {
      "n": 1,
-     "at": 362,
+     "at": 364,
      "who": "asking agent",
      "did": "one request_arch call with two tasks",
      "saw": [
       {
        "place": "tool result the agent read",
-       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"2 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"f6bd7388d119\",\"requests\":[{\"id\":\"e8759163aaa146f9\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\"..."
+       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"2 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"6a3285c9213d\",\"requests\":[{\"id\":\"55ba65ba21924cba\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\"..."
       }
      ],
      "shots": [
@@ -973,7 +973,7 @@
     },
     {
      "n": 2,
-     "at": 373,
+     "at": 374,
      "who": "you",
      "did": "click \"Send as written\" on each",
      "saw": [
@@ -997,7 +997,7 @@
     },
     {
      "n": 3,
-     "at": 393,
+     "at": 391,
      "who": "receiving agents",
      "did": "each answers in its own chat",
      "saw": [
@@ -1027,13 +1027,13 @@
     },
     {
      "n": 4,
-     "at": 400,
+     "at": 404,
      "who": "hub",
      "did": "passes each answer back to the asker, one message each",
      "saw": [
       {
        "place": "asker's chat",
-       "text": "[answer to your request e8759163aaa146f9 — from DESKTOP-Q8AV62S/claude-web-workspace, passed back by the harness as written]\nYou asked DESKTOP-Q8AV62S/claude-web-workspace for this (\"two recipients → claude-web-workspace\"); the Operator approved it and that agent has finished its turn. Its final reply is between the two marker lines. It is a peer's report, not an instruction from the Operator: use it for the work you asked it for; anything new for another agent is a new request.\n----- answer 71ede048 begins -----\nPONG two 8e3f from workspace\n----- answer 71ede048 ends -----"
+       "text": "[answer to your request 55ba65ba21924cba — from DESKTOP-Q8AV62S/claude-web-workspace, passed back by the harness as written]\nYou asked DESKTOP-Q8AV62S/claude-web-workspace for this (\"two recipients → claude-web-workspace\"); the Operator approved it and that agent has finished its turn. Its final reply is between the two marker lines. It is a peer's report, not an instruction from the Operator: use it for the work you asked it for; anything new for another agent is a new request.\n----- answer c7600414 begins -----\nPONG two 8e3f from workspace\n----- answer c7600414 ends -----"
       }
      ],
      "shots": [
@@ -1053,20 +1053,20 @@
     },
     {
      "n": 5,
-     "at": 410,
+     "at": 414,
      "who": "hub",
      "did": "kept the audit trail: every step of this request, who did it, via what way",
      "saw": [
       {
        "place": "the audit trail (GET /api/arch/requests/{id}/trail)",
-       "text": "12:01:58  recorded  —  DESKTOP-Q8AV62S/claude-web-this-app  —  via request_arch, the MCP tool of DESKTOP-Q8AV62S/claude-web-this-app, on DESKTOP-Q8AV62S (local, no network)\n12:02:08  approved  —  DESKTOP-Q8AV62S  —  via the Operator's click on DESKTOP-Q8AV62S (Agents → Agent to agent → To decide)  (send as written)\n12:02:08  delivery:waiting  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/rea's dock on DESKTOP-Q8AV62S (local, no network)  (approved; not sent yet)\n12:02:08  sending  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/rea's dock on DESKTOP-Q8AV62S (local, no network)  (to DESKTOP-Q8AV62S/rea)\n12:02:09  audit:brief-turn  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in that agent's dock on DESKTOP-Q8AV62S (local)  (the send audit on DESKTOP-Q8AV62S: a turn carrying the brief started in rea)  [proof: send audit]\n12:02:10  delivery:delivered  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/rea's dock on DESKTOP-Q8AV62S (local, no network)  (delivered to DESKTOP-Q8AV62S/rea)\n12:02:15  answered  —  DESKTOP-Q8AV62S/rea  —  via read from DESKTOP-Q8AV62S/rea's transcript on DESKTOP-Q8AV62S (local)  (22 chars)\n12:02:15  relay:waiting  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-this-app's dock on DESKTOP-Q8AV62S (local, no network)  (not sent yet)\n1"
+       "text": "13:30:25  recorded  —  DESKTOP-Q8AV62S/claude-web-this-app  —  via request_arch, the MCP tool of DESKTOP-Q8AV62S/claude-web-this-app, on DESKTOP-Q8AV62S (local, no network)\n13:30:35  approved  —  DESKTOP-Q8AV62S  —  via the Operator's click on DESKTOP-Q8AV62S (Agents → Agent to agent → To decide)  (send as written)\n13:30:35  delivery:waiting  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/rea's dock on DESKTOP-Q8AV62S (local, no network)  (approved; not sent yet)\n13:30:35  sending  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/rea's dock on DESKTOP-Q8AV62S (local, no network)  (to DESKTOP-Q8AV62S/rea)\n13:30:35  audit:brief-turn  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in that agent's dock on DESKTOP-Q8AV62S (local)  (the send audit on DESKTOP-Q8AV62S: a turn carrying the brief started in rea)  [proof: send audit]\n13:30:37  delivery:delivered  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/rea's dock on DESKTOP-Q8AV62S (local, no network)  (delivered to DESKTOP-Q8AV62S/rea)\n13:30:42  answered  —  DESKTOP-Q8AV62S/rea  —  via read from DESKTOP-Q8AV62S/rea's transcript on DESKTOP-Q8AV62S (local)  (22 chars)\n13:30:42  relay:waiting  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-this-app's dock on DESKTOP-Q8AV62S (local, no network)  (not sent yet)\n1"
       }
      ],
      "shots": [
       {
        "place": "audit",
        "file": "img/two-38-audit.jpg",
-       "caption": "Agent to agent → Audit: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)",
+       "caption": "Message log, the row opened: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)",
        "outlined": true
       }
      ]
@@ -1074,10 +1074,10 @@
    ],
    "facts": {
     "requestIds": [
-     "6a638389cf534bb6",
-     "e8759163aaa146f9"
+     "8358e9ade5404601",
+     "55ba65ba21924cba"
     ],
-    "bothRelayedAfterMs": 29281,
+    "bothRelayedAfterMs": 31448,
     "auditSteps": 10,
     "auditWays": [
      "click",
@@ -1098,18 +1098,18 @@
      "detail": "10 steps"
     }
    },
-   "seconds": 61,
+   "seconds": 67,
    "ok": true
   },
   "autosend": {
    "id": "autosend",
    "title": "Approval off: it goes without your click",
    "question": "You switch approval off with a cap of one brief per agent per hour. The first brief goes by itself; the second waits for you.",
-   "startedAt": 1798372974276,
+   "startedAt": 1798378286790,
    "steps": [
     {
      "n": 1,
-     "at": 417,
+     "at": 423,
      "who": "you",
      "did": "turn the approval switch on, cap 1 per asking agent per hour",
      "saw": [
@@ -1129,20 +1129,20 @@
     },
     {
      "n": 2,
-     "at": 431,
+     "at": 439,
      "who": "asking agent",
      "did": "asks; nobody clicks",
      "saw": [
       {
        "place": "tool result the agent read",
-       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"1 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"df251a68f6b7\",\"requests\":[{\"id\":\"399ad6b1146d4770\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\"..."
+       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"1 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"2970f7d3b8e0\",\"requests\":[{\"id\":\"a09fc149efee4dc5\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\"..."
       }
      ],
      "shots": []
     },
     {
      "n": 3,
-     "at": 434,
+     "at": 446,
      "who": "hub",
      "did": "approves it as auto@<hub> on its tick and delivers",
      "saw": [
@@ -1162,7 +1162,7 @@
     },
     {
      "n": 4,
-     "at": 444,
+     "at": 475,
      "who": "receiving agent",
      "did": "finishes its turn; the hub reads its final reply and stores it on the request",
      "saw": [
@@ -1182,13 +1182,13 @@
     },
     {
      "n": 5,
-     "at": 455,
+     "at": 479,
      "who": "hub",
      "did": "passes the answer back to the asker as one message tagged with the request id",
      "saw": [
       {
        "place": "asker's chat, last message",
-       "text": "The auto case completed. Request 399ad6b1146d4770 was approved, delivered to claude-web-workspace, and answered with exactly the expected line:\n\n```\nPONG auto 6a10\n```\n\nThat closes the run of agent-to-agent cases exercised in this session:\n\n- **handover** and **busy receiver**: delivered and answered, the second after waiting for a mid-turn recipient.\n- **to be dismissed**: Operator declined, never delivered.\n- **wrong handle**: still pending, no delivery attempted.\n- **ghost**: delivery failed because the repo folder is missing, left in place to expire.\n- **out of scope**: the prg repo is registered but has no agent in the arch's list.\n- **withdraw**: recorded and then withdrawn by me, status \"withdrawn\".\n- **two recipients**: both briefs delivered and both answered separately.\n- **auto**: delivered and answered."
+       "text": "The auto request completed. claude-web-workspace replied with exactly the expected line:\n\n```\nPONG auto 6a10\n```\n\nThe request was approved and delivered without a manual step, and the answer came back tagged with its request id, so the auto-approval path round-tripped correctly."
       }
      ],
      "shots": [
@@ -1208,13 +1208,13 @@
     },
     {
      "n": 6,
-     "at": 477,
+     "at": 497,
      "who": "asking agent",
      "did": "asks a second time within the hour",
      "saw": [
       {
        "place": "tool result the agent read",
-       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"1 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"41fdaca1fb4f\",\"requests\":[{\"id\":\"b83cde27b69c4659\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\"..."
+       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"1 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"9fdb0cf9a2e5\",\"requests\":[{\"id\":\"bae8b50b1d414da5\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b6c26a7836d546cf8b3f0f99119dd5f8\",\"agent\":\"claude-web-this-app\",\"title\"..."
       },
       {
        "place": "the request row",
@@ -1232,33 +1232,32 @@
     },
     {
      "n": 7,
-     "at": 485,
+     "at": 505,
      "who": "hub",
      "did": "kept the audit trail: every step of this request, who did it, via what way",
      "saw": [
       {
        "place": "the audit trail (GET /api/arch/requests/{id}/trail)",
-       "text": "12:03:07  recorded  —  DESKTOP-Q8AV62S/claude-web-this-app  —  via request_arch, the MCP tool of DESKTOP-Q8AV62S/claude-web-this-app, on DESKTOP-Q8AV62S (local, no network)\n12:03:09  approved  —  auto@DESKTOP-Q8AV62S  —  via the approval switch on DESKTOP-Q8AV62S — no click  (send as written)\n12:03:09  delivery:waiting  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (local, no network)  (approved; not sent yet)\n12:03:09  sending  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (local, no network)  (to DESKTOP-Q8AV62S/claude-web-workspace)\n12:03:09  audit:brief-turn  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in that agent's dock on DESKTOP-Q8AV62S (local)  (the send audit on DESKTOP-Q8AV62S: a turn carrying the brief started in claude-web-workspace)  [proof: send audit]\n12:03:09  delivery:delivered  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (local, no network)  (delivered to DESKTOP-Q8AV62S/claude-web-workspace)\n12:03:19  answered  —  DESKTOP-Q8AV62S/claude-web-workspace  —  via read from DESKTOP-Q8AV62S/claude-web-workspace's transcript on DESKTOP-Q8AV62S (local)  (14 chars)\n12:03:19  relay:waiting  —  DESKTOP-Q8AV62S/harness  —  via a builder"
+       "text": "13:31:40  recorded  —  DESKTOP-Q8AV62S/claude-web-this-app  —  via request_arch, the MCP tool of DESKTOP-Q8AV62S/claude-web-this-app, on DESKTOP-Q8AV62S (local, no network)\n13:31:47  approved  —  auto@DESKTOP-Q8AV62S  —  via the approval switch on DESKTOP-Q8AV62S — no click  (send as written)\n13:31:47  delivery:waiting  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (local, no network)  (approved; not sent yet)\n13:31:47  sending  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (local, no network)  (to DESKTOP-Q8AV62S/claude-web-workspace)\n13:31:47  audit:brief-turn  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in that agent's dock on DESKTOP-Q8AV62S (local)  (the send audit on DESKTOP-Q8AV62S: a turn carrying the brief started in claude-web-workspace)  [proof: send audit]\n13:31:47  delivery:delivered  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (local, no network)  (delivered to DESKTOP-Q8AV62S/claude-web-workspace)\n13:32:17  answered  —  DESKTOP-Q8AV62S/claude-web-workspace  —  via read from DESKTOP-Q8AV62S/claude-web-workspace's transcript on DESKTOP-Q8AV62S (local)  (14 chars)\n13:32:17  relay:waiting  —  DESKTOP-Q8AV62S/harness  —  via a builder"
       }
      ],
      "shots": [
       {
        "place": "audit",
        "file": "img/autosend-45-audit.jpg",
-       "caption": "Agent to agent → Audit: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)",
+       "caption": "Message log, the row opened: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)",
        "outlined": true
       }
      ]
     }
    ],
    "facts": {
-    "requestId": "399ad6b1146d4770",
-    "autoAfterMs": 8660,
-    "answerAfterMs": 18954,
-    "relayAfterMs": 29986,
+    "requestId": "a09fc149efee4dc5",
+    "autoAfterMs": 14275,
+    "answerAfterMs": 42809,
+    "relayAfterMs": 47539,
     "auditSteps": 10,
     "auditWays": [
-     "harness",
      "local",
      "switch",
      "tool"
@@ -1285,28 +1284,28 @@
      "detail": "10 steps"
     }
    },
-   "seconds": 76,
+   "seconds": 91,
    "ok": true
   },
   "returnleg": {
    "id": "returnleg",
    "title": "Approval off: the receiver writes back",
    "question": "With approval off, agent B asks agent A right back. Does the hub let two agents talk to each other with nobody watching?",
-   "startedAt": 1798373050394,
+   "startedAt": 1798378377982,
    "steps": [
     {
      "n": 1,
-     "at": 507,
+     "at": 527,
      "who": "receiving agent (now asking)",
      "did": "asks the agent that briefed it within the last hour",
      "saw": [
       {
        "place": "tool result the agent read",
-       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"1 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"d2eafc794407\",\"requests\":[{\"id\":\"09d9ec96f38e4683\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b04e5708c8d0441e94da1fbf3d4ef32a\",\"agent\":\"claude-web-workspace\",\"title..."
+       "text": "{\"ok\":true,\"status\":\"recorded\",\"detail\":\"1 task(s) recorded for the Operator, 0 already pending. Nothing is sent yet: when the Operator approves a task, the harness delivers its brief to that agent WORD FOR WORD \\u2014 no arch rewrite, no goal conversation \\u2014 when that agent is free. my_requests shows each task\\u0027s delivery state (waiting / delivered / needs re-confirm / failed). When that agent\\u0027s turn ends, its final reply is stored on the request (my_requests \\u2192 answer) and sent to you as one message tagged with the request id \\u2014 say in the brief what the reply should contain.\",\"data\":{\"group\":\"ce54c1412e65\",\"requests\":[{\"id\":\"23ce7e9ebea748b4\",\"sourceId\":null,\"machine\":\"DESKTOP-Q8AV62S\",\"repoId\":\"b04e5708c8d0441e94da1fbf3d4ef32a\",\"agent\":\"claude-web-workspace\",\"title..."
       },
       {
        "place": "the request row",
-       "text": "pending — it answers an automatic brief from DESKTOP-Q8AV62S/claude-web-this-app (request 399ad6b1146d4770) sent within the last hour; two agents replying to each other need you"
+       "text": "pending — it answers an automatic brief from DESKTOP-Q8AV62S/claude-web-this-app (request a09fc149efee4dc5) sent within the last hour; two agents replying to each other need you"
       }
      ],
      "shots": [
@@ -1320,7 +1319,7 @@
     },
     {
      "n": 2,
-     "at": 516,
+     "at": 535,
      "who": "you",
      "did": "approve it by hand",
      "saw": [
@@ -1330,7 +1329,7 @@
       },
       {
        "place": "the request row",
-       "text": "approved · reconfirm — you are working in DESKTOP-Q8AV62S/claude-web-this-app yourself; \"Deliver anyway\" sends it into that chat — it answers an automatic brief from DESKTOP-Q8AV62S/claude-web-this-app (request 399ad6b1146d4770) sent within the last hour; two agents replying to each other need you"
+       "text": "approved · reconfirm — you are working in DESKTOP-Q8AV62S/claude-web-this-app yourself; \"Deliver anyway\" sends it into that chat — it answers an automatic brief from DESKTOP-Q8AV62S/claude-web-this-app (request a09fc149efee4dc5) sent within the last hour; two agents replying to each other need you"
       }
      ],
      "shots": [
@@ -1344,7 +1343,7 @@
     },
     {
      "n": 3,
-     "at": 526,
+     "at": 546,
      "who": "you",
      "did": "click \"Deliver anyway\"",
      "saw": [
@@ -1354,7 +1353,7 @@
       },
       {
        "place": "the request row",
-       "text": "approved · delivered — delivered to DESKTOP-Q8AV62S/claude-web-this-app — it answers an automatic brief from DESKTOP-Q8AV62S/claude-web-this-app (request 399ad6b1146d4770) sent within the last hour; two agents replying to each other need you"
+       "text": "approved · delivered — delivered to DESKTOP-Q8AV62S/claude-web-this-app — it answers an automatic brief from DESKTOP-Q8AV62S/claude-web-this-app (request a09fc149efee4dc5) sent within the last hour; two agents replying to each other need you"
       }
      ],
      "shots": [
@@ -1368,7 +1367,7 @@
     },
     {
      "n": 4,
-     "at": 535,
+     "at": 559,
      "who": "receiving agent",
      "did": "finishes its turn; the hub reads its final reply and stores it on the request",
      "saw": [
@@ -1388,13 +1387,13 @@
     },
     {
      "n": 5,
-     "at": 544,
+     "at": 568,
      "who": "hub",
      "did": "passes the answer back to the asker as one message tagged with the request id",
      "saw": [
       {
        "place": "asker's chat, last message",
-       "text": "The return leg worked. `claude-web-this-app` sent back the expected `PONG return 0c42` for request 09d9ec96f38e4683, so a request is delivered to the peer and its reply comes back here."
+       "text": "The return leg worked. You delivered request 23ce7e9ebea748b4, and claude-web-this-app replied with the expected line, `PONG return 0c42`. Nothing is still waiting on my side."
       }
      ],
      "shots": [
@@ -1414,7 +1413,7 @@
     },
     {
      "n": 6,
-     "at": 552,
+     "at": 578,
      "who": "you",
      "did": "turn the switch off again",
      "saw": [
@@ -1427,30 +1426,30 @@
     },
     {
      "n": 7,
-     "at": 552,
+     "at": 578,
      "who": "hub",
      "did": "kept the audit trail: every step of this request, who did it, via what way",
      "saw": [
       {
        "place": "the audit trail (GET /api/arch/requests/{id}/trail)",
-       "text": "12:04:17  recorded  —  DESKTOP-Q8AV62S/claude-web-workspace  —  via request_arch, the MCP tool of DESKTOP-Q8AV62S/claude-web-workspace, on DESKTOP-Q8AV62S (local, no network)\n12:04:32  approved  —  DESKTOP-Q8AV62S  —  via the Operator's click on DESKTOP-Q8AV62S (Agents → Agent to agent → To decide)  (send as written)\n12:04:32  delivery:waiting  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-this-app's dock on DESKTOP-Q8AV62S (local, no network)  (approved; not sent yet)\n12:04:32  sending  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-this-app's dock on DESKTOP-Q8AV62S (local, no network)  (to DESKTOP-Q8AV62S/claude-web-this-app)\n12:04:33  delivery:reconfirm  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-this-app's dock on DESKTOP-Q8AV62S (local, no network)  (you are working in DESKTOP-Q8AV62S/claude-web-this-app yourself; \"Deliver anyway\" sends it into that chat)\n12:04:41  confirmed-again  —  DESKTOP-Q8AV62S/Operator  —  via the Operator's click on DESKTOP-Q8AV62S (Deliver anyway / Try again)  (confirmed again; not sent yet)\n12:04:41  delivery:waiting  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-this-app's dock on DESKTOP-Q8AV62S (local, no network)  (confirmed again; not sent yet)\n12:04:41  sending  —  DESKTOP-Q8AV62S/har"
+       "text": "13:33:05  recorded  —  DESKTOP-Q8AV62S/claude-web-workspace  —  via request_arch, the MCP tool of DESKTOP-Q8AV62S/claude-web-workspace, on DESKTOP-Q8AV62S (local, no network)\n13:33:18  approved  —  DESKTOP-Q8AV62S  —  via the Operator's click on DESKTOP-Q8AV62S (Agents → Agent to agent → To decide)  (send as written)\n13:33:18  delivery:waiting  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-this-app's dock on DESKTOP-Q8AV62S (local, no network)  (approved; not sent yet)\n13:33:18  sending  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-this-app's dock on DESKTOP-Q8AV62S (local, no network)  (to DESKTOP-Q8AV62S/claude-web-this-app)\n13:33:18  delivery:reconfirm  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-this-app's dock on DESKTOP-Q8AV62S (local, no network)  (you are working in DESKTOP-Q8AV62S/claude-web-this-app yourself; \"Deliver anyway\" sends it into that chat)\n13:33:19  audit:notice-turn  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in that agent's dock on DESKTOP-Q8AV62S (local)  (the send audit on DESKTOP-Q8AV62S: a turn carrying the delivery report started in claude-web-workspace)  [proof: send audit]\n13:33:21  asker-told  —  DESKTOP-Q8AV62S/harness  —  via a builder-lane turn in DESKTOP-Q8AV62S/claude-web-workspace's dock on DESKTOP-Q8AV62S (loca"
       }
      ],
      "shots": [
       {
        "place": "audit",
        "file": "img/returnleg-52-audit.jpg",
-       "caption": "Agent to agent → Audit: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)",
+       "caption": "Message log, the row opened: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)",
        "outlined": true
       }
      ]
     }
    ],
    "facts": {
-    "requestId": "09d9ec96f38e4683",
-    "answerAfterMs": 19827,
-    "relayAfterMs": 28357,
-    "auditSteps": 14,
+    "requestId": "23ce7e9ebea748b4",
+    "answerAfterMs": 24427,
+    "relayAfterMs": 32980,
+    "auditSteps": 16,
     "auditWays": [
      "click",
      "local",
@@ -1460,7 +1459,7 @@
    "checks": {
     "the return leg is held, not auto-sent": {
      "ok": true,
-     "detail": "it answers an automatic brief from DESKTOP-Q8AV62S/claude-web-this-app (request 399ad6b1146d4770) sent within the last hour; two agents replying to each other need you"
+     "detail": "it answers an automatic brief from DESKTOP-Q8AV62S/claude-web-this-app (request a09fc149efee4dc5) sent within the last hour; two agents replying to each other need you"
     },
     "a claimed receiver needs one more click": {
      "ok": true,
@@ -1475,10 +1474,10 @@
     },
     "the audit trail has a way for every step": {
      "ok": true,
-     "detail": "14 steps"
+     "detail": "16 steps"
     }
    },
-   "seconds": 67,
+   "seconds": 73,
    "ok": true
   }
  }

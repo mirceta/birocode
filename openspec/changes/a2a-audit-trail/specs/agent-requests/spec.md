@@ -11,8 +11,9 @@ with the attempt id), a peer transcript read, a decision pushed over the fleet c
 sweep, or the asker taking it back. Where the send audit records a turn carrying the brief, the
 answer or the delivery report, the trail SHALL show it as a proof step with the way the turn went.
 The trail SHALL be readable at `GET /api/arch/requests/audit` and `GET /api/arch/requests/{id}/trail`
-with the gate closed, and SHALL be shown on the Agent to agent tab as a third view, **Audit**, and
-inside a Message log row's detail. A request older than the trail SHALL get steps derived from its
+with the gate closed, and SHALL be shown on the Agent to agent tab inside a Message log row when
+the row is opened; the log's filter SHALL also take a request id, and the log's tiles SHALL count the
+steps that went over the fleet and the briefs the switch sent. A request older than the trail SHALL get steps derived from its
 timestamps, marked as derived.
 
 #### Scenario: A local hand-over leaves a complete trail
@@ -27,6 +28,6 @@ timestamps, marked as derived.
 - **WHEN** the approval switch sent a brief without a click
 - **THEN** the approved step's way is the approval switch on this hub, no click
 
-#### Scenario: The Audit view shows one request
-- **WHEN** the Operator opens Agents → Agent to agent → Audit and types a request id into the filter
-- **THEN** only that request's block is shown, open, with its steps as a table: when, what, who, via what way, detail
+#### Scenario: A Message log row opens to its trail
+- **WHEN** the Operator opens Agents → Agent to agent → Message log, types a request id into the filter and clicks the brief's row
+- **THEN** only that request's rows are listed and the opened row shows the trail as a table: when, what, who, via what way, detail

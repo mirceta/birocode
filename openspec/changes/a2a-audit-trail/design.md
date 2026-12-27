@@ -31,7 +31,7 @@ without the trail. One file, one lock, one `Save()` — and a reload gives both 
 
 ## Client
 
-`auditModel.js` (pure: step tone, way kind read off the via sentence, filter, tiles) +
-`AuditTrail.jsx` (the view, polling `/arch/requests/audit` every 8 s; `TrailSteps` is shared with
-the Message log's row detail, which fetches `/arch/requests/{id}/trail` when a row is opened). The
-view switch in `AgentRequests.jsx` gains `audit`; the pick is kept under `claudeweb_rq_view`.
+`auditModel.js` (pure: step tone, way kind read off the via sentence, the way tiles) +
+`TrailSteps.jsx` (the steps table). The Message log fetches `/arch/requests/{id}/trail` when a row
+is opened and renders the table under the text; it also reads `/arch/requests/audit` on each poll
+for the two way tiles. One view, one place to look: what travelled, and under each row how.

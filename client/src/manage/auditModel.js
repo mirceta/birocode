@@ -24,13 +24,6 @@ export function viaKind(via) {
   return 'other';
 }
 
-// Narrow trails by a piece of an agent's or machine's name, the title or the request id.
-export function filterTrails(trails, q = '') {
-  const s = (q || '').trim().toLowerCase();
-  if (!s) return trails || [];
-  return (trails || []).filter((t) => [t.asker, t.to, t.title, t.id].some((x) => (x || '').toLowerCase().includes(s)));
-}
-
 // The tiles above the trails: how the steps travelled.
 export function summarizeWays(trails) {
   const n = { steps: 0, local: 0, fleet: 0, click: 0, switch: 0, proof: 0 };

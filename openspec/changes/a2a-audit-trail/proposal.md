@@ -25,12 +25,14 @@ in the agent to agent tab."
   its timestamps, marked `derived`.
 - **Two read-only routes**: `GET /api/arch/requests/audit` (every request's trail, most recently
   changed first) and `GET /api/arch/requests/{id}/trail`. Readable with the gate closed.
-- **A third view on the tab — Audit** — beside To decide and Message log: tiles (requests,
-  steps, local, over the fleet, your clicks, by the switch), a filter, one block per request with
-  its steps as a table (when · what · who · via what way · detail). A Message log row's detail
-  shows the same trail for its request.
-- **The Scenarios tutorial ends every case on the Audit view** (a new place, `audit`), with the
-  trail's lines in the record.
+- **Shown inside the Message log, not as a third view.** Opening a row shows that request's
+  trail as a table (when · what · who · via what way · detail); the log's filter also takes a
+  request id; two tiles join the row of tiles — steps over the fleet, briefs sent by the switch.
+  (A first cut had a separate Audit view; the Operator asked what it added over the Message log,
+  and the honest answer was the trail and the way of each step, not another list — so the trail
+  moved into the log's rows and the view went.)
+- **The Scenarios tutorial ends every case on the Message log with the row opened** (a new
+  place, `audit`), with the trail's lines in the record.
 
 ## Out of scope
 

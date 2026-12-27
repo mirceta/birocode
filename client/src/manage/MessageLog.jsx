@@ -3,14 +3,20 @@ import { apiGet } from '../api/client';
 import { useT } from '../i18n/LanguageContext';
 import { ago } from '../components/taskgraph/cardSections';
 import { KINDS, filterMessages, pairs, stateTone, summarize } from './messageLogModel';
-import { TrailSteps } from './AuditTrail';
+import TrailSteps from './TrailSteps';
+import { summarizeWays } from './auditModel';
 
 // The audit trail of the request a row belongs to (openspec a2a-audit-trail), read when the row is opened.
 function RowTrail({ requestId, now, t }) {
   const [trail, setTrail] = useState(null);
   useEffect(() => { let on = true; apiGet(`/arch/requests/${encodeURIComponent(requestId)}/trail`).then((d) => { if (on) setTrail(d?.trail || null); }).catch(() => { if (on) setTrail(false); }); return () => { on = false; }; }, [requestId]);
   if (trail === false) return null;
-  return <div className="ml__trail" data-ml-trail={requestId}><h4>{t('au.inRow')}</h4>{trail ? <TrailSteps steps={trail.steps} now={now} t={t} compact /> : <span className="rq__dim">{t('rq.loading')}</span>}</div>;
+  return (
+    <div className="ml__trail" data-ml-trail={requestId}>
+      <h4>{t('au.inRow')}{trail?.derived ? <span className="rq__dim"> · {t('au.derived')}</span> : null}</h4>
+      {trail ? <TrailSteps steps={trail.steps} now={now} t={t} /> : <span className="rq__dim">{t('rq.loading')}</span>}
+    </div>
+  );
 }
 
 // The message log (openspec send-as-written): every message that went, or was asked to go, from
@@ -24,6 +30,7 @@ const POLL_MS = 8000;
 export default function MessageLog() {
   const { t } = useT();
   const [data, setData] = useState(null);
+  const [ways, setWays] = useState(null);   // how the steps of every request travelled (openspec a2a-audit-trail)
   const [error, setError] = useState(null);
   const [kinds, setKinds] = useState([]);
   const [agent, setAgent] = useState('');
@@ -33,6 +40,7 @@ export default function MessageLog() {
   const load = useCallback(async () => {
     try { setData(await apiGet('/arch/traffic')); setError(null); setNow(Date.now()); }
     catch (e) { setError(e.message || String(e)); }
+    apiGet('/arch/requests/audit').then((a) => setWays(summarizeWays(a?.trails))).catch(() => {});
   }, []);
   useEffect(() => {
     load();
@@ -56,6 +64,8 @@ export default function MessageLog() {
         <div className="ml__tile ml__tile--ok"><b>{sum.replied}</b><span>{t('ml.tile.replied')}</span></div>
         <div className={`ml__tile${sum.waiting ? ' ml__tile--wait' : ''}`}><b>{sum.waiting}</b><span>{t('ml.tile.waiting')}</span></div>
         <div className={`ml__tile${sum.failed ? ' ml__tile--bad' : ''}`}><b>{sum.failed}</b><span>{t('ml.tile.failed')}</span></div>
+        {ways && <div className={`ml__tile${ways.fleet ? ' ml__tile--wait' : ''}`} data-ml-tile-fleet><b>{ways.fleet}</b><span>{t('au.tile.fleet')}</span></div>}
+        {ways && <div className={`ml__tile${ways.switch ? ' ml__tile--bad' : ''}`} data-ml-tile-switch><b>{ways.switch}</b><span>{t('au.tile.switch')}</span></div>}
       </div>
 
       {top.length > 0 && (

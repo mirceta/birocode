@@ -102,14 +102,14 @@ async function shot(scene, step, place, caption, opts = {}) {
       page = await pageFor('manage');
       await page.goto(MANAGE, { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(2500);
-      const view = place === 'log' ? 'log' : place === 'audit' ? 'audit' : 'decide';
+      const view = place === 'log' || place === 'audit' ? 'log' : 'decide';
       await page.locator(`[data-rq-view="${view}"]`).first().click({ timeout: 5000 }).catch(() => {});
       await page.waitForTimeout(1200);
       if (view === 'decide') { const tg = page.locator('[data-rq-toggle-decided]').first(); if (await tg.count() && /▸/.test(await tg.innerText())) await tg.click().catch(() => {}); }   // show the decided rows too
-      // The Audit view: narrow it to this request (the filter takes the id), so its whole trail is the picture.
-      if (view === 'audit' && opts.marker) { await page.locator('[data-au-filter]').fill(opts.marker).catch(() => {}); await page.waitForTimeout(600); const head = page.locator(`[data-au-req="${opts.marker}"]:not(.au__req--open) .au__head`); if (await head.count()) await head.first().click().catch(() => {}); }
+      // The trail: narrow the log to this request (the filter takes the id) and open its brief row, so the whole trail is the picture.
+      if (place === 'audit' && opts.marker) { await page.locator('[data-ml-filter]').fill(opts.marker).catch(() => {}); await page.waitForTimeout(600); const row = page.locator(`[data-ml-row="${opts.marker}"]`); if (await row.count()) await row.first().click().catch(() => {}); await page.waitForTimeout(900); }
       await page.waitForTimeout(800);
-      found = await outline(page, place === 'log' ? ['.ml__row', '.ml__msg', '[class^="ml__"]'] : place === 'audit' ? ['.au__req', '[data-au-root]'] : ['.rq__sec', '.rq__card', '.rq__auto-switch', '[class^="rq__"]'], opts.marker);
+      found = await outline(page, place === 'log' ? ['.ml__row', '.ml__msg', '[class^="ml__"]'] : place === 'audit' ? ['.ml__trail', '[data-ml-root]'] : ['.rq__sec', '.rq__card', '.rq__auto-switch', '[class^="rq__"]'], place === 'audit' ? '' : opts.marker);
     }
     // The Management pages are short: cut the empty bottom instead of shipping blank space.
     const h = await page.evaluate(() => Math.max(document.documentElement.scrollHeight, document.body.scrollHeight));
@@ -153,8 +153,8 @@ async function answerBack(sc, id, asker, receiver, tApprove, expect) {
 }
 
 // The audit trail (openspec a2a-audit-trail), as the last step of every scenario: what the hub recorded about the
-// request step by step — who did each step, via what way — read from GET /api/arch/requests/{id}/trail and shown on
-// Agent to agent → Audit, narrowed to that request.
+// request step by step — who did each step, via what way — read from GET /api/arch/requests/{id}/trail and shown in
+// the Message log when its row is opened (the log narrowed to that request).
 async function auditStep(sc) {
   const id = sc.facts.requestId || (sc.facts.requestIds || [])[0];
   if (!id) return;
@@ -166,7 +166,7 @@ async function auditStep(sc) {
   sc.facts.auditSteps = lines.length;
   const way = (v) => { v = (v || '').toLowerCase(); return v.startsWith('fleet') ? 'fleet' : v.includes('approval switch') ? 'switch' : v.includes('click') ? 'click' : (v.includes('request_arch') || v.includes('took it back')) ? 'tool' : (v.includes('(local') || v.includes('dock on') || v.includes('transcript on')) ? 'local' : 'harness'; };
   sc.facts.auditWays = [...new Set((trail?.steps || []).map((x) => way(x.via)))].sort();   // the kinds of way the steps travelled
-  await shot(sc, st, 'audit', 'Agent to agent → Audit: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)', { marker: id });
+  await shot(sc, st, 'audit', 'Message log, the row opened: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)', { marker: id });
   check(sc, 'the audit trail has a way for every step', lines.length >= 2 && (trail.steps || []).every((x) => x.via && x.who), `${lines.length} steps`);
 }
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filterTrails, stepTone, summarizeWays, viaKind } from './auditModel.js';
+import { stepTone, summarizeWays, viaKind } from './auditModel.js';
 
 test('a step is coloured by its state word', () => {
   assert.equal(stepTone('recorded'), 'info');
@@ -21,17 +21,6 @@ test('the way is read off the via sentence', () => {
   assert.equal(viaKind('the approval switch on HUB — no click'), 'switch');
   assert.equal(viaKind('request_arch, the MCP tool of HUB/web#1, on HUB (local, no network)'), 'tool');
   assert.equal(viaKind("the harness's expiry sweep on HUB"), 'harness');
-});
-
-test('trails are narrowed by agent, machine, title or id', () => {
-  const trails = [
-    { id: 'abc', asker: 'HUB/web#1', to: 'HUB/prg#1', title: 'census', steps: [] },
-    { id: 'def', asker: 'SPACEX/x#1', to: 'MONSTER/y#1', title: null, steps: [] },
-  ];
-  assert.equal(filterTrails(trails, '').length, 2);
-  assert.deepEqual(filterTrails(trails, 'monster').map((t) => t.id), ['def']);
-  assert.deepEqual(filterTrails(trails, 'cens').map((t) => t.id), ['abc']);
-  assert.deepEqual(filterTrails(trails, 'de').map((t) => t.id), ['def']);
 });
 
 test('the tiles count how the steps travelled', () => {
