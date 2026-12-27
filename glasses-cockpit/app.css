@@ -71,3 +71,11 @@ details > summary::-webkit-details-marker { display:none; } details > *:not(summ
 .gtodo li::before { content:counter(g); position:absolute; left:10px; top:8px; width:26px; height:26px; border-radius:50%; background:#111827; color:#fff; font-weight:700; display:grid; place-items:center; }
 .gtodo li b { font-size:14.5px; }
 .gtest { border-left:4px solid var(--ok); background:#ecfdf5; border-radius:8px; padding:8px 12px; font-size:13.5px; }
+
+/* Harness desk: how big the two screens are */
+.sizes { display:flex; gap:10px; flex-wrap:wrap; align-items:stretch; }
+.sizecard { flex:1 1 200px; max-width:300px; text-align:left; border:2px solid #e5e7eb; border-radius:12px; background:#fff; padding:10px; cursor:pointer; }
+.sizecard.on { border-color:#111827; box-shadow:0 0 0 2px #11182722; }
+.sizecard b { display:block; margin-top:8px; } .sizecard span { font-size:12.5px; color:#6b7280; }
+.sizecard .fov { position:relative; height:54px; border-radius:8px; background:#0b0f13; overflow:hidden; }
+.sizecard .fov i { position:absolute; left:3%; top:22%; height:56%; background:#f6f3ee; border-radius:3px; }

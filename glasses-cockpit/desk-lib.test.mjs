@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseIp4, sameSubnet, inTailscaleRange, phoneTailscaleIp, pcTailscaleIp, pickRoute, harnessGate, deskUrls, harnessTargets, screenOf, deskPreflights, summarizeDesk } from './desk-lib.mjs';
+import { screenPlan, parseIp4, sameSubnet, inTailscaleRange, phoneTailscaleIp, pcTailscaleIp, pickRoute, harnessGate, deskUrls, harnessTargets, screenOf, deskPreflights, summarizeDesk } from './desk-lib.mjs';
 
 // The phone on 26 Dec: on the home Wi-Fi, mobile data on, the carrier's address in Tailscale's range.
 const PHONE = `    inet 100.105.188.196/29 scope global rmnet_data2
@@ -40,6 +40,12 @@ test('what the harness answered the phone', () => {
   assert.equal(g.state, 'fail'); assert.match(g.evidence, /192\.168\.1\.100 is not on the guest list/); assert.match(g.fix, /Guests tab/);
   assert.match(harnessGate(0).evidence, /cannot open a connection/);
   assert.match(harnessGate(502).evidence, /502/);
+});
+
+test('a screen bigger than pocket-xr\'s 200 % is brought closer instead', () => {
+  assert.deepEqual(screenPlan(100), { scale: 100, size: 100, distance: 2.1, reached: 100 });
+  assert.deepEqual(screenPlan(200), { scale: 200, size: 200, distance: 2.1, reached: 200 });
+  assert.deepEqual(screenPlan(250), { scale: 250, size: 200, distance: 1.7, reached: 247 });
 });
 
 test('the two pages and which screen a tab shows', () => {

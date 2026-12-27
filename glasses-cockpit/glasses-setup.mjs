@@ -102,7 +102,7 @@ export const SEQUENCES = {
       { id: 'gate', by: 'human', label: 'The harness lets the phone in (its guest list)', check: 'harnessAllowed',
         instruction: 'The harness only answers addresses on its guest list. Open the harness → Guests tab and add the phone\'s address shown below. The cockpit does not change the guest list. It goes on by itself once the phone gets an answer.' },
       { id: 'plug', by: 'human', label: 'Plug the glasses into the phone\'s USB-C port', check: 'glassesPlugged', instruction: 'Plug the XREAL One Pro\'s cable into the phone. If they are plugged in but show a blank room, unplug and replug them once.' },
-      { id: 'glassesMode', by: 'human', label: 'The glasses\' own settings: 3D off, Follow, Stabilizer off (only you can set these, on the glasses)',
+      { id: 'glassesMode', by: 'human', check: 'glassesModeOk', confirm: 'glassesModeConfirm', label: 'The glasses\' own settings: 3D off, Follow, Stabilizer off (only you can set these, on the glasses)',
         instruction: 'The cockpit cannot reach the glasses\' own menu. Set these on the glasses, then press "Done, continue".',
         guide: {
           keys: [['#dc2626', 'Red button', 'X', 'press once: Follow / Anchor · press twice: open or leave the menu · in the menu: pick'],
@@ -115,7 +115,8 @@ export const SEQUENCES = {
         } },
       { id: 'mirroring', by: 'auto', label: 'Projection mode = Mirroring (Honor\'s desktop mode owns the glasses otherwise)', run: 'mirroring' },
       { id: 'installed', by: 'auto', label: 'pocket-xr installed on the phone', run: 'pocketxrInstalled' },
-      { id: 'fresh', by: 'auto', label: 'A clean start: the Space and its windows closed, old harness tabs closed, new-window size and distance back to 100 % / 2.1 m', run: 'freshDesk' },
+      { id: 'fresh', by: 'auto', label: 'A clean start: the Space and its windows closed, old harness tabs closed', run: 'freshDesk' },
+      { id: 'size', by: 'auto', label: 'Screen size (chosen under "How big"; 250 % = pocket-xr\'s largest window, brought closer), set before the windows open', run: 'deskSize' },
       { id: 'helper', by: 'auto', label: 'pocket-xr\'s helper started from this PC', run: 'helper' },
       { id: 'space', by: 'auto', label: 'pocket-xr\'s Space open on the glasses', run: 'space' },
       { id: 'seen', by: 'human', label: 'pocket-xr itself accepts the glasses', check: 'pocketxrSeesGlasses', instruction: 'pocket-xr does not count the glasses as plugged in. Unplug the glasses from the phone and plug them back in; the cockpit goes on by itself.' },
@@ -275,6 +276,7 @@ export function createSetupRunner({ actions, after = null, save = () => {}, now 
       const run = runs[mode]; const i = current(mode);
       if (i < 0 || run.state !== 'waiting') return { error: 'nothing is waiting for you in ' + mode, ...snapshot() };
       const def = stepOf(mode, i);
+      if (def.confirm) await act(def.confirm);   // the human's word is recorded first (a step whose check cannot see the thing itself)
       if (def.check) { const ok = await poll(mode); if (!ok) { save(snapshot()); return { notYet: run.steps[i].note || 'the check still fails', ...snapshot() }; } }
       else { Object.assign(run.steps[i], { state: 'done', note: 'done by hand', at: now() }); stopPolling(); await advance(mode); }
       return snapshot();

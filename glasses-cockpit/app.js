@@ -206,6 +206,8 @@
       + link(d.route.kind === 'lan' ? 'home network' : d.route.kind === 'tailscale' ? 'Tailscale' : 'no way yet', col('route'))
       + hop('🚪', 'Guest list', st.gate.state === 'ok' ? 'lets the phone in' : st.gate.state === 'skip' ? 'not reached' : 'refuses ' + (d.route.phoneIp || 'the phone'), st.gate.state === 'skip' ? 'warn' : col('gate')) + link('', col('gate', 'harness'))
       + hop('🖥', 'Harness', d.route.base || 'this PC, port 5099', col('harness'));
+    const SZ = [['both', 'Both in view', 'you see both screens at once; small text', 0.44], ['big', 'Bigger', 'about two thirds of your view each; a small head turn', 0.66], ['full', 'One fills the view', 'like two monitors: one screen in front, turn your head for the other', 0.88], ['huge', 'Larger than the view', 'the largest window, brought closer: you look around inside one screen', 1.1]];
+    $('#deskSizes').innerHTML = SZ.map((z) => `<button class="sizecard${d.sizes[z[0]] === d.settings.size ? ' on' : ''}" data-desk="size" data-size="${z[0]}"><div class="fov"><i style="width:${z[3] * 100}%"></i><i style="width:${z[3] * 100}%;left:${z[3] * 100 + 6}%"></i></div><b>${z[1]} · ${d.sizes[z[0]]} %</b><span>${z[2]}</span></button>`).join('') + '<p class="dim" style="flex-basis:100%;margin:4px 0 0">The frame is what you see at one moment. The size applies when the windows are rebuilt: choose, then <b>Start over</b>. The pixels stay 1920×1080 per screen; bigger means larger text, not more of it.</p>';
     const u = d.urls, box = $('#deskScreens');
     box.innerHTML = [1, 2].map((n) => { const p = (d.pages || []).find((x) => x.screen === n); const ok = p && !p.login && p.rendered && p.health === 200;
       return `<div class="card"><b>Screen ${n} · ${u ? esc(u[n].name) : '—'}</b> <span class="pill ${ok ? 'ok' : p ? 'warn' : 'wait'}">${ok ? 'working' : p ? (p.login ? 'asks for the password' : !p.rendered ? 'blank' : 'cannot call the harness') : 'not open'}</span><div class="dim" style="word-break:break-all">${u ? esc(u[n].url) : esc(d.route.why)}</div>${p ? `<div class="dim">"${esc(p.title)}" · ${p.width}×${p.height}</div>` : ''}</div>`; }).join('');
@@ -213,6 +215,7 @@
   document.addEventListener('click', async (ev) => {
     const b = ev.target.closest('button[data-desk]'); if (!b || b.disabled) return;
     if (b.dataset.desk === 'refresh') return loadDesk();
+    if (b.dataset.desk === 'size') { const r = await post('./api/desk/size', { size: b.dataset.size }); await loadDesk(); const fb = document.createElement('span'); fb.className = 'fb ok'; fb.textContent = '✓ ' + (r.note || r.error); $('#deskSizes').appendChild(fb); return; }
     const done = feedback(b);
     try {
       if (b.dataset.desk === 'swap') { const r1 = await post('./api/desk/open', { screen: 1, swap: true }); const r2 = await post('./api/desk/open', { screen: 2, swap: true }); done(r1.ok && r2.ok, r1.ok && r2.ok ? 'swapped' : (r1.error || r2.error)); }

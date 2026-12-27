@@ -47,6 +47,17 @@ export function harnessGate(code, body = '', phoneIp = '') {
   return { state: 'fail', evidence: `the harness answered ${c}`, fix: '' };
 }
 
+/**
+ * How to make a screen `scale` % big. pocket-xr's new-window size stops at 200 %; past that the window is brought
+ * closer instead (what you see grows with size / distance). 250 % = 200 % at 1.7 m instead of 2.1 m.
+ */
+export function screenPlan(scale, baseDistance = 2.1, maxSize = 200) {
+  const want = Math.min(400, Math.max(50, Number(scale) || 100));
+  const size = Math.min(maxSize, Math.round(want / 5) * 5);
+  const distance = Math.max(0.5, Math.round((baseDistance * size / want) * 10) / 10);
+  return { scale: want, size, distance, reached: Math.round(size * baseDistance / distance) };
+}
+
 /** The two pages: screen 1 the agents, screen 2 the Management dashboard. */
 export function deskUrls(base, selfRepoId) {
   if (!base) return null;

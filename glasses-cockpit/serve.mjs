@@ -13,7 +13,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, normalize } from 'node:path';
 import { createSetupRunner } from './glasses-setup.mjs';
-import { HARNESS_PORT, CHROME, TAILSCALE_PKG, parseIp4, pickRoute, phoneTailscaleIp, pcTailscaleIp, harnessGate, deskUrls, harnessTargets, screenOf, deskPreflights, summarizeDesk } from './desk-lib.mjs';
+import { HARNESS_PORT, CHROME, TAILSCALE_PKG, screenPlan, parseIp4, pickRoute, phoneTailscaleIp, pcTailscaleIp, harnessGate, deskUrls, harnessTargets, screenOf, deskPreflights, summarizeDesk } from './desk-lib.mjs';
 import { PHONE, parseDisplays, glassesDisplay, phoneDisplay, parseBattery, parseAudioDevice, parseWifiIp, parseWakefulness, parseMirror, parseGlassesLogicalId, parseProjectionLog, pngOffset, preflights, summarize, POCKETXR, parsePackage, pocketxrHelperCommand, parseHelperLog, parsePanels, parsePocketxrPanels, parsePanelDisplays, parseUiNodes, uiNode, pocketxrAppRow, pocketxrLaunchMessage, parseMenuSlider, menuSliderValue, menuSliderTapX, sliderUnder } from './glasses-lib.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -40,6 +40,11 @@ const sh = (cmd, o) => adb(['shell', cmd], o).then((r) => (r.ok ? String(r.out).
 // ---- the Harness desk ----------------------------------------------------------------------
 const SELF_REPO = process.env.HARNESS_SELF_REPO || 'c7a98bafdf4d433d990f870a0eda8725';   // the birocode agent's repo: its Management dashboard
 const CDP_PORT = 9333;
+// The desk's own settings: how big the two screens are, and when the Operator last said the glasses' own settings are right.
+const DESK_FILE = join(DATA_DIR, 'desk.json');
+const SIZES = { both: 100, big: 150, full: 200, huge: 250 };   // % of pocket-xr's default window: both in view · bigger · one fills the view · larger than the view
+const deskSettings = () => { try { return { size: 250, ...JSON.parse(readFileSync(DESK_FILE, 'utf8')) }; } catch { return { size: 250 }; } };
+const saveDesk = (patch) => { const s = { ...deskSettings(), ...patch }; mkdirSync(DATA_DIR, { recursive: true }); writeFileSync(DESK_FILE, JSON.stringify(s, null, 2)); return s; };
 const httpJson = async (url, ms = 4000) => { const c = new AbortController(); const t = setTimeout(() => c.abort(), ms); try { const r = await fetch(url, { signal: c.signal }); return { status: r.status, body: await r.json().catch(() => null) }; } catch { return { status: 0, body: null }; } finally { clearTimeout(t); } };
 
 /** Everything the desk's preflights need. `light`: skip the slower probes (Chrome's socket, pocket-xr, glasses). */
@@ -666,13 +671,29 @@ const setupActions = {
     const st = await pocketxrState();
     if (st.spaceOpen || (st.panelNames || []).length) { await sh(`am force-stop ${POCKETXR.pkg}; sleep 2`); said.push(`pocket-xr closed with its ${(st.panelNames || []).length} window(s): they are rebuilt in their default places`); }
     else said.push('the Space was not open');
-    for (const [what, want] of [['size', 100], ['distance', 2.1]]) {
-      const r = await menuSliderTo(what, want);
-      said.push(r.ok ? r.out : `new windows ${what} not reset: ${r.error}`);
-    }
     return { ok: true, note: said.join(' · ') };
   },
+  /** The size of the two screens, set BEFORE the windows are opened (open windows keep their size). */
+  async deskSize() {
+    const plan = screenPlan(deskSettings().size), said = [], bad = [];
+    for (const [what, want] of [['size', plan.size], ['distance', plan.distance]]) {
+      const r = await menuSliderTo(what, want);
+      (r.ok ? said : bad).push(r.ok ? r.out : `new windows ${what}: ${r.error}`);
+    }
+    const head = `screens ${plan.scale} % = pocket-xr size ${plan.size} % at ${plan.distance} m`;
+    return bad.length ? { ok: false, note: `${head} — ${bad.join(' · ')}` } : { ok: true, note: `${head} · ${said.join(' · ')}` };
+  },
   async arrange() { const r = await arrangeWindows('Side by side'); return r.ok ? { ok: true, note: r.out } : { ok: false, note: r.error }; },
+  // The glasses' own settings cannot be read. The Operator's "Done" is remembered for 12 hours, until the glasses are unplugged
+  // or report 3840 wide (their 3D / Ultrawide), so he is not asked on every run.
+  async glassesModeOk() {
+    const g = glassesDisplay(parseDisplays(await sh('dumpsys display | grep DisplayDeviceInfo')));
+    if (!g) return { ok: false, note: 'the glasses are not plugged in' };
+    if (g.width > 1920) { saveDesk({ glassesOkAt: 0 }); return { ok: false, note: `the glasses report ${g.width}×${g.height}: their 3D or Ultrawide mode is on — switch it off (1)` }; }
+    const at = deskSettings().glassesOkAt || 0;
+    return Date.now() - at < 12 * 3600 * 1000 ? { ok: true, note: `you confirmed them ${Math.round((Date.now() - at) / 60000)} min ago; the glasses report 1920×1080` } : { ok: false, note: 'not confirmed yet today: set the three things, then press "Done, continue"' };
+  },
+  async glassesModeConfirm() { saveDesk({ glassesOkAt: Date.now() }); return { ok: true, note: 'noted' }; },
   async openHarness(n) { const r = await openHarnessPage(Number(n)); return r.ok ? { ok: true, note: r.note } : { ok: false, note: r.error }; },
   async harnessLoggedIn() {
     const r = await deskPages(); if (!r.ok) return { ok: false, note: r.error };
@@ -744,7 +765,7 @@ const setupActions = {
 };
 /** Pictures after a step of the Harness desk: the glasses display, and each harness page as Chrome draws it. */
 const STEP_DIR = join(DATA_DIR, 'steps');
-const SHOT_FROM = ['front', 'arrange', 'fresh', 'space', 'chrome1', 'chrome2', 'desktop', 'open1', 'open2', 'login', 'verify', 'recentre'];
+const SHOT_FROM = ['size', 'front', 'arrange', 'fresh', 'space', 'chrome1', 'chrome2', 'desktop', 'open1', 'open2', 'login', 'verify', 'recentre'];
 async function stepShots(mode, def) {
   if (mode !== 'desk' || !SHOT_FROM.includes(def.id)) return null;
   mkdirSync(STEP_DIR, { recursive: true });
@@ -780,7 +801,8 @@ createServer(async (req, res) => {
   const p = url.pathname;
   try {
     if (p === '/api/state' && req.method === 'GET') return json(res, 200, await state());
-    if (p === '/api/desk' && req.method === 'GET') { const f = await deskFacts(); const checks = deskPreflights(f); const pages = f.devtools ? await deskPages().catch(() => null) : null; return json(res, 200, { at: new Date().toISOString(), route: f.route, urls: deskUrls(f.route.base, SELF_REPO), checks, summary: summarizeDesk(checks), pages: pages?.ok ? pages.pages : [] }); }
+    if (p === '/api/desk' && req.method === 'GET') { const f = await deskFacts(); const checks = deskPreflights(f); const pages = f.devtools ? await deskPages().catch(() => null) : null; return json(res, 200, { at: new Date().toISOString(), settings: deskSettings(), sizes: SIZES, route: f.route, urls: deskUrls(f.route.base, SELF_REPO), checks, summary: summarizeDesk(checks), pages: pages?.ok ? pages.pages : [] }); }
+    if (p === '/api/desk/size' && req.method === 'POST') { if (!acts(req, res)) return; const b = await readBody(req); const size = SIZES[String(b.size)] || 0; if (!size) return json(res, 400, { error: 'size: both | big | full | huge' }); const s = saveDesk({ size }); appendLog({ task: 'desk', what: `screen size set to ${size} % (applies when the windows are rebuilt: Start over)`, result: 'note' }); return json(res, 200, { ok: true, note: `${size} % — press Start over to rebuild the two screens at this size`, settings: s }); }
     if (p === '/api/desk/open' && req.method === 'POST') { if (!acts(req, res)) return; const b = await readBody(req); const r = await openHarnessPage(Number(b.screen) || 1, { swap: !!b.swap }); appendLog({ task: 'desk', what: `open harness page on screen ${b.screen}${b.swap ? ' (swapped)' : ''}: ${r.note || r.error}`, result: r.ok ? 'pass' : 'fail' }); return json(res, 200, r); }
     if (p === '/api/log' && req.method === 'GET') return json(res, 200, readLog());
     if (p === '/api/log' && req.method === 'POST') { if (!acts(req, res)) return; const b = await readBody(req); return json(res, 200, appendLog({ task: String(b.task || ''), what: String(b.what || ''), result: String(b.result || 'note'), note: String(b.note || '') })); }
