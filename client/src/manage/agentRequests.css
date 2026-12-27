@@ -144,3 +144,17 @@
 .au__detail { color: var(--color-text-muted, #9aa); }
 .ml__trail { margin-top: 10px; }
 .ml__trail h4 { margin: 0 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-muted, #9aa); }
+
+/* The Preflight view (openspec a2a-preflight): the machine × checks matrix and the pings. */
+.pf__table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.pf__table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-muted, #9aa); padding: 5px 6px; white-space: nowrap; }
+.pf__table td { padding: 6px; border-top: 1px solid rgba(127, 127, 127, .16); vertical-align: top; }
+.pf__row--bad td { background: rgba(229, 72, 77, .05); } .pf__row--wait td { background: rgba(210, 153, 34, .05); }
+.pf__machine { white-space: nowrap; } .pf__addr { font-family: ui-monospace, monospace; font-size: 11px; }
+.pf__why { font-size: 11.5px; max-width: 260px; margin-top: 3px; }
+.pf__mark { text-align: center; font-weight: 700; font-size: 14px; white-space: nowrap; cursor: help; }
+.pf__mark--ok { color: #3fb950; } .pf__mark--bad { color: #e5484d; } .pf__mark--off { color: #8b949e; font-weight: 400; }
+.pf__ms { display: block; font-size: 10px; font-weight: 400; color: var(--color-text-muted, #9aa); }
+.pf__ping { white-space: nowrap; } .pf__ping select { font: inherit; font-size: 12px; max-width: 220px; margin-right: 4px; }
+.pf__legend { font-size: 12px; margin: 6px 0 10px; }
+.pf__pings h4 { margin: 10px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-muted, #9aa); }

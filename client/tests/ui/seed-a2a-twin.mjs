@@ -14,6 +14,7 @@ const arch = JSON.parse(readFileSync(src + 'arch.json', 'utf8'));
 const OUT = (repos.find((r) => r.Handle === 'prg') || {}).Id;
 arch.ManagedRepoIds = [...new Set([...(arch.ManagedRepoIds || []), ws.Id, GHOST])].filter((id) => id !== OUT);
 arch.Conversations = [];
+arch.DrivenQuietSeconds = 30;   // the goal scenario: a goal loop repeats after half a minute of quiet instead of five minutes
 writeFileSync(data + '\\arch.json', JSON.stringify(arch, null, 2));
 writeFileSync(data + '\\autopilot-gate.json', '{"enabled":true}');
 console.log(JSON.stringify({ seeded: true, ghost: GHOST, workspace: ws.Id, outOfScope: OUT, managed: arch.ManagedRepoIds.length }));

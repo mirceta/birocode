@@ -717,6 +717,35 @@ public class ArchController : ControllerBase
         return Ok(_arch.TrafficView(limit));
     }
 
+    /// <summary>The preflight (openspec a2a-preflight): per machine, the checks along the way a brief travels
+    /// and a verdict — open / partly / blocked. <c>refresh</c> dials every peer now. Readable with the gate closed.</summary>
+    [HttpGet("requests/preflight")]
+    public IActionResult Preflight([FromQuery] bool refresh = true)
+    {
+        _logger.CountRequest();
+        return Ok(_arch.PreflightView(refresh));
+    }
+
+    public sealed record PingBody(string? SourceId, string? RepoId);
+
+    /// <summary>One real round trip: a one-line task to an agent (local or on a peer), its reply watched. Gated: it starts a turn.</summary>
+    [HttpPost("requests/preflight/ping")]
+    public IActionResult PreflightPing([FromBody] PingBody? body)
+    {
+        _logger.CountRequest();
+        if (GateClosed() is { } closed) return closed;
+        var o = _arch.PreflightPing(body?.SourceId, body?.RepoId);
+        return o.Ok ? Ok(new { ok = true, status = o.Status, detail = o.Detail, ping = o.Data }) : BadRequest(new { error = o.Detail, status = o.Status, ping = o.Data });
+    }
+
+    [HttpGet("requests/preflight/ping/{nonce}")]
+    public IActionResult PreflightPingStatus(string nonce)
+    {
+        _logger.CountRequest();
+        var v = _arch.PreflightPingStatus(nonce);
+        return v is null ? NotFound(new { error = $"no ping {nonce}" }) : Ok(v);
+    }
+
     /// <summary>The audit trail (openspec a2a-audit-trail): every request this hub holds, step by step —
     /// recorded, decided, sent, answered, passed back — with who did each step and via what way (the MCP
     /// tool, a click, the switch, a local dock turn, the fleet route to a machine). Readable with the gate closed.</summary>

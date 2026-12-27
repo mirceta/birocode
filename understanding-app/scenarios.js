@@ -10,15 +10,17 @@
   const WHO = {
     'asking agent': ['A', 'var(--a)'], 'you': ['Y', 'var(--op)'], 'hub': ['H', 'var(--arch)'],
     'receiving agent': ['R', 'var(--b)'], 'receiving agents': ['R', 'var(--b)'], 'receiving agent (now asking)': ['R', 'var(--b)'],
+    'arch agent': ['M', 'var(--arch)'], 'you (on the hub)': ['Y', 'var(--op)'], 'you (on the peer)': ['Y', 'var(--op)'], 'receiving agent (on the peer)': ['R', 'var(--b)'],
   };
-  const PLACE = { asker: "the asking agent's chat", receiver: "the receiving agent's chat", receiver2: "the second receiver's chat", requests: 'Agent to agent → To decide', log: 'Agent to agent → Message log', audit: 'Agent to agent → Message log, the row opened: its audit trail' };
+  const PLACE = { asker: "the asking agent's chat", receiver: "the receiving agent's chat", receiver2: "the second receiver's chat", requests: 'Agent to agent → To decide', log: 'Agent to agent → Message log', audit: 'Agent to agent → Message log, the row opened: its audit trail', preflight: 'Agent to agent → Preflight (on the hub)', peerchat: "the agent's chat on the peer hub", peerlog: 'Agent to agent → Message log on the peer hub', subagents: 'Agents → Subagents: the goal conversation' };
   const sec = (ms) => ms == null ? null : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`;
   const FACT = { deliveredAfterMs: 'click → delivered', answerAfterMs: 'click → answer stored', relayAfterMs: 'click → answer back with the asker', noticeAfterMs: 'click → asker told', autoAfterMs: 'ask → sent by itself (no click)', bothRelayedAfterMs: 'click → both answers back' };
-  const PLAIN = { auditSteps: 'steps in the audit trail', auditWays: 'ways the steps travelled' };
+  const PLAIN = { auditSteps: 'steps in the audit trail', auditWays: 'ways the steps travelled', peerMachine: 'the peer hub', verdicts: 'verdict per machine', peerChecks: 'checks the peer passed', pingNonce: "the ping's nonce", pingVia: "the ping's way", goalId: 'goal id', conversation: 'the goal conversation', goalState: 'how the goal ended', archIterations: 'arch iterations', stopReason: 'why the loop stopped', archTurns: 'arch turns', sendTaskCalls: 'send_task calls', markStepCalls: 'mark_step calls' };
+  Object.assign(FACT, { bothTaskedAfterMs: 'start → both agents tasked', goalEndedAfterMs: 'start → goal ended', peerProbeMs: 'all probes of the peer, added up', pingMs: 'ping → reply seen by the hub', roundTripMs: 'click → reply on screen' });
 
   host.innerHTML = `<section class="panel"><h2>Scenarios · loading the run…</h2><p class="note">Reading ./cases/cases.json</p></section>`;
   fetch('./cases/cases.json', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(render).catch((e) => {
-    host.innerHTML = `<section class="panel"><h2>Scenarios</h2><p class="note">No run recorded yet (${esc(e.message || e)}). Run <code>.claudeweb-preview\\a2a-cases.ps1</code>: it drives the ten scenarios on an isolated twin and writes <code>understanding-app/cases/</code>.</p></section>`;
+    host.innerHTML = `<section class="panel"><h2>Scenarios</h2><p class="note">No run recorded yet (${esc(e.message || e)}). Run <code>.claudeweb-preview\\a2a-cases.ps1</code>: it drives the ten request scenarios on an isolated twin (and <code>preflight.ps1</code> the two-hub preflight) and writes <code>understanding-app/cases/</code>.</p></section>`;
   });
 
   function render(data) {
@@ -32,10 +34,10 @@
     host.innerHTML =
       `<section class="panel ghead">
          <div class="pn">Scenarios · a visual tutorial from a real run</div>
-         <h2>Ten everyday situations between agents, run for real, step by step: what each agent did, what you saw, and what every place showed.</h2>
+         <h2>Twelve situations between agents, run for real, step by step: ten requests and one arch goal conversation on one hub, and a preflight between two hubs — what each agent did, what you saw, and what every place showed.</h2>
          <div class="gthree">
            <div><b>Real turns, real UI</b><span>Every step is a real Claude Code turn of this machine's repo agents on an isolated twin of this build${data.build ? ` (${esc(data.build)})` : ''}. The screenshots are the actual pages; the orange outline marks what is new.</span></div>
-           <div><b>Four places to look</b><span>The asking agent's chat · the receiving agent's chat · Agent to agent → To decide · Agent to agent → Message log (every scenario ends there with the row opened: the request's whole audit trail, who did each step and via what way). Plus the tool result each agent itself read.</span></div>
+           <div><b>Five places to look</b><span>The asking agent's chat · the receiving agent's chat · Agent to agent → To decide · Agent to agent → Message log (every request scenario ends there with the row opened: its whole audit trail, who did each step and via what way) · Agent to agent → Preflight (the tunnels between hubs, and a ping) · Subagents (a goal conversation: the arch's own turns and tool calls). Plus the tool result each agent itself read.</span></div>
            <div><b>Run${runAt ? ` on ${runAt.toISOString().slice(0, 10)}` : ''}${data.machine ? ` on ${esc(data.machine)}` : ''}</b><span>${okN} of ${cases.length} scenarios ended as expected. A scenario that did not is shown anyway: the point is to see what really happens.</span></div>
          </div>
          <div class="sc-fleet">
@@ -77,7 +79,8 @@
       const st = steps[cur - 1];
       const strip = steps.map((x, i) => { const [letter, color] = WHO[x.who] || ['?', 'var(--mut)']; return `<button type="button" class="sc-chip${i + 1 === cur ? ' on' : ''}${i + 1 < cur ? ' past' : ''}" data-go="${i + 1}" title="${esc(x.did)}"><span class="sc-who" style="background:${color}">${letter}</span><b>${i + 1}</b><span class="sc-chip-t">${esc(x.did)}</span></button>`; }).join('');
       const facts = Object.entries(c.facts || {}).filter(([k, v]) => FACT[k] && v != null).map(([k, v]) => `<div class="tile"><b>${esc(sec(v))}</b><span>${esc(FACT[k])}</span></div>`).join('');
-      const extra = Object.entries(c.facts || {}).filter(([k]) => !FACT[k] && k !== 'requestId' && k !== 'requestIds').map(([k, v]) => `<div class="tile"><b style="font-size:15px">${esc(Array.isArray(v) ? v.join(' · ') : String(v))}</b><span>${esc(PLAIN[k] || k)}</span></div>`).join('');
+      const plain = (v) => Array.isArray(v) ? v.join(' · ') : (v && typeof v === 'object') ? Object.entries(v).map(([a, b]) => `${a}: ${b}`).join(' · ') : String(v);   // a map fact (verdict per machine) reads as pairs
+      const extra = Object.entries(c.facts || {}).filter(([k]) => !FACT[k] && !['requestId', 'requestIds', 'sources', 'pingNonce', 'goalId'].includes(k)).map(([k, v]) => `<div class="tile"><b style="font-size:15px">${esc(plain(v))}</b><span>${esc(PLAIN[k] || k)}</span></div>`).join('');
       const checks = Object.entries(c.checks || {}).map(([k, v]) => `<li class="${v.ok ? 'ok' : 'bad'}"><span>${v.ok ? '✓' : '✗'}</span> ${esc(k)}${v.detail && !v.ok ? ` <em>— ${esc(v.detail)}</em>` : ''}</li>`).join('');
       pane.innerHTML =
         `<section class="panel sc-case">

@@ -98,6 +98,16 @@ async function shot(scene, step, place, caption, opts = {}) {
       await page.goto(`${BASE}/studio?agent=${encodeURIComponent(repoId)}`, { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(3500);
       found = await outline(page, opts.card ? ['.rqc'] : ['.msg'], opts.marker);
+    } else if (place === 'subagents') {
+      // The goal conversation on the Subagents tab: open the tab, click the conversation's row in the selector.
+      page = await pageFor('manage');
+      await page.goto(`${BASE}/api/localview/${selfRepo.id}/app/events-feed/manage/index.html?tab=subagents&layout=tabs`, { waitUntil: 'domcontentloaded' });
+      await page.waitForTimeout(3000);
+      const rowSel = `[data-arch-conv="${opts.convId || ''}"]`;
+      await page.locator(rowSel).first().waitFor({ timeout: 20000 }).catch(() => {});
+      await page.locator(rowSel).first().click({ timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(3500);
+      found = await outline(page, ['[data-subagent-transcript]', '.sa__transcript', '[data-arch-convs]'], '');
     } else {
       page = await pageFor('manage');
       await page.goto(MANAGE, { waitUntil: 'domcontentloaded' });
@@ -406,6 +416,62 @@ const CASES = {
     const st9 = step(sc, 'you', 'turn the switch off again');
     saw(st9, 'the switch\'s answer', off?.detail);
   },
+
+  // ---- the arch goal conversation (openspec arch-goal-conversations): the management agent orchestrates two agents
+  async goal() {
+    const sc = scene('goal', 'An arch goal conversation drives two agents', 'You give the arch one goal that needs two agents. Does it brief both by itself, read both replies, and end on its own — and what does each place show while it runs?');
+    if (!cId) throw new Error('rea is not registered on this hub: the goal scenario needs two agents');
+    const tag = Math.random().toString(16).slice(2, 6); const wsTag = `goal-ws-${tag}`, reaTag = `goal-rea-${tag}`;
+    const goalText = `Connectivity drill, nothing else: two agents must each answer one line.\n1. Call send_task for claude-web-workspace with exactly this text: "Reply with exactly this one line and nothing else, using no tools: PONG ${wsTag}"\n2. Call send_task for rea with exactly this text: "Reply with exactly this one line and nothing else, using no tools: PONG ${reaTag}"\n3. On a later turn read each agent's reply (the reply you are woken with, or its transcript). When BOTH lines are in, mark every step done (mark_step) and end your turn with the single line LOOP_DONE.\nSend each task exactly once. Do not start any other work and do not edit anything.`;
+    const steps = [`claude-web-workspace answers PONG ${wsTag}`, `rea answers PONG ${reaTag}`, 'both replies read; the goal ends with LOOP_DONE'];
+    const st1 = step(sc, 'you', 'start a goal conversation from the Arch tab: one goal, two agents, a three-step plan, capped at 6 iterations');
+    const tStart = Date.now();
+    const started = await api('POST', '/arch/goals', { goal: goalText, repos: [B, cId], maxIterations: 6, mode: 'drive', steps });
+    const g0 = started.body?.goal || null; const goalId = g0?.id; const convId = g0?.conversation?.id || null;
+    sc.facts.goalId = goalId; sc.facts.conversation = g0?.conversation?.name || convId;
+    saw(st1, 'the start call\'s result (POST /api/arch/goals)', `HTTP ${started.status} ${started.body?.status || started.body?.error || ''}: ${started.body?.detail || ''}`);
+    saw(st1, 'the goal row (GET /api/arch/goals)', g0 && `state ${g0.state}, owns ${(g0.owns || []).map((o) => o.handle).join(' + ')}, plan ${(g0.plan || steps).length} steps, cap ${g0.maxIterations}`);
+    check(sc, 'the goal starts, running, owning both agents', started.status === 200 && g0?.state === 'running' && (g0.owns || []).length === 2, started.body?.detail || started.body?.error);
+    await shot(sc, st1, 'subagents', 'Subagents: the new goal conversation — running, owning both agents, its three-step plan, the arch\'s first turn starting', { convId });
+    // 2. The arch's first turn: send_task twice; each agent gets the task in its own dock.
+    const st2 = step(sc, 'arch agent', 'first turn of the goal loop: calls send_task once per agent; each task lands in that agent\'s dock as a prompt from the arch');
+    const arrived = async (repoId, t) => (await lastMessages(repoId, 8)).find((m) => (m.role || '').toLowerCase() !== 'assistant' && m.text.includes(t)) || null;
+    const bothIn = await waitFor('both agents got their task', async () => { const a = await arrived(B, wsTag), b = await arrived(cId, reaTag); return a && b ? { a, b } : null; }, 420000, 5000);
+    sc.facts.bothTaskedAfterMs = bothIn ? Date.now() - tStart : null;
+    saw(st2, 'claude-web-workspace\'s chat: what arrived', bothIn?.a?.text); saw(st2, 'rea\'s chat: what arrived', bothIn?.b?.text);
+    await idle(B); await idle(cId);
+    const tailB = await lastMessages(B, 4), tailC = await lastMessages(cId, 4);
+    const isA = (m) => (m.role || '').toLowerCase() === 'assistant';
+    const answered = (tail, t) => tail.some((m) => isA(m) && m.text.includes(`PONG ${t}`));
+    saw(st2, 'claude-web-workspace answered', tailB.filter(isA).map((m) => m.text).join('\n')); saw(st2, 'rea answered', tailC.filter(isA).map((m) => m.text).join('\n'));
+    await shot(sc, st2, 'receiver', 'claude-web-workspace\'s chat: the arch\'s task arrived in its dock, and its one-line answer', { repoId: B, marker: wsTag });
+    await shot(sc, st2, 'receiver2', 'rea\'s chat: the same, its own line', { repoId: cId, marker: reaTag });
+    check(sc, 'both agents got the arch\'s task and answered their line', !!bothIn && answered(tailB, wsTag) && answered(tailC, reaTag));
+    // 3. The goal ends by itself.
+    const st3 = step(sc, 'arch agent', 'is woken when the agents\' turns end, reads both replies, marks the steps done and ends the loop with LOOP_DONE');
+    const goalRow = async () => ((await api('GET', '/arch/goals')).body?.goals || []).find((x) => x.id === goalId) || null;
+    const ended = await waitFor('goal ended', async () => { const g = await goalRow(); return g && g.state !== 'running' ? g : null; }, 600000, 5000);
+    const gNow = ended || await goalRow();
+    sc.facts.goalEndedAfterMs = ended ? Date.now() - tStart : null; sc.facts.goalState = gNow?.state; sc.facts.archIterations = gNow?.iterations; sc.facts.stopReason = gNow?.stopReason;
+    saw(st3, 'the goal row at the end', gNow && `state ${gNow.state}, ${gNow.iterations}/${gNow.maxIterations} iterations, loop ${gNow.loopStatus || '—'}${gNow.stopReason ? ` (${gNow.stopReason})` : ''}, plan ${gNow.progress ? `${gNow.progress.done}/${gNow.progress.total} done` : '—'}${gNow.outcome ? `\noutcome: ${String(gNow.outcome).slice(0, 400)}` : ''}`);
+    const tr = (await api('GET', `/arch/goals/${goalId}/transcript?tail=80`)).body?.data || {};
+    const items = tr.items || [];
+    const lines = items.map((i) => `${i.role || i.kind}${i.tool ? ` · ${i.tool}` : ''}: ${String(i.text || i.args || '').replace(/\s+/g, ' ').slice(0, 160)}`);
+    saw(st3, 'the goal conversation\'s transcript (GET /api/arch/goals/{id}/transcript)', lines.join('\n'));
+    // A tool call is two transcript items (the call, then its result): count the calls only.
+    const calls = (name) => items.filter((i) => i.tool === name && (i.role || '') === 'assistant').length;
+    const sendCalls = calls('send_task'); const markCalls = calls('mark_step');
+    sc.facts.archTurns = tr.turns ?? null; sc.facts.sendTaskCalls = sendCalls; sc.facts.markStepCalls = markCalls;
+    await shot(sc, st3, 'subagents', 'Subagents: the goal conversation at the end — done, the plan ticked, the arch\'s turns with its tool calls (send_task twice, mark_step, LOOP_DONE)', { convId });
+    // The arch's sends are not requests: the Message log reads them from the send audit (kind arch-task, GET /api/arch/traffic).
+    const traffic = (await api('GET', '/arch/traffic')).body?.messages || [];
+    const taskRows = traffic.filter((m) => m.kind === 'arch-task' && (String(m.text || '').includes(wsTag) || String(m.text || '').includes(reaTag)));
+    saw(st3, 'the Message log rows (GET /api/arch/traffic)', taskRows.map((m) => `${m.from} → ${m.to}: ${m.kind}, ${m.state}${m.approvedBy ? `, approved by ${m.approvedBy}` : ''}`).join('\n'));
+    await shot(sc, st3, 'log', 'Agent to agent → Message log: the arch\'s two tasks are rows like any other message — sent by the arch, no click, each with its answer', { marker: tag });
+    check(sc, 'the arch sent each task exactly once', sendCalls === 2, `${sendCalls} send_task calls`);
+    check(sc, 'the goal ended done by itself, under the cap', gNow?.state === 'done', gNow && `${gNow.state}, ${gNow.iterations} iteration(s)${gNow.stopReason ? `, ${gNow.stopReason}` : ''}`);
+    check(sc, 'the Message log shows both arch tasks', taskRows.length === 2, `${taskRows.length} rows`);
+  },
 };
 
 // ===================================================================================== run
@@ -414,7 +480,7 @@ const cId = await fullId(C); if (cId) { NAME[cId] = 'rea'; await ensureDock(cId,
 for (const id of [A, B, ...(cId ? [cId] : [])]) await warmUp(id);
 await api('POST', '/arch/requests/auto-send', { enabled: false });
 await cleanup();
-const order = ['handover', 'busy', 'dismissed', 'unknown', 'missing', 'scope', 'withdraw', 'two', 'autosend', 'returnleg'];
+const order = ['handover', 'busy', 'dismissed', 'unknown', 'missing', 'scope', 'withdraw', 'two', 'autosend', 'returnleg', 'goal'];
 for (const id of order) {
   if (ONLY && !ONLY.includes(id)) continue;
   try { await CASES[id](); } catch (e) { (scenes[id] ||= scene(id, id, '')).error = String(e?.stack || e).slice(0, 600); log(`ERROR in ${id}: ${String(e).slice(0, 200)}`); }
@@ -436,8 +502,12 @@ const participants = [
   ...(cId ? [{ role: 'second receiver (scenario 8)', machine, agent: 'rea', repo: 'rea' }] : []),
   { role: 'recipient whose folder is missing (scenario 5)', machine, agent: 'ghost-repo', repo: 'C:\nonexistent\ghost-repo' },
   { role: "recipient outside the arch's scope (scenario 6)", machine, agent: 'prg', repo: 'prg' },
+  { role: 'the management agent that drives the goal (scenario goal)', machine, agent: `arch@${machine}`, repo: 'arch-home (its own; no write access to any managed repo)' },
+  ...(cId ? [{ role: 'the two agents the goal drives (scenario goal)', machine, agent: 'claude-web-workspace + rea', repo: 'claude-web-workspace, rea' }] : []),
 ];
-const merged = { runAt: new Date().toISOString(), machine, hub: `${machine} (an isolated twin of its harness, own port and data dir)`, otherMachines: 'none — every scenario stays on this computer', participants, build: process.env.BUILD || prev.build || null, order, cases: { ...prev.cases } };
+const merged = { runAt: new Date().toISOString(), machine, hub: `${machine} (an isolated twin of its harness, own port and data dir)`, otherMachines: 'none — every scenario stays on this computer', participants, build: process.env.BUILD || prev.build || null, order: [...order, ...(prev.order || []).filter((id) => !order.includes(id))], cases: { ...prev.cases } };
+// Other runners (the preflight, the goal conversation) add their own cases and participants to this file: keep theirs.
+merged.participants = [...participants, ...(prev.participants || []).filter((p) => !participants.some((q) => q.role === p.role))];
 for (const [id, sc] of Object.entries(scenes)) merged.cases[id] = sc;
 fs.writeFileSync(file, JSON.stringify(merged, null, 1));
 const okAll = Object.values(scenes).every((s) => s.ok);

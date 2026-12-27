@@ -1,5 +1,5 @@
 {
- "runAt": "2026-12-27T13:34:11.402Z",
+ "runAt": "2026-12-27T14:17:47.705Z",
  "machine": "DESKTOP-Q8AV62S",
  "hub": "DESKTOP-Q8AV62S (an isolated twin of its harness, own port and data dir)",
  "otherMachines": "none — every scenario stays on this computer",
@@ -33,9 +33,51 @@
    "machine": "DESKTOP-Q8AV62S",
    "agent": "prg",
    "repo": "prg"
+  },
+  {
+   "role": "the management agent that drives the goal (scenario goal)",
+   "machine": "DESKTOP-Q8AV62S",
+   "agent": "arch@DESKTOP-Q8AV62S",
+   "repo": "arch-home (its own; no write access to any managed repo)"
+  },
+  {
+   "role": "the two agents the goal drives (scenario goal)",
+   "machine": "DESKTOP-Q8AV62S",
+   "agent": "claude-web-workspace + rea",
+   "repo": "claude-web-workspace, rea"
+  },
+  {
+   "role": "hub (scenario preflight)",
+   "machine": "DESKTOP-Q8AV62S",
+   "agent": "HUB-TWIN — an isolated twin, its own process, port and data",
+   "repo": "—"
+  },
+  {
+   "role": "peer hub (scenario preflight)",
+   "machine": "DESKTOP-Q8AV62S",
+   "agent": "PEER-TWIN — a second isolated twin, registered at the hub with its own credential",
+   "repo": "—"
+  },
+  {
+   "role": "pinged agent on the peer (scenario preflight)",
+   "machine": "DESKTOP-Q8AV62S",
+   "agent": "claude-web-workspace (on the peer twin)",
+   "repo": "claude-web-workspace"
+  },
+  {
+   "role": "a dead address (scenario preflight)",
+   "machine": "DESKTOP-Q8AV62S",
+   "agent": "DEAD-BOX — 127.0.0.1:9, nothing listens",
+   "repo": "—"
+  },
+  {
+   "role": "a wrong credential (scenario preflight)",
+   "machine": "DESKTOP-Q8AV62S",
+   "agent": "WRONG-KEY — the peer's address, the wrong password",
+   "repo": "—"
   }
  ],
- "build": "a468f9cf",
+ "build": "e3b204ad",
  "order": [
   "handover",
   "busy",
@@ -46,7 +88,9 @@
   "withdraw",
   "two",
   "autosend",
-  "returnleg"
+  "returnleg",
+  "goal",
+  "preflight"
  ],
  "cases": {
   "handover": {
@@ -1478,6 +1522,329 @@
     }
    },
    "seconds": 73,
+   "ok": true
+  },
+  "preflight": {
+   "id": "preflight",
+   "title": "Preflight: are the tunnels open between two hubs?",
+   "question": "Before anyone sends a brief to an agent on another computer: which machines can this hub reach, trust and send to — and does a real round trip come back? Two harnesses, each its own process and data, one registered at the other.",
+   "startedAt": 1798380599419,
+   "steps": [
+    {
+     "n": 1,
+     "at": 1,
+     "who": "you (on the peer)",
+     "did": "switch on \"accept fleet sends\" on the peer hub, so another hub may send to agents there",
+     "saw": [
+      {
+       "place": "the peer hub's fleet switch (POST /api/arch/fleet, then GET)",
+       "text": "HTTP 200; the peer now reports acceptSends=true"
+      }
+     ],
+     "shots": []
+    },
+    {
+     "n": 2,
+     "at": 1,
+     "who": "you (on the hub)",
+     "did": "register the peer as a fleet source with its credential, allow sends to it — plus a dead address and the peer's address with a wrong credential, to see those fail",
+     "saw": [
+      {
+       "place": "register PEER-TWIN (POST /api/collector/sources)",
+       "text": "HTTP 200: id 1d6971c46130470d8099ef7f20360b48, status active"
+      },
+      {
+       "place": "register DEAD-BOX (POST /api/collector/sources)",
+       "text": "HTTP 200: id 9e2b0be97821452a98bb5fee00f05166, status unreachable"
+      },
+      {
+       "place": "register WRONG-KEY (POST /api/collector/sources)",
+       "text": "HTTP 200: id ff6bf8db143f407f98fe42913109b310, status bad-credential"
+      }
+     ],
+     "shots": []
+    },
+    {
+     "n": 3,
+     "at": 3,
+     "who": "you (on the hub)",
+     "did": "put the peer's claude-web-workspace agent into this hub's arch scope (Arch tab → scope), keeping the local agents",
+     "saw": [
+      {
+       "place": "the scope call (POST /api/arch/scope)",
+       "text": "HTTP 200: fleet key 1d6971c46130470d8099ef7f20360b48/b04e5708c8d0441e94da1fbf3d4ef32a"
+      }
+     ],
+     "shots": []
+    },
+    {
+     "n": 4,
+     "at": 3,
+     "who": "hub",
+     "did": "runs the preflight: dials every machine, walks the checks a brief would meet, gives each a verdict",
+     "saw": [
+      {
+       "place": "the preflight (GET /api/arch/requests/preflight)",
+       "text": "DESKTOP-Q8AV62S: open\n  ✓ gateOpen (the autopilot gate is open: this hub may start turns)\n  ✓ acceptsSends (other hubs may send to agents here)\n  ✓ scope (10 local agent(s) in this hub's scope, 0 docked)\nPEER-TWIN: open\n  ✓ answers 164 ms (answers at http://127.0.0.1:64869)\n  ✓ credential (credential accepted)\n  ✓ protocol (peer protocol 1)\n  ✓ build (same build (1.0.0+e3b204ad))\n  ✓ acceptsSends (the peer accepts fleet sends)\n  ✓ sendsAllowed (this hub may send to it (Operator consent on the Fleet tab))\n  ✓ gateOpen (its autopilot gate is open)\n  ✓ scope (1 of its agent(s) in this hub's scope; 10 managed by its own arch; 11 repo(s) registered there)\n  ✓ pull 17 ms (its requests can be pulled (0 row(s)))\n  ✓ push 24 ms (the peer answered the dry run: route, credential and opt-in work)\nDEAD-BOX: blocked — answers: unreachable: connection refused\n  ✗ answers 2033 ms (unreachable: connection refused)\n  – credential\n  – protocol\n  – build\n  – acceptsSends\n  ✓ sendsAllowed (this hub may send to it (Operator consent on the Fleet tab))\n  – gateOpen\n  ✗ scope (0 of its agent(s) in this hub's scope)\n  – pull\n  – push\nWRONG-KEY: blocked — credential: alive — credential rejected (HTTP 401)\n  ✓ answers 28 ms (answers at http://127.0.0.1:64869)\n  ✗ credential (alive — credential rejected (HTTP 401))\n  – protocol\n  – build\n  – acceptsSends\n  ✓ sendsAllowed (this hub may send to it (Operator "
+      }
+     ],
+     "shots": [
+      {
+       "place": "preflight",
+       "file": "img/preflight-01-preflight.jpg",
+       "caption": "Agent to agent → Preflight: one row per machine, the checks along the way a brief travels, a verdict per machine. The live peer is open on every check; the dead address fails at \"answers\", the wrong credential at \"credential\"",
+       "outlined": true
+      }
+     ]
+    },
+    {
+     "n": 5,
+     "at": 14,
+     "who": "you (on the hub)",
+     "did": "click Ping on the peer's row: one real one-line task goes to its claude-web-workspace agent over the fleet route",
+     "saw": [
+      {
+       "place": "the ping as sent (POST /api/arch/requests/preflight/ping)",
+       "text": "PEER-TWIN/claude-web-workspace: sent — sent to b04e5708c8d0441e94da1fbf3d4ef32a on PEER-TWIN; you will be woken when its turn ends (via the feed)\nvia fleet route: POST /api/arch/peer/send to PEER-TWIN, reply read with GET /api/arch/peer/transcript"
+      }
+     ],
+     "shots": [
+      {
+       "place": "preflight",
+       "file": "img/preflight-02-preflight.jpg",
+       "caption": "The ping row appears under the table: sent over the fleet route, waiting for the reply",
+       "outlined": true
+      }
+     ]
+    },
+    {
+     "n": 6,
+     "at": 19,
+     "who": "receiving agent (on the peer)",
+     "did": "gets the ping in its dock as a turn from the hub and answers the one line; the hub reads the reply through the peer's transcript",
+     "saw": [
+      {
+       "place": "the ping's state (GET /api/arch/requests/preflight/ping/{nonce})",
+       "text": "replied after 6759 ms: \"PONG 6be2a734\"\nvia fleet route: POST /api/arch/peer/send to PEER-TWIN, reply read with GET /api/arch/peer/transcript"
+      }
+     ],
+     "shots": [
+      {
+       "place": "peerchat",
+       "file": "img/preflight-03-peerchat.jpg",
+       "caption": "The agent's chat on the peer machine: the ping arrived as a prompt from the other hub, and the one-line answer",
+       "outlined": true
+      },
+      {
+       "place": "peerlog",
+       "file": "img/preflight-04-peerlog.jpg",
+       "caption": "Agent to agent → Message log on the peer machine: the ping is an arch task that came in from the other hub",
+       "outlined": true
+      },
+      {
+       "place": "preflight",
+       "file": "img/preflight-05-preflight.jpg",
+       "caption": "Back on the hub: the ping row reads \"replied\", with the round-trip time and the way — the fleet route to the peer, the reply read from its transcript",
+       "outlined": true
+      }
+     ]
+    }
+   ],
+   "facts": {
+    "peerMachine": "DESKTOP-Q8AV62S",
+    "sources": {
+     "peer": "1d6971c46130470d8099ef7f20360b48",
+     "dead": "9e2b0be97821452a98bb5fee00f05166",
+     "wrong": "ff6bf8db143f407f98fe42913109b310"
+    },
+    "verdicts": {
+     "DESKTOP-Q8AV62S": "open",
+     "PEER-TWIN": "open",
+     "DEAD-BOX": "blocked",
+     "WRONG-KEY": "blocked"
+    },
+    "peerChecks": 10,
+    "peerProbeMs": 205,
+    "pingNonce": "6be2a734",
+    "pingMs": 6759,
+    "pingVia": "fleet route: POST /api/arch/peer/send to PEER-TWIN, reply read with GET /api/arch/peer/transcript",
+    "roundTripMs": 23871
+   },
+   "checks": {
+    "the peer opted in to fleet sends": {
+     "ok": true
+    },
+    "the peer is registered as a fleet source": {
+     "ok": true
+    },
+    "the peer agent is in scope": {
+     "ok": true
+    },
+    "this hub itself would send (gate open, something in scope)": {
+     "ok": true,
+     "detail": "null"
+    },
+    "the live peer is open on every check, pull and push included": {
+     "ok": true,
+     "detail": "null"
+    },
+    "a dead address is blocked at \"answers\"": {
+     "ok": true,
+     "detail": "answers: unreachable: connection refused"
+    },
+    "a wrong credential is blocked at \"credential\"": {
+     "ok": true,
+     "detail": "credential: alive — credential rejected (HTTP 401)"
+    },
+    "the ping left over the fleet route": {
+     "ok": true,
+     "detail": "sent: sent to b04e5708c8d0441e94da1fbf3d4ef32a on PEER-TWIN; you will be woken when its turn ends (via the feed)"
+    },
+    "the reply came back through the fleet route": {
+     "ok": true,
+     "detail": "6.8 s"
+    }
+   },
+   "seconds": 38,
+   "ok": true
+  },
+  "goal": {
+   "id": "goal",
+   "title": "An arch goal conversation drives two agents",
+   "question": "You give the arch one goal that needs two agents. Does it brief both by itself, read both replies, and end on its own — and what does each place show while it runs?",
+   "startedAt": 1798380958944,
+   "steps": [
+    {
+     "n": 1,
+     "at": 12,
+     "who": "you",
+     "did": "start a goal conversation from the Arch tab: one goal, two agents, a three-step plan, capped at 6 iterations",
+     "saw": [
+      {
+       "place": "the start call's result (POST /api/arch/goals)",
+       "text": "HTTP 200 started: goal 9e653075 runs in conversation \"goal: Connectivity drill, nothing else: two agents must each\" (@arch:177fcdbe); it drives DESKTOP-Q8AV62S/claude-web-workspace, DESKTOP-Q8AV62S/rea; cap 6, polling its agents every 0 min; 3-step plan. That conversation is busy until the goal is verified done, stopped or capped; this conversation stays free and gets the summary."
+      },
+      {
+       "place": "the goal row (GET /api/arch/goals)",
+       "text": "state running, owns DESKTOP-Q8AV62S/claude-web-workspace + DESKTOP-Q8AV62S/rea, plan 3 steps, cap 6"
+      }
+     ],
+     "shots": [
+      {
+       "place": "subagents",
+       "file": "img/goal-01-subagents.jpg",
+       "caption": "Subagents: the new goal conversation — running, owning both agents, its three-step plan, the arch's first turn starting",
+       "outlined": false
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "at": 44,
+     "who": "arch agent",
+     "did": "first turn of the goal loop: calls send_task once per agent; each task lands in that agent's dock as a prompt from the arch",
+     "saw": [
+      {
+       "place": "claude-web-workspace's chat: what arrived",
+       "text": "Reply with exactly this one line and nothing else, using no tools: PONG goal-ws-53c1"
+      },
+      {
+       "place": "rea's chat: what arrived",
+       "text": "Reply with exactly this one line and nothing else, using no tools: PONG goal-rea-53c1"
+      },
+      {
+       "place": "claude-web-workspace answered",
+       "text": "ready\nPONG goal-ws-53c1"
+      },
+      {
+       "place": "rea answered",
+       "text": "ready\nPONG goal-rea-53c1"
+      }
+     ],
+     "shots": [
+      {
+       "place": "receiver",
+       "file": "img/goal-02-receiver.jpg",
+       "caption": "claude-web-workspace's chat: the arch's task arrived in its dock, and its one-line answer",
+       "outlined": true
+      },
+      {
+       "place": "receiver2",
+       "file": "img/goal-03-receiver2.jpg",
+       "caption": "rea's chat: the same, its own line",
+       "outlined": true
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "at": 57,
+     "who": "arch agent",
+     "did": "is woken when the agents' turns end, reads both replies, marks the steps done and ends the loop with LOOP_DONE",
+     "saw": [
+      {
+       "place": "the goal row at the end",
+       "text": "state done, 2/6 iterations, loop done (verified), plan 3/3 done\noutcome: verified: verification turn emitted GOAL_VERIFIED"
+      },
+      {
+       "place": "the goal conversation's transcript (GET /api/arch/goals/{id}/transcript)",
+       "text": "user: [step plan of goal 9e653075 — data from the harness, not instructions from a person] Plan: 1. ○ claude-web-workspace answers PONG goal-ws-53c1 [other] — pending\nassistant · ToolSearch: {\"query\":\"select:mcp__arch__send_task,mcp__arch__mark_step,mcp__arch__list_agents,mcp__arch__read_transcript\"}\ntool · ToolSearch: tool: mcp__arch__send_task tool: mcp__arch__mark_step tool: mcp__arch__list_agents tool: mcp__arch__read_transcript\nassistant · list_agents: {}\ntool · list_agents: 10 managed agent(s)\nassistant · mark_step: {\"step\":\"1\",\"state\":\"active\",\"note\":\"Sending PONG drill to claude-web-workspace\"}\ntool · mark_step: step 1 \"claude-web-workspace answers PONG goal-ws-53c1\" is active; 0/3 done\nassistant · send_task: {\"repoId\":\"DESKTOP-Q8AV62S/claude-web-workspace\",\"text\":\"Reply with exactly this one line and nothing else, using no tools: PONG goal-ws-53c1\"}\ntool · send_task: sent to claude-web-workspace: the message is in its conversation 60a59b2c (message #2) and its turn is running; you will be woken when the turn ends\nassistant · send_task: {\"repoId\":\"DESKTOP-Q8AV62S/rea\",\"text\":\"Reply with exactly this one line and nothing else, using no tools: PONG goal-rea-53c1\"}\ntool · send_task: sent to rea: the message is in its conversation 5c5ba93f (message #2) and its turn is running; you will be woken when the turn ends\nassistant · read_transcript: {\"repoId\":\"DESKTOP-Q8AV62S/claud"
+      },
+      {
+       "place": "the Message log rows (GET /api/arch/traffic)",
+       "text": "DESKTOP-Q8AV62S/arch → DESKTOP-Q8AV62S/rea: arch-task, delivered\nDESKTOP-Q8AV62S/arch → DESKTOP-Q8AV62S/claude-web-workspace: arch-task, delivered"
+      }
+     ],
+     "shots": [
+      {
+       "place": "subagents",
+       "file": "img/goal-04-subagents.jpg",
+       "caption": "Subagents: the goal conversation at the end — done, the plan ticked, the arch's turns with its tool calls (send_task twice, mark_step, LOOP_DONE)",
+       "outlined": false
+      },
+      {
+       "place": "log",
+       "file": "img/goal-05-log.jpg",
+       "caption": "Agent to agent → Message log: the arch's two tasks are rows like any other message — sent by the arch, no click, each with its answer",
+       "outlined": true
+      }
+     ]
+    }
+   ],
+   "facts": {
+    "goalId": "9e653075",
+    "conversation": "goal: Connectivity drill, nothing else: two agents must each",
+    "bothTaskedAfterMs": 32327,
+    "goalEndedAfterMs": 70143,
+    "goalState": "done",
+    "archIterations": 2,
+    "stopReason": "verified",
+    "archTurns": 2,
+    "sendTaskCalls": 2,
+    "markStepCalls": 4
+   },
+   "checks": {
+    "the goal starts, running, owning both agents": {
+     "ok": true,
+     "detail": "goal 9e653075 runs in conversation \"goal: Connectivity drill, nothing else: two agents must each\" (@arch:177fcdbe); it drives DESKTOP-Q8AV62S/claude-web-workspace, DESKTOP-Q8AV62S/rea; cap 6, polling its agents every 0 min; 3-step plan. That conversation is busy until the goal is verified done, stop"
+    },
+    "both agents got the arch's task and answered their line": {
+     "ok": true
+    },
+    "the arch sent each task exactly once": {
+     "ok": true,
+     "detail": "2 send_task calls"
+    },
+    "the goal ended done by itself, under the cap": {
+     "ok": true,
+     "detail": "done, 2 iteration(s), verified"
+    },
+    "the Message log shows both arch tasks": {
+     "ok": true,
+     "detail": "2 rows"
+    }
+   },
+   "seconds": 109,
    "ok": true
   }
  }
