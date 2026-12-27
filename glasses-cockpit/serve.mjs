@@ -332,7 +332,9 @@ async function pocketxrPanel(app, { second = false } = {}) {
 /** pocket-xr's Menu is a drawer over the trackpad. Back does not close it (26 Dec: Back went to the Chrome window in the
  * glasses and closed its page; the drawer stayed, and every later key press landed on it). A tap beside it closes it. */
 const MENU_MARKS = ['Open Control Center', 'Windows and glasses', 'Window presets', 'Pocket XR Settings'];
-const menuOpen = (nodes) => nodes.some((n) => MENU_MARKS.some((m) => (n.text || n.desc || '').startsWith(m)));
+const MENU_ROWS = /^(New windows |Open a new instance|Flat screen in|Glasses setup check|Open on the glasses|Text size in |Shape of |Adjust all windows|Save current windows|Import layouts|Trackpad and controls|Buy me a beer|Pocket mode)/;
+// scrolled deep, none of the headings is on screen (27 Dec: "Open the Space" was tapped onto the open drawer): its rows give it away too
+const menuOpen = (nodes) => nodes.some((n) => { const t = n.text || n.desc || ''; return MENU_MARKS.some((m) => t.startsWith(m)) || MENU_ROWS.test(t); });
 async function closeMenu(nodes) {
   nodes = nodes || await uiDump();
   for (let i = 0; i < 3 && menuOpen(nodes); i++) {
@@ -669,8 +671,14 @@ const setupActions = {
     const f = await deskFacts({ light: true });
     if (f.route.base) { const t = await cdpTargets(); if (t.ok) { const old = harnessTargets(t.targets, f.route.base); for (const x of old) await httpJson(`http://127.0.0.1:${CDP_PORT}/json/close/${x.id}`, 3000); said.push(`${old.length} old harness tab(s) closed`); } }
     const st = await pocketxrState();
-    if (st.spaceOpen || (st.panelNames || []).length) { await sh(`am force-stop ${POCKETXR.pkg}; sleep 2`); said.push(`pocket-xr closed with its ${(st.panelNames || []).length} window(s): they are rebuilt in their default places`); }
-    else said.push('the Space was not open');
+    // The windows are virtual displays held by pocket-xr's HELPER, not by the app: closing only the app keeps them, and
+    // what comes back are dead cards ("Chrome · App closed", "Chrome moved to your newer window" — 27 Dec). So the helper
+    // goes too (the next step starts it again), and Chrome with it, so no Chrome task is left pointing at a dead display.
+    const had = (st.panelNames || []).length;
+    await sh(`am force-stop ${POCKETXR.pkg}; pkill -f '^${POCKETXR.helperName}'; am force-stop ${CHROME}; sleep 3`, { timeout: 15000 });
+    const left = (await panelDisplays()).length;
+    if (left) return { ok: false, note: `${left} old window(s) would not close (pocket-xr's helper is still holding them)` };
+    said.push(had || st.spaceOpen ? `the Space closed with its ${had} window(s); helper and Chrome restarted clean` : 'nothing was open; helper and Chrome restarted clean');
     return { ok: true, note: said.join(' · ') };
   },
   /** The size of the two screens, set BEFORE the windows are opened (open windows keep their size). */

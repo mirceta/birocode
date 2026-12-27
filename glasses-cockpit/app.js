@@ -157,7 +157,8 @@
       });
       const proof = (run.state === 'done' || run.state === 'waiting') && run.steps.some((s, i) => seq.steps[i].run === 'capture' && s.state === 'done') ? `<img class="shot" style="max-width:720px;margin-top:8px" src="./api/setup/proof?mode=${seq.id}&t=${run.finishedAt || run.startedAt}" alt="what the glasses show">` : '';
       const startLabel = run.state === 'idle' ? 'Set it up' : run.state === 'running' ? SPIN + ' Running…' : 'Start over';
-      box.innerHTML = `<div class="card ${run.state === 'running' ? 'running' : ''}">
+      const before = seq.before ? `<div class="card before"><b>${esc(seq.before.title)}</b><div class="dim">${esc(seq.before.text)}</div>${guideHtml(seq.before.guide)}</div>` : '';
+      box.innerHTML = `${before}<div class="card ${run.state === 'running' ? 'running' : ''}">
         <div class="row" style="margin:0 0 8px"><span class="pill ${pill}">${done} / ${seq.steps.length}</span><b>${head}</b></div>
         <div class="row" style="margin:0 0 8px">
           <button class="primary" data-act="setup-start" data-mode="${seq.id}" ${run.state === 'running' ? 'disabled' : ''}>${startLabel}</button>

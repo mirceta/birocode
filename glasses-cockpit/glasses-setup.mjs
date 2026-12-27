@@ -90,20 +90,20 @@ export const SEQUENCES = {
   desk: {
     id: 'desk', title: 'Harness desk · the harness on two screens',
     goal: 'Two 1920×1080 Chrome windows in pocket-xr\'s Space: the agents on screen 1, the Management dashboard on screen 2, both live.',
+    // Not a step: the cockpit cannot see or set these, so they are shown as "do this first" above the button.
+    before: { title: 'Do this first, on the glasses', text: 'The cockpit cannot reach the glasses\' own menu. Set these three once after plugging the glasses in; then press the button and the rest runs by itself.',
+      guide: {
+        keys: [['#dc2626', 'Red button', 'X', 'press once: Follow / Anchor · press twice: open or leave the menu · in the menu: pick'],
+          ['#111827', 'Black button', 'Quick Button', 'a shortcut; 3D may be on its long press'],
+          ['#6b7280', 'Two-part rocker', '+ and −', 'brightness · in the menu: up and down']],
+        todo: [['3D off', 'Double-press red → move to 3D Mode with the rocker → red to switch it off → double-press red to leave.', 'Not there? Long-press black, or unplug and replug the glasses: 3D is not kept.'],
+          ['Follow, not Anchor', 'Press red once.', 'The picture should come along when you turn your head.'],
+          ['Stabilizer off', 'Double-press red → Spatial Screen → Stabilizer → off.', 'pocket-xr holds the windows still itself; with both on they move twice.']],
+        test: 'Close one eye, then the other. Both must see the same picture. A different window in each eye = 3D is still on.',
+      } },
     steps: [
       { id: 'link', by: 'auto', label: 'Reach the phone over Wi-Fi ADB', run: 'link' },
       { id: 'plug', by: 'human', label: 'Plug the glasses into the phone\'s USB-C port', check: 'glassesPlugged', instruction: 'Plug the XREAL One Pro\'s cable into the phone. If they are plugged in but show a blank room, unplug and replug them once.' },
-      { id: 'glassesMode', by: 'human', check: 'glassesModeOk', confirm: 'glassesModeConfirm', label: 'The glasses\' own settings: 3D off, Follow, Stabilizer off (only you can set these, on the glasses). Asked first, so the rest runs without you',
-        instruction: 'The cockpit cannot reach the glasses\' own menu. Set these on the glasses, then press "Done, continue".',
-        guide: {
-          keys: [['#dc2626', 'Red button', 'X', 'press once: Follow / Anchor · press twice: open or leave the menu · in the menu: pick'],
-            ['#111827', 'Black button', 'Quick Button', 'a shortcut; 3D may be on its long press'],
-            ['#6b7280', 'Two-part rocker', '+ and −', 'brightness · in the menu: up and down']],
-          todo: [['3D off', 'Double-press red → move to 3D Mode with the rocker → red to switch it off → double-press red to leave.', 'Not there? Long-press black, or unplug and replug the glasses: 3D is not kept.'],
-            ['Follow, not Anchor', 'Press red once.', 'The picture should come along when you turn your head.'],
-            ['Stabilizer off', 'Double-press red → Spatial Screen → Stabilizer → off.', 'pocket-xr holds the windows still itself; with both on they move twice.']],
-          test: 'Close one eye, then the other. Both must see the same picture. A different window in each eye = 3D is still on.',
-        } },
       { id: 'wake', by: 'auto', label: 'Wake the phone\'s screen', run: 'wake' },
       { id: 'battery', by: 'auto', label: 'Battery level (the glasses take the charging port)', run: 'battery' },
       { id: 'route', by: 'auto', label: 'A way from the phone to the harness (home network, else Tailscale)', run: 'deskRoute' },
