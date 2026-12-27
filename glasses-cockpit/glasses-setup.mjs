@@ -99,6 +99,8 @@ export const SEQUENCES = {
         todo: [['3D off', 'Double-press red → move to 3D Mode with the rocker → red to switch it off → double-press red to leave.', 'Not there? Long-press black, or unplug and replug the glasses: 3D is not kept.'],
           ['Follow, not Anchor', 'Press red once.', 'The picture should come along when you turn your head.'],
           ['Stabilizer off', 'Double-press red → Spatial Screen → Stabilizer → off.', 'pocket-xr holds the windows still itself; with both on they move twice.'],
+        ['pocket-xr\'s own 3D off', 'On the phone: pocket-xr → Menu → Pocket XR Settings → "3D: windows at real depth" → off.', 'With it on, pocket-xr itself switches the glasses to 3D every time they are plugged in. That is how 3D comes back after you turned it off on the glasses.'],
+        ['Something looks wrong? Run pocket-xr\'s check', 'On the phone: pocket-xr → Menu → Glasses → "Glasses setup check".', 'It lists the settings your glasses need and runs a 10 second test that the windows stay put.'],
         ['Wear them while it sets up', 'Put the glasses on BEFORE you press the button, and keep your head upright until the two screens appear.', 'pocket-xr decides which way is up at the moment its Space opens. Opened while the glasses lie on the desk, it gets that wrong, and then every head turn rotates the screens (27 Dec).']],
         test: 'Close one eye, then the other. Both must see the same picture. A different window in each eye = 3D is still on.',
       } },
