@@ -21,6 +21,17 @@ behind at most one click, and SHALL keep every control's behaviour unchanged.
 - **WHEN** a compact layout places a section behind a popover or menu (git chip, ⋯, Local apps ▾, 🧠 ▾, Expand, a rail icon)
 - **THEN** one click (or Enter on the focused button) opens it with the section's original controls inside, and Escape closes it
 
+### Requirement: Compact layouts fold the bar, loop and briefing rows into one row
+Every layout other than `classic` SHALL render the agent view's bar, the autopilot loop control
+and the briefing rules control in one row of the bar's height, keeping each control's behaviour
+(maximize on the bar, loop pill + Drive box, briefing pill) and letting the loop / briefing
+popovers and status lines open as a dropdown over the header rather than pushing it down.
+`classic` SHALL keep the three rows as they are.
+
+#### Scenario: Loop popover from the folded row
+- **WHEN** the merged layout is active and the Operator clicks (or focuses and presses Enter on) the loop pill
+- **THEN** the loop popover opens below the bar row over the header, the row stays its height, and clicking the pill again closes it
+
 ### Requirement: Compact layouts fit at 1366×768 and in narrow windows
 Each layout SHALL show no horizontal overflow and no overlapping controls at 1366×768 and at
 1920×1080, and SHALL degrade gracefully narrower (columns fold to one column under 640 px of

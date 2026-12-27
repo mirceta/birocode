@@ -45,3 +45,13 @@ measurement so SSR-less first paint matches the common case.
 
 The picker ships behind the agent dock, which is already an Advanced-mode surface; Basic mode
 never sees it. Classic is literally the old render path, so a browser with no key sees no change.
+
+## D7 · The top rows fold by CSS, not by new components
+
+`foldsTopRows(layout)` (true for every layout but Classic) makes `PinnedAgent` render the same
+bar `<button>`, `DockLoopControl` and `BriefingRules` inside one `.phone__top` flex row instead
+of as three stacked blocks. Neither component changes: `.phone__top` turns the loop / briefing
+blocks into inline pills and positions their `.phone__loop-pop` / `.phone__loop-msg` children
+absolutely under the row (dropdown over the header, 560 px wide, right-aligned). The bar keeps
+its maximize click, its truncating name / path and its star / wide / waiting toggles. Classic
+renders the original sequence untouched, so a browser with no stored layout sees no change.

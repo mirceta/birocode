@@ -34,7 +34,10 @@ import useAppBuild from './useAppBuild';
 import DiscoverAppsPanel from './DiscoverAppsPanel';
 import HeadPopover from './HeadPopover';
 import HeaderLayoutPicker from './HeaderLayoutPicker';
-import { HEADER_LAYOUT_EVENT, isHeaderLayout, readHeaderLayout, writeHeaderLayout, presentSections, planHeader, summaryParts, gitChipText } from './headerLayout';
+import {
+  HEADER_LAYOUT_EVENT, isHeaderLayout, readHeaderLayout, writeHeaderLayout, presentSections, planHeader,
+  summaryParts, gitChipText, foldsTopRows,
+} from './headerLayout';
 import { findApp } from '../shared/agentLink';
 import { showToast } from '../shared/toast';
 import { useDock } from '../../context/DockContext';
@@ -996,6 +999,53 @@ export default function PinnedAgent({
   );
 
 
+  // The bar, loop and briefing rows (openspec agent-view-compact-header): Classic keeps
+  // them as three rows; every compact layout folds loop + briefing into the bar row
+  // (.phone__top), their popovers dropping down over the header. Same elements.
+  const compactTop = foldsTopRows(headPlan.layout);
+  const barEl = (
+  <button
+    type="button"
+    className="phone__bar"
+    onClick={() => onMaximize(tab.id)}
+    title={t('dashboard.maximize')}
+  >
+    <span className="phone__dot" />
+    <span className="phone__name">{tab.repoName}</span>
+    {repoPath && <CopyPath path={repoPath} className="phone__path" />}
+    <span className="phone__status">{t(`agents.status.${status}`)}</span>
+    <ImportantStar
+      important={!!tab.important}
+      onToggle={() => onToggleImportant?.(tab.id)}
+      className="phone__important"
+    />
+    <WideToggle
+      wide={!!tab.wide}
+      onToggle={() => onToggleWide?.(tab.id)}
+      className="phone__wide"
+    />
+    <WaitingBadge
+      waiting={!!tab.waiting}
+      onToggle={() => onToggleWaiting?.(tab.id)}
+      className="phone__waiting"
+    />
+  </button>
+  );
+  const loopEl = (
+    <DockLoopControl
+          repoId={tab.repoId}
+          repoName={tab.repoName}
+          sessionId={chat.sessionId || tab.sessionId || null}
+          tabId={tab.id}
+          stash={tab.stash || []}
+          loop={loop}
+          recipes={loopRecipes}
+          drivenBy={loopGoal}
+          onChanged={onLoopChanged}
+          onUsePending={(text) => chat.setDraft(text)}
+        />
+  );
+
   return (
     <div
       ref={phoneRef}
@@ -1005,32 +1055,13 @@ export default function PinnedAgent({
       data-recency={recency}
       style={tab.color ? { '--agent-color': tab.color } : undefined}
     >
-      <button
-        type="button"
-        className="phone__bar"
-        onClick={() => onMaximize(tab.id)}
-        title={t('dashboard.maximize')}
-      >
-        <span className="phone__dot" />
-        <span className="phone__name">{tab.repoName}</span>
-        {repoPath && <CopyPath path={repoPath} className="phone__path" />}
-        <span className="phone__status">{t(`agents.status.${status}`)}</span>
-        <ImportantStar
-          important={!!tab.important}
-          onToggle={() => onToggleImportant?.(tab.id)}
-          className="phone__important"
-        />
-        <WideToggle
-          wide={!!tab.wide}
-          onToggle={() => onToggleWide?.(tab.id)}
-          className="phone__wide"
-        />
-        <WaitingBadge
-          waiting={!!tab.waiting}
-          onToggle={() => onToggleWaiting?.(tab.id)}
-          className="phone__waiting"
-        />
-      </button>
+      {compactTop ? (
+        <div className="phone__top" data-head-top="compact">
+          {barEl}
+          {canLoop && loopEl}
+          {canLoop && <BriefingRules />}
+        </div>
+      ) : barEl}
       {tab.waiting && (
         <WaitingOnField
           value={tab.waitingOn}
@@ -1047,24 +1078,11 @@ export default function PinnedAgent({
           Dashboard's poll of the read-only /autopilot/loops projection, so a
           terminal state (done / escalated + the agent's question) stays visible
           even while the operator gate is closed. Advanced-gated. */}
-      {canLoop && (
-        <DockLoopControl
-          repoId={tab.repoId}
-          repoName={tab.repoName}
-          sessionId={chat.sessionId || tab.sessionId || null}
-          tabId={tab.id}
-          stash={tab.stash || []}
-          loop={loop}
-          recipes={loopRecipes}
-          drivenBy={loopGoal}
-          onChanged={onLoopChanged}
-          onUsePending={(text) => chat.setDraft(text)}
-        />
-      )}
+      {!compactTop && canLoop && loopEl}
       {/* The GLOBAL briefing rules, always in reach beside the loop section
           (openspec loop-agent-briefing, D5): capture a rule idea the moment it
           occurs; enabled rules frame every agent's driven sends. */}
-      {canLoop && <BriefingRules />}
+      {!compactTop && canLoop && <BriefingRules />}
       {onSetDependsOn && dependsCandidates.length > 0 && (
         <DependsOnPicker
           value={dependsOn}

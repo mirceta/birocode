@@ -15,6 +15,7 @@
     <button data-view="measure">2 · Measurements</button>
     <button data-view="how">3 · How it works</button>
     <button data-view="verdict">4 · Trade-offs, recommendation, not done</button>
+    <button data-view="ideas">5 · Five more ideas (not built)</button>
   </div>
 </header>
 <main>
@@ -27,7 +28,7 @@
     <aside class="side">
       <div class="gauge"><div class="gauge__bar" id="gauge"></div><span id="gaugeText"></span></div>
       <p id="desc" class="note"></p>
-      <p class="note">Legend: <span class="sec s-lanes">lanes</span> <span class="sec s-apps">apps</span> <span class="sec s-discover">discover</span> <span class="sec s-understanding">understanding</span> <span class="sec s-provider">provider</span> <span class="sec s-git">git</span>. A dashed box is a popover or menu: one extra click. Rows above the lanes (bar, loop, briefing) are out of scope and unchanged.</p>
+      <p class="note">Legend: <span class="sec s-lanes">lanes</span> <span class="sec s-apps">apps</span> <span class="sec s-discover">discover</span> <span class="sec s-understanding">understanding</span> <span class="sec s-provider">provider</span> <span class="sec s-git">git</span>. A dashed box is a popover or menu: one extra click. In every compact layout the three rows above the lanes (bar 35, loop 30, briefing 19) are folded into one 35 px row; Classic keeps all three.</p>
       <label class="note"><input type="checkbox" id="narrow"> narrow window (&lt; 1100 px): toolbar folds its tail into a ⋯ menu, columns become one column under 640 px</label>
     </aside>
   </div>
@@ -38,7 +39,7 @@
 
 <section id="measure" class="view panel">
   <h2>Header height, measured in a headless browser on the isolated preview harness</h2>
-  <p class="note">Height = top of the chat/app screen minus top of the agent view, in CSS px. Both viewport sizes gave the same numbers: the header is width-independent down to about 1100 px. Classic row by row: bar 35 · loop 30 · briefing 19 (out of scope, kept) · lanes 35 · apps 33 · discover 42 · understanding 42 · provider + capabilities 52 · git 105.</p>
+  <p class="note">Height = top of the chat/app screen minus top of the agent view, in CSS px. Both viewport sizes gave the same numbers: the header is width-independent down to about 1100 px. Classic row by row: bar 35 · loop 30 · briefing 19 (folded into one 35 px row in every compact layout) · lanes 35 · apps 33 · discover 42 · understanding 42 · provider + capabilities 52 · git 105.</p>
   <table id="mtable"></table>
   <div class="bars" id="bars"></div>
   <h2 style="margin-top:18px">All six at 1366×768</h2>
@@ -68,21 +69,27 @@
 <section id="verdict" class="view panel">
   <h2>What each layout costs, which one to pick, what is left</h2>
   <table class="plain">
-    <tr><th>layout</th><th>gain vs Classic</th><th>what gets harder to reach</th></tr>
-    <tr><td>Columns</td><td>114 px</td><td>Nothing hidden; the git block is narrower, so its branch names truncate sooner.</td></tr>
-    <tr><td>Toolbar</td><td>253 px</td><td>Git details, discover, understanding and the provider select sit one click away (git chip popover, ⋯ menu on narrow windows).</td></tr>
-    <tr><td>Collapsible</td><td>283 px</td><td>Everything, including the lane tabs, is one click away while the summary line is folded; the summary shows lane, apps, branch and engine.</td></tr>
-    <tr><td>Side rail</td><td>275 px (+ a 40 px rail beside the screen)</td><td>Apps are letter buttons with tooltips; understanding, git and provider are rail icons with popovers; the chat is 40 px narrower.</td></tr>
-    <tr><td>Merged</td><td>275 px</td><td>Apps and discover live in a "Local apps ▾" menu, understanding behind 🧠 ▾, the git block behind the status chip; all on the tab row, one click each.</td></tr>
+    <tr><th>layout</th><th>header px</th><th>gain vs Classic</th><th>what gets harder to reach</th></tr>
+    <tr><td>Columns</td><td>232</td><td>163 px</td><td>Nothing hidden; the git block is narrower, so its branch names truncate sooner. Loop / briefing popovers drop down over the header instead of pushing it.</td></tr>
+    <tr><td>Toolbar</td><td>93</td><td>302 px</td><td>Git details, discover, understanding and the engine select sit one click away (git chip popover, ⋯ menu on narrow windows).</td></tr>
+    <tr><td>Collapsible</td><td>63</td><td>332 px</td><td>Everything, including the lane tabs, is one click away while the summary line is folded; the summary shows lane, apps, branch and engine.</td></tr>
+    <tr><td>Side rail</td><td>71</td><td>324 px (+ a 40 px rail beside the screen)</td><td>Apps are letter buttons with tooltips; understanding, git and engine are rail icons with popovers; the chat is 40 px narrower.</td></tr>
+    <tr><td>Merged</td><td>71</td><td>324 px</td><td>Apps and discover live in a "Local apps ▾" menu, understanding behind 🧠 ▾, the git block behind the status chip; all on the tab row, one click each.</td></tr>
   </table>
-  <p><b>Recommendation: Merged</b> as the daily layout. It keeps the lane tabs visible and is the biggest gain that hides no first-class control behind a fold; the apps and understanding menus are the same two clicks as before, just grouped. Toolbar is the runner-up if the Operator wants the app tiles visible at all times. Collapsible is the maximum gain but folds the lane tabs. The choice stays with the Operator: Classic is the default, the picker is in the view.</p>
+  <p><b>Recommendation: Merged</b> as the daily layout. It keeps the lane tabs visible and is the biggest gain that hides no first-class control behind a fold (71 px above the chat, 324 px gained); the apps and understanding menus are the same two clicks as before, just grouped. Toolbar is the runner-up if the Operator wants the app tiles visible at all times. Collapsible is the maximum gain but folds the lane tabs. The choice stays with the Operator: Classic is the default, the picker is in the view.</p>
   <p><b>Not done, said plainly:</b></p>
   <ul>
-    <li>No change to the bar, loop or briefing rows (84 px): out of scope by the brief.</li>
+    <li>Classic keeps the bar, loop and briefing as three rows (84 px); the compact layouts fold them into one.</li>
     <li><code>openspec validate --strict</code> not run: the CLI is not installed on this machine.</li>
     <li>Tests are pure-model (node) plus a browser measurement run, not React render tests; the repo has no jsdom.</li>
     <li>The chosen layout is per browser (localStorage); it does not sync between devices.</li>
   </ul>
+</section>
+
+<section id="ideas" class="view panel">
+  <h2>Five more directions, drawn but not built</h2>
+  <p class="note">Schematics only, heights are estimates against the same 395 px Classic. Each would be a seventh-plus option in the same picker, on the same plan model; none changes what a control does. Say which to build and it gets measured like the others.</p>
+  <div class="ideas" id="ideas"></div>
 </section>
 </main>
 <script src="./header.js"></script>

@@ -113,3 +113,9 @@ export function gitChipText(git) {
   const pos = Number.isFinite(git.ahead) && Number.isFinite(git.behind) ? ` ${git.ahead}↑${git.behind}↓` : '';
   return `⎇ ${git.branch}${pos}${git.dirty ? ' ●' : ''}`;
 }
+
+// Every compact layout also folds the three rows above the lanes (the bar, the loop row,
+// the briefing row: 35 + 30 + 19 px) into the one bar row; Classic keeps them as they are.
+export function foldsTopRows(layout) {
+  return isHeaderLayout(layout) && layout !== DEFAULT_HEADER_LAYOUT;
+}

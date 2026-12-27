@@ -9,6 +9,7 @@ import {
   HEADER_LAYOUTS, HEADER_SECTIONS, DEFAULT_HEADER_LAYOUT, HEADER_LAYOUT_KEY,
   isHeaderLayout, readHeaderLayout, writeHeaderLayout, presentSections, planHeader, placedSections,
   summaryParts, gitChipText,
+  foldsTopRows,
 } from './headerLayout.js';
 
 const ALL = presentSections({ hasApps: true, canDiscover: true, hasUnderstanding: true, showProvider: true, hasGit: true });
@@ -79,4 +80,10 @@ test('the git chip text', () => {
   assert.equal(gitChipText({ branch: 'feat/x', ahead: 2, behind: 1 }), '⎇ feat/x 2↑1↓');
   assert.equal(gitChipText({ branch: 'main', dirty: true }), '⎇ main ●');
   assert.equal(gitChipText(null), '');
+});
+
+test('every compact layout folds the bar, loop and briefing rows; Classic and unknown values do not', () => {
+  for (const l of HEADER_LAYOUTS) assert.equal(foldsTopRows(l), l !== DEFAULT_HEADER_LAYOUT, l);
+  assert.equal(foldsTopRows('nonsense'), false);
+  assert.equal(foldsTopRows(undefined), false);
 });

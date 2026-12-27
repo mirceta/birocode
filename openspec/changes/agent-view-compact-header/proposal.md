@@ -33,11 +33,17 @@ header exactly as it is today. The other five:
 
 | layout | arrangement | header px (both sizes) | gained |
 |---|---|---|---|
-| Columns | lanes on top; apps + discover + understanding left, engine + git right | 281 | 114 |
-| Toolbar | one dense row: lane chips, app chips, git chip (popover); discover / understanding / engine inline when wide, behind ⋯ when narrow | 142 | 253 |
-| Collapsible | one summary line (lane · apps · branch · engine) + Expand, unfolds the Classic stack | 112 | 283 |
-| Side rail | lanes on top; apps, split, discover, 🧠, engine, ⎇ as a 40 px icon rail beside the screen | 120 (+40 wide) | 275 |
-| Merged | the tab row carries Local apps ▾, 🧠 ▾, the engine select and a git status chip with popover | 120 | 275 |
+| Columns | lanes on top; apps + discover + understanding left, engine + git right | 232 | 163 |
+| Toolbar | one dense row: lane chips, app chips, git chip (popover); discover / understanding / engine inline when wide, behind ⋯ when narrow | 93 | 302 |
+| Collapsible | one summary line (lane · apps · branch · engine) + Expand, unfolds the Classic stack | 63 | 332 |
+| Side rail | lanes on top; apps, split, discover, 🧠, engine, ⎇ as a 40 px icon rail beside the screen | 71 (+40 wide) | 324 |
+| Merged | the tab row carries Local apps ▾, 🧠 ▾, the engine select and a git status chip with popover | 71 | 324 |
+
+Every compact layout also folds the three rows above the lanes — the bar (35), the loop row
+(30) and the briefing row (19) — into the one bar row: the loop pill + Drive box and the
+briefing pill sit at the bar's right end, and their popovers (and the gate / error lines) drop
+down over the header instead of pushing it. Classic keeps the three rows. Before this fold the
+compact layouts measured 281 / 142 / 112 / 120 / 120.
 
 The picker is the ⊞ button at the right end of the header's first row in every layout; the
 choice lives in `localStorage.claudeweb_dock_header_layout` and every open agent view follows at
@@ -50,12 +56,12 @@ horizontally at 1366×768 or in a 1000 px wide window.
 ## Recommendation
 
 Merged as the daily layout: the lane tabs stay visible, nothing first-class is behind a fold,
-and the gain is within 8 px of the maximum. Toolbar if the app tiles should stay visible at all
+and the gain is within 8 px of the maximum (71 px above the chat). Toolbar if the app tiles should stay visible at all
 times; Collapsible is the maximum gain but folds the lane tabs. The choice is the Operator's.
 
 ## Out of scope / not done
 
-- The bar, loop and briefing rows (84 px) are untouched.
+- Classic keeps the bar, loop and briefing as three rows; only the compact layouts fold them.
 - Server, API, and what any control does: untouched. Front end only.
 - `openspec validate --strict` could not run (CLI not installed here).
 - Tests are the pure plan model (node) plus a browser measurement run; no React render tests

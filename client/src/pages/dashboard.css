@@ -2616,6 +2616,8 @@
 .phone--chat-max > .phone__bar,
 .phone--chat-max > .phone__head,
 .phone--chat-max > .phone__loop,
+.phone--chat-max .phone__top > .phone__bar,
+.phone--chat-max .phone__top > .phone__loop,
 .phone--chat-max .phone__rail {
   display: none;
 }
@@ -3517,3 +3519,61 @@
 .phone__head--merged .phone__lane { flex: 0 1 auto; padding: 0 14px; white-space: nowrap; }
 .phone__lanes-dd .head-pop__panel .phone__apps { flex-direction: column; align-items: stretch; }
 .phone__lanes-dd .head-pop__panel .phone__app { text-align: left; }
+
+/* Compact layouts fold the loop + briefing rows into the bar row (openspec
+   agent-view-compact-header): one 35 px row instead of three (35 + 30 + 19). The
+   loop / briefing popovers and the gate / error lines drop down over the header
+   instead of pushing it. Classic never renders .phone__top. */
+.phone__top {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  flex: 0 0 auto;
+  min-width: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.phone__top > .phone__bar {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  border-bottom: 0;
+}
+.phone__top > .phone__loop,
+.phone__top > .phone__brief {
+  position: static;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 0;
+  border-bottom: 0;
+  border-left: 1px solid var(--color-border);
+  padding-left: 8px;
+}
+.phone__top .phone__loop-row {
+  flex: 0 0 auto;
+}
+.phone__top .phone__loop-pop,
+.phone__top .phone__loop-msg {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 30;
+  width: min(560px, 100%);
+  box-sizing: border-box;
+  padding: 10px 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+}
+.phone__top .phone__loop-msg {
+  z-index: 31;
+  width: auto;
+  max-width: min(560px, 100%);
+  padding: 4px 10px;
+  border-radius: 0 0 8px 8px;
+}

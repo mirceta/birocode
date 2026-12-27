@@ -64,3 +64,17 @@ table.plain td:first-child{font-weight:600;white-space:nowrap}
 .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;padding:20px;cursor:zoom-out;z-index:10}
 .lightbox.on{display:flex}
 .lightbox img{max-width:100%;max-height:100%;box-shadow:0 0 30px #000}
+.s-top{background:#f1f1ef;border-color:#d3d3cf}
+.row small{color:var(--mute);margin-left:6px}
+.overlay{position:absolute;left:0;right:0;top:0;background:#fff;border-bottom:2px solid var(--acc);box-shadow:0 8px 20px rgba(0,0,0,.15);padding:6px 8px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}
+.overlay.palette{left:20%;right:20%;top:12px;flex-direction:column;align-items:stretch;border:1px solid var(--line);border-radius:8px}
+.pal-in{font:12px ui-monospace,Consolas,monospace;border:1px solid var(--acc);border-radius:4px;padding:4px 6px}
+.pal-row{padding:3px 6px;border-radius:4px}
+.pal-row:first-of-type{background:#fde8dd}
+.sidebar{width:150px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:3px;padding:6px;background:#fafaf8}
+.sidebar .sec{justify-content:flex-start}
+.sb-h{font-size:10px;letter-spacing:.08em;color:var(--mute);margin-top:4px}
+.ideas{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:16px}
+.idea h3{font-size:14px;margin:0 0 8px}
+.phone--mini{min-height:230px;margin-bottom:8px}
+.phone--mini .body{min-height:120px}
