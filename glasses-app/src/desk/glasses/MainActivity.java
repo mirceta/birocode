@@ -109,8 +109,18 @@ public class MainActivity extends Activity {
         prefs.edit().putBoolean("remoteTab", remote).apply();
         web.setVisibility(remote ? View.VISIBLE : View.GONE); deskView.setVisibility(remote ? View.GONE : View.VISIBLE);
         tabRemote.setBackground(box(remote ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabGlasses.setBackground(box(remote ? 0xFF24303D : 0xFF1F4F7D, 0, 12));
-        if (remote) { String want = (picked != null ? picked : base()) + "/remote"; if (!want.equals(remoteLoaded)) { remoteLoaded = want; web.loadUrl(want); } }
+        if (remote) {
+            // no PIN: signed out, the harness's ordinary password page comes first (typed once, the cookie keeps), then the remote
+            final String b = picked != null ? picked : base(); String want = b + (signedIn(b) ? "/remote" : "/studio");
+            if (!want.equals(remoteLoaded)) { remoteLoaded = want; web.loadUrl(want); }
+            ui.removeCallbacks(toRemote); if (!signedIn(b)) ui.postDelayed(toRemote, 1000);
+        }
     }
+    boolean signedIn(String b) { String c = android.webkit.CookieManager.getInstance().getCookie(b); return c != null && c.contains("claudeweb_session="); }
+    final Runnable toRemote = new Runnable() { public void run() {
+        if (web.getVisibility() != View.VISIBLE) return; String b = picked != null ? picked : base();
+        if (signedIn(b)) { android.webkit.CookieManager.getInstance().flush(); remoteLoaded = b + "/remote"; web.loadUrl(remoteLoaded); } else ui.postDelayed(this, 1000);
+    } };
     @Override public void onBackPressed() { if (web.getVisibility() == View.VISIBLE && web.canGoBack()) web.goBack(); else super.onBackPressed(); }
 
     String away() { String s = awayField.getText().toString().trim(); while (s.endsWith("/")) s = s.substring(0, s.length() - 1); return s; }
