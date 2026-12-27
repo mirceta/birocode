@@ -4,7 +4,7 @@ using ClaudeWeb.Services.Autopilot;
 namespace ClaudeWeb.Services.Arch;
 
 /// <summary>
-/// The message log of the Repo Agent Requests tab (openspec send-as-written): every message that
+/// The message log of the Agent to agent tab (openspec send-as-written): every message that
 /// went, or was asked to go, from one agent to another through this hub — built from what the hub
 /// already records (the request store and the send audit), so reading it prompts nobody. Pure.
 /// </summary>

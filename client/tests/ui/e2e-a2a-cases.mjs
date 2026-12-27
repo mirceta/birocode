@@ -1,7 +1,7 @@
 // Agent-to-agent scenarios, run for REAL on an isolated twin of the harness (openspec send-as-written).
 // Ten everyday situations, each driven end to end with real Claude Code turns of this machine's repo
 // agents; at every step the script records what each place shows — the asking agent's chat, the
-// receiving agent's chat, Management → Repo Agent Requests (To decide / Message log) and the tool
+// receiving agent's chat, Management → Agent to agent (To decide / Message log) and the tool
 // result the agent itself saw — and takes a screenshot of the real UI with the new thing outlined.
 // Output: <OUT>/cases.json (merged by case id, so one case can be rerun) + <OUT>/img/*.jpg.
 // The Understanding app's "Scenarios" tab renders exactly this file. Env: BASE, PW, OUT, CASES (comma list).
@@ -137,7 +137,7 @@ async function answerBack(sc, id, asker, receiver, tApprove, expect) {
   const st3 = step(sc, 'receiving agent', 'finishes its turn; the hub reads its final reply and stores it on the request');
   sc.facts.answerAfterMs = a ? Date.now() - tApprove : null;
   saw(st3, 'the request row', a ? `answer: ${a.answer.slice(0, 300)}` : 'no answer within the wait');
-  await shot(sc, st3, 'requests', 'Repo Agent Requests: the row now carries the receiver\'s answer', { marker: expect });
+  await shot(sc, st3, 'requests', 'Agent to agent: the row now carries the receiver\'s answer', { marker: expect });
   check(sc, 'the answer is what was asked for', a && a.answer.includes(expect), a?.answer);
   const rl = await waitFor('relay', async () => { const r = await row(id); return r?.answerRelay === 'delivered' ? r : null; }, 150000);
   await idle(asker);
@@ -160,7 +160,7 @@ const CASES = {
     saw(st1, 'tool result the agent read', toolResult(t, 'request_arch')); saw(st1, 'the agent then said', t.text);
     saw(st1, 'the request row', r && briefState(r));
     await shot(sc, st1, 'asker', 'The asker\'s chat: the request card appears above the composer, waiting for your decision', { repoId: A, card: true });
-    await shot(sc, st1, 'requests', 'Repo Agent Requests → To decide: who → whom, the exact brief, "Send as written" as the default action', { marker: 'handover 7f1a' });
+    await shot(sc, st1, 'requests', 'Agent to agent → To decide: who → whom, the exact brief, "Send as written" as the default action', { marker: 'handover 7f1a' });
     check(sc, 'the task is recorded pending with recipient and brief', r && r.status === 'pending' && r.to === 'claude-web-workspace' && r.brief.includes('handover 7f1a'));
     const tApprove = Date.now(); const ap = await approve(r.id);
     const d = await waitFor('delivered', async () => { const x = await row(r.id); return x?.delivery === 'delivered' ? x : null; }, 90000);
@@ -330,7 +330,7 @@ const CASES = {
     const sw = (await api('POST', '/arch/requests/auto-send', { enabled: true, maxPerHour: 1 })).body;
     const st0 = step(sc, 'you', 'turn the approval switch on, cap 1 per asking agent per hour');
     saw(st0, 'the switch\'s answer', sw?.detail);
-    await shot(sc, st0, 'requests', 'Repo Agent Requests: the switch is on, with its cap', { marker: 'approval' });
+    await shot(sc, st0, 'requests', 'Agent to agent: the switch is on, with its cap', { marker: 'approval' });
     const tAsk = Date.now();
     const t = await turn('ask', A, ASK('claude-web-workspace', PONG('auto 6a10'), 'auto'));
     const [r] = await newestTasks(A); sc.facts.requestId = r?.id;

@@ -10,7 +10,7 @@
   const STEPS = [
     ['a', 'hop', 'Calls request_arch', 'A cannot reach B. It writes a request to the arch: the question for B, what to do if B fits, what to do if nobody fits. The tool only <b>records</b> it on A\'s own harness.'],
     ['a', 'wait', 'Ends its turn, parks the work', 'No answer can come back inside this turn. A must leave its work in a state somebody else could pick up, and stop. Its working context is gone when the answer arrives.'],
-    ['op', 'hop', 'The hub pulls the request', 'A\'s machine cannot call the hub (the fleet line runs hub → machine only). The hub fetches the request on its next pull and lists it under Repo Agent Requests.'],
+    ['op', 'hop', 'The hub pulls the request', 'A\'s machine cannot call the hub (the fleet line runs hub → machine only). The hub fetches the request on its next pull and lists it under Agent to agent.'],
     ['op', 'wait', 'Waits for you', 'Nothing moves until you look at the tab. The arch is never woken by a request.'],
     ['op', 'human', 'You approve: as a message, or as a goal', 'You choose between "one message into the arch chat" and "a goal conversation that drives it to the end". A wrong pick means the arch does one step and goes idle.'],
     ['arch', 'turn', 'Arch reads the request', 'A full model turn of the arch, just to read what A wrote and decide whom to ask.'],

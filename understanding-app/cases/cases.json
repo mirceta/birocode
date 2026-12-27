@@ -84,7 +84,7 @@
       {
        "place": "requests",
        "file": "img/handover-02-requests.jpg",
-       "caption": "Repo Agent Requests → To decide: who → whom, the exact brief, \"Send as written\" as the default action",
+       "caption": "Agent to agent → To decide: who → whom, the exact brief, \"Send as written\" as the default action",
        "outlined": true
       }
      ]
@@ -138,7 +138,7 @@
       {
        "place": "requests",
        "file": "img/handover-05-requests.jpg",
-       "caption": "Repo Agent Requests: the row now carries the receiver's answer",
+       "caption": "Agent to agent: the row now carries the receiver's answer",
        "outlined": true
       }
      ]
@@ -280,7 +280,7 @@
       {
        "place": "requests",
        "file": "img/busy-03-requests.jpg",
-       "caption": "Repo Agent Requests: the row now carries the receiver's answer",
+       "caption": "Agent to agent: the row now carries the receiver's answer",
        "outlined": true
       }
      ]
@@ -887,7 +887,7 @@
       {
        "place": "requests",
        "file": "img/autosend-31-requests.jpg",
-       "caption": "Repo Agent Requests: the switch is on, with its cap",
+       "caption": "Agent to agent: the switch is on, with its cap",
        "outlined": true
       }
      ]
@@ -940,7 +940,7 @@
       {
        "place": "requests",
        "file": "img/autosend-33-requests.jpg",
-       "caption": "Repo Agent Requests: the row now carries the receiver's answer",
+       "caption": "Agent to agent: the row now carries the receiver's answer",
        "outlined": true
       }
      ]
@@ -1115,7 +1115,7 @@
       {
        "place": "requests",
        "file": "img/returnleg-40-requests.jpg",
-       "caption": "Repo Agent Requests: the row now carries the receiver's answer",
+       "caption": "Agent to agent: the row now carries the receiver's answer",
        "outlined": true
       }
      ]

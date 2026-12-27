@@ -1,4 +1,4 @@
-// Evidence shot for the Management dashboard's Repo Agent Requests tab (openspec
+// Evidence shot for the Management dashboard's Agent to agent tab (was "Repo Agent Requests") (openspec
 // repo-agent-requests): the real Management App over a mocked GET /api/arch/requests — two
 // pending requests (one from this hub's agent, one pulled from a peer), an approved-and-delivered
 // one, a dismissed one, a reachable and a dark peer, the how-to — asserts the tab is listed,
@@ -92,7 +92,7 @@ await page.goto(`${base}/manage.html?tab=requests&layout=tabs`, { waitUntil: 'do
 await page.waitForSelector('[data-rq-root]', { timeout: 15000 });
 await page.waitForSelector('[data-rq-card="r1"]', { timeout: 15000 });
 const seen = await page.evaluate(() => ({
-  tabLabel: [...document.querySelectorAll('button, [role=tab]')].map((b) => b.textContent.trim()).find((t) => /Repo Agent Requests/.test(t)) || null,
+  tabLabel: [...document.querySelectorAll('button, [role=tab]')].map((b) => b.textContent.trim()).find((t) => /Agent to agent|Repo Agent Requests/.test(t)) || null,
   pendingCount: document.querySelector('[data-rq-pending-count]')?.textContent,
   cards: [...document.querySelectorAll('[data-rq-card]')].map((c) => ({ id: c.dataset.rqCard, status: c.dataset.rqStatus, text: c.textContent, approve: !!c.querySelector('[data-rq-approve]'), approveGoal: !!c.querySelector('[data-rq-approve-goal]'), dismiss: !!c.querySelector('[data-rq-dismiss]'), fields: [...c.querySelectorAll('[data-rq-field]')].map((f) => f.dataset.rqField) })),
   decidedToggle: document.querySelector('[data-rq-toggle-decided]')?.textContent,

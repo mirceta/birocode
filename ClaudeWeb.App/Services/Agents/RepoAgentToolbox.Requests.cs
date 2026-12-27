@@ -6,7 +6,7 @@ namespace ClaudeWeb.Services.Agents;
 /// <c>request_arch</c> RECORDS the request on this harness's <see cref="AgentRequestStore"/>
 /// and nothing else — no arch turn starts, no message is posted, the arch is not woken. The
 /// request reaches the arch only when the Operator approves it on the Management dashboard's
-/// Repo Agent Requests tab (the hub pulls a managed peer's requests over the fleet channel);
+/// Agent to agent tab (the hub pulls a managed peer's requests over the fleet channel);
 /// a dismissed request never reaches the arch at all. <c>my_requests</c> is how the agent
 /// tells silence, approval, rejection and an answer apart.
 /// </summary>
@@ -26,7 +26,7 @@ public sealed partial class RepoAgentToolbox
         if (row is null) return new ToolOutcome(false, status, error ?? status);
         var detail = status == "duplicate"
             ? $"you already have this exact request pending (recorded {RequestView.When(row.CreatedAt, _now())}); nothing new was recorded — my_requests shows its status"
-            : "recorded for the Operator — the arch is NOT woken by this and nothing comes back in this turn. The Operator approves it on the Repo Agent Requests tab (the arch then sees it, probes peers if you gave a probe, and may answer you) or dismisses it (the arch never sees it). Any answer arrives later as a prompt tagged arch@<machine> in this dock, never as a tool result: leave your work in a state a peer could pick up (branch pushed, notes in the repo) and carry on. my_requests shows pending | approved | dismissed | answered."
+            : "recorded for the Operator — the arch is NOT woken by this and nothing comes back in this turn. The Operator approves it on the Agent to agent tab (the arch then sees it, probes peers if you gave a probe, and may answer you) or dismisses it (the arch never sees it). Any answer arrives later as a prompt tagged arch@<machine> in this dock, never as a tool result: leave your work in a state a peer could pick up (branch pushed, notes in the repo) and carry on. my_requests shows pending | approved | dismissed | answered."
               + (fields.Any ? "" : " Tip: a request that needs another machine reads best with probe / ifFits / ifNone / meanwhile filled in.");
         return new ToolOutcome(true, status, detail, new
         {

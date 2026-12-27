@@ -672,7 +672,7 @@ public class ArchController : ControllerBase
 
     // ---- repo-agent requests (openspec repo-agent-requests) -----------------------------------
 
-    /// <summary>The Repo Agent Requests tab: every request this hub holds (its own agents' and the
+    /// <summary>The Agent to agent tab (Management; was "Repo Agent Requests"): every request this hub holds (its own agents' and the
     /// ones pulled from managed peers), each peer's pull status, the how-to. Pulls peers first
     /// when the last pull is older than 10 s. Readable with the gate closed.</summary>
     [HttpGet("requests")]

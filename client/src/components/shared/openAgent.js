@@ -1,6 +1,6 @@
 // ONE way to open a repo agent's harness from any management surface (openspec open-agent-everywhere,
 // fleet task 720b3e0c): the Status tab's chips and button, the Kanban card's chips and "Open harness",
-// the Task graph's nodes, the Recurring tab's agent chip, the Repo Agent Requests rows. All of them hand
+// the Task graph's nodes, the Recurring tab's agent chip, the Agent to agent rows. All of them hand
 // `{ sourceId, repoId, label }` here; this module resolves the machine from the fleet status, builds the
 // deep link, and either opens it (workerWindow's opener, which reads the tab it finds and announces the
 // outcome) or ANNOUNCES why it could not — never a silent no-op. The latest fleet status any surface

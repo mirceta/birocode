@@ -1,7 +1,7 @@
 // SCENARIOS — a visual tutorial of agent-to-agent communication, from a REAL run. Ten everyday situations,
 // each driven end to end with real Claude Code turns on an isolated twin of this build; at every step the
 // runner (client/tests/ui/e2e-a2a-cases.mjs) recorded what each place showed — the asking agent's chat, the
-// receiving agent's chat, Repo Agent Requests (To decide / Message log), the tool result the agent read —
+// receiving agent's chat, Agent to agent (To decide / Message log), the tool result the agent read —
 // and took a screenshot of the real UI with the new thing outlined in orange. Nothing here is mocked: the
 // tab renders ./cases/cases.json and ./cases/img/*.jpg exactly as the run wrote them.
 (function () {
@@ -11,7 +11,7 @@
     'asking agent': ['A', 'var(--a)'], 'you': ['Y', 'var(--op)'], 'hub': ['H', 'var(--arch)'],
     'receiving agent': ['R', 'var(--b)'], 'receiving agents': ['R', 'var(--b)'], 'receiving agent (now asking)': ['R', 'var(--b)'],
   };
-  const PLACE = { asker: "the asking agent's chat", receiver: "the receiving agent's chat", receiver2: "the second receiver's chat", requests: 'Repo Agent Requests → To decide', log: 'Repo Agent Requests → Message log' };
+  const PLACE = { asker: "the asking agent's chat", receiver: "the receiving agent's chat", receiver2: "the second receiver's chat", requests: 'Agent to agent → To decide', log: 'Agent to agent → Message log' };
   const sec = (ms) => ms == null ? null : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`;
   const FACT = { deliveredAfterMs: 'click → delivered', answerAfterMs: 'click → answer stored', relayAfterMs: 'click → answer back with the asker', noticeAfterMs: 'click → asker told', autoAfterMs: 'ask → sent by itself (no click)', bothRelayedAfterMs: 'click → both answers back' };
 
@@ -34,7 +34,7 @@
          <h2>Ten everyday situations between agents, run for real, step by step: what each agent did, what you saw, and what every place showed.</h2>
          <div class="gthree">
            <div><b>Real turns, real UI</b><span>Every step is a real Claude Code turn of this machine's repo agents on an isolated twin of this build${data.build ? ` (${esc(data.build)})` : ''}. The screenshots are the actual pages; the orange outline marks what is new.</span></div>
-           <div><b>Four places to look</b><span>The asking agent's chat · the receiving agent's chat · Repo Agent Requests → To decide · Repo Agent Requests → Message log. Plus the tool result each agent itself read.</span></div>
+           <div><b>Four places to look</b><span>The asking agent's chat · the receiving agent's chat · Agent to agent → To decide · Agent to agent → Message log. Plus the tool result each agent itself read.</span></div>
            <div><b>Run${runAt ? ` on ${runAt.toISOString().slice(0, 10)}` : ''}${data.machine ? ` on ${esc(data.machine)}` : ''}</b><span>${okN} of ${cases.length} scenarios ended as expected. A scenario that did not is shown anyway: the point is to see what really happens.</span></div>
          </div>
          <div class="sc-fleet">

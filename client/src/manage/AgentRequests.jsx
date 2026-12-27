@@ -6,7 +6,7 @@ import { ago } from '../components/taskgraph/cardSections';
 import MessageLog from './MessageLog';
 import './agentRequests.css';
 
-// The Repo Agent Requests tab (openspec repo-agent-requests): every request a repo agent sent
+// The Agent to agent tab (openspec repo-agent-requests; labelled "Repo Agent Requests" until openspec manage-tab-groups): every request a repo agent sent
 // UP to its arch with request_arch — the ones recorded on this hub and the ones pulled from
 // managed peers — pending first with Approve / Dismiss, then the decided ones. Approve posts
 // the request into the arch's conversation (now, or on the next engine tick when the arch is

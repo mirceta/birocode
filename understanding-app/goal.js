@@ -10,9 +10,9 @@
   // Each part of the goal: [what must be true, how it shows, state pill, state word, 0..3 progress, where it stands]
   const STAND = [
     ['You can see which agents stopped, and why', 'Management → Babysitter', 'g', 'live', 3, 'Live on the hub since 21 Dec. It looks and reports; it prompts nobody.'],
-    ['An agent hands work to another agent without the arch retelling it', 'Repo Agent Requests → Send as written', 'g', 'live on the hub', 3, 'Proven on 26 Dec: three machines got their brief 1.4–2.6 s after the click and answered within a minute.'],
+    ['An agent hands work to another agent without the arch retelling it', 'Agents → Agent to agent → Send as written', 'g', 'live on the hub', 3, 'Proven on 26 Dec: three machines got their brief 1.4–2.6 s after the click and answered within a minute.'],
     ['The answer comes back to the agent that asked', 'A message in the asker\'s chat, and on the request card', 'g', 'live on the hub', 3, 'All three answers of 26 Dec arrived, one message each.'],
-    ['You can read every message that travelled between agents', 'Repo Agent Requests → Message log', 'y', 'built, not live', 2, 'On the branch and in PR #212; the Scenarios tab shows it filled by a real run (27 Dec). Needs a hub deploy.'],
+    ['You can read every message that travelled between agents', 'Agents → Agent to agent → Message log', 'y', 'built, not live', 2, 'On the branch and in PR #212; the Scenarios tab shows it filled by a real run (27 Dec). Needs a hub deploy.'],
     ['It works without your click on every message', 'The approval switch on the same tab', 'y', 'built, not live', 2, 'Off by default; bounded by scope, a cap per hour and no reply loops. Run with real turns on an isolated twin (27 Dec, Scenarios 9–10); never on the real fleet yet.'],
     ['An agent whose message cannot be delivered finds out and goes another way', 'A "delivery report" message; my_requests → withdraw', 'y', 'built, not live', 2, 'Added after the first real failure (26 Dec). Shown with real turns on the twin (27 Dec, Scenario 5), which also caught a false report and fixed it.'],
     ['A stopped agent gets going again without you', '—', 'r', 'not built', 0, 'The original problem. The Babysitter only shows it; nothing acts on "stuck", "question" or "finished, nothing next".'],
@@ -21,7 +21,7 @@
   ];
 
   const NEXT = [
-    ['1', 'Cancel the two failed cards (BAZURE2, SPACEX-HOST)', 'you', 'They sit on Repo Agent Requests under "Approved, on the way".'],
+    ['1', 'Cancel the two failed cards (BAZURE2, SPACEX-HOST)', 'you', 'They sit on Agent to agent under "Approved, on the way".'],
     ['2', 'Say "deploy" for the hub', 'you → me', 'Brings the message log, the approval switch and the failure handling live. Restarts the hub.'],
     ['3', 'Try approval off on a small job and watch the Message log', 'you', 'This is the first real test of the goal: a job across machines with zero clicks.'],
     ['4', 'Merge PR #212', 'you', 'After you are satisfied with step 3.'],

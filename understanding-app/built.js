@@ -9,7 +9,7 @@
   const table = (head, rows, cls = '') => `<div class="scroll"><table class="t ${cls}"><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
 
   const PARTS = [
-    ['Send as written', 'Management → Repo Agent Requests: a request that names its recipient gets a green <b>Send as written → agent</b> button. The text reaches that agent word for word.', 'g', 'built'],
+    ['Send as written', 'Management → Agents → Agent to agent: a request that names its recipient gets a green <b>Send as written → agent</b> button. The text reaches that agent word for word.', 'g', 'built'],
     ['Delivery you can see', 'Same tab, new section <b>Approved, on the way</b>: waiting · delivered · needs your OK again · failed · cancelled, with Try now / Deliver anyway / Cancel.', 'g', 'built'],
     ['Never delivered twice', 'Nothing on screen. Each attempt has an id; the machine that starts the turn remembers it, so a retry after a lost answer starts no second turn.', 'g', 'built'],
     ['The answer comes back', 'The request card shows the other agent\'s reply; the asking agent gets it as one message tagged with the request.', 'g', 'built'],

@@ -14,7 +14,7 @@ namespace ClaudeWeb.Services.Arch;
 ///    keeps those from repos it manages; and PUSHES the Operator's decisions back (behind the
 ///    peer's accept-sends opt-in), so the agent's own harness shows the outcome too.
 ///  - <see cref="ApproveAgentRequest"/> / <see cref="DismissAgentRequest"/>: the Operator's
-///    decision from the Repo Agent Requests tab. Approve posts the request into the
+///    decision from the Agent to agent tab. Approve posts the request into the
 ///    Operator-facing conversation right away when its slot is free; otherwise the engine tick
 ///    does it (<see cref="DeliverAgentRequests"/>) — the same path a goal summary takes, so the
 ///    arch sees it on its next turn. Dismiss never reaches the arch.
@@ -48,7 +48,7 @@ public partial class ArchAgentService
         sb.Append(r.Text.Trim()).Append('\n');
         AppendFields(sb, r);
         sb.Append('\n');
-        sb.Append("(The agent recorded this with request_arch; the Operator approved it on the Repo Agent Requests tab. Act on it as you would on the Operator's own instruction, and answer the agent with send_task if it needs a reply. ")
+        sb.Append("(The agent recorded this with request_arch; the Operator approved it on the Agent to agent tab. Act on it as you would on the Operator's own instruction, and answer the agent with send_task if it needs a reply. ")
           .Append("If fulfilling it means waiting on agents across turns — an upload, a hub_transfer, a reply, then the next step — do NOT one-shot it and go idle: this approval authorizes you to start a goal conversation for it (start_arch_goal with the agents involved) and let that conversation drive it to completion.)");
         return sb.ToString();
     }
@@ -89,7 +89,7 @@ public partial class ArchAgentService
 
     // ---- the Operator's view ------------------------------------------------------------------
 
-    /// <summary>Everything the Repo Agent Requests tab shows: this harness's rows (local and
+    /// <summary>Everything the Agent to agent tab shows: this harness's rows (local and
     /// pulled), how each peer answered the last pull, and the how-to.</summary>
     public object AgentRequestsView()
     {

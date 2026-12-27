@@ -27,7 +27,7 @@
 ## 5. The message log
 
 - [x] 5.1 `TrafficLog.Build` + `GET /api/arch/traffic`: briefs, answers, arch tasks and requests to the arch from the request store and the send audit; no doubles for a brief's own delivery.
-- [x] 5.2 Repo Agent Requests tab: "To decide" / "Message log" switch; tiles, busiest pairs, kind and agent filters, a row per message with arrived / replied, the exact text and the reply on click.
+- [x] 5.2 Agent to agent tab (then "Repo Agent Requests"): "To decide" / "Message log" switch; tiles, busiest pairs, kind and agent filters, a row per message with arrived / replied, the exact text and the reply on click.
 - [x] 5.3 Tests (1200 server, 444 client), both bundles, headless check on the isolated harness with seeded traffic.
 
 ## 6. The approval switch (the Operator's decision of 2026-12-25)
@@ -55,7 +55,7 @@
 
 ## 9. The scenarios, run for real (2026-12-27, the Operator's ask: "a visual tutorial of the agent-to-agent cases")
 
-- [x] 9.1 `client/tests/ui/e2e-a2a-cases.mjs` (+ `seed-a2a-twin.mjs`, launcher `.claudeweb-preview/a2a-cases.ps1`): ten everyday scenarios driven end to end with real Claude Code turns of this machine's agents on an isolated twin; at every step it records what the asker's chat, the receiver's chat, Repo Agent Requests (To decide / Message log) and the agent's own tool result showed, and screenshots the real page with the new thing outlined. Output `understanding-app/cases/` (cases.json + 42 jpg), merged per case so one can be rerun.
+- [x] 9.1 `client/tests/ui/e2e-a2a-cases.mjs` (+ `seed-a2a-twin.mjs`, launcher `.claudeweb-preview/a2a-cases.ps1`): ten everyday scenarios driven end to end with real Claude Code turns of this machine's agents on an isolated twin; at every step it records what the asker's chat, the receiver's chat, Agent to agent (To decide / Message log) and the agent's own tool result showed, and screenshots the real page with the new thing outlined. Output `understanding-app/cases/` (cases.json + 42 jpg), merged per case so one can be rerun.
 - [x] 9.2 Understanding app → Where we stand → **Scenarios**: renders that record as a step player per case (who did what, the texts, the pictures, the timings, the checks). 10 of 10 as expected on build 1c493010+: hand-over · busy receiver · dismissed · unknown handle · missing folder · out of scope · withdraw · two recipients · approval off with the cap · the return leg (held, approved by hand, "Deliver anyway" because the receiver was claimed).
 - [x] 9.3 Found and fixed by the run: (a) the pre-send "the harness stopped while sending" placeholder was reported to the asker as a delivery report while the send was still in flight ("may or may not have arrived" about a brief delivered a second later) — `BriefsToReport` ignores that placeholder for 60 s (`InFlightGraceMs`), unit test; (b) a re-confirm reason is the Operator's card text ("you are working in X yourself"), which the asking agent read as about itself — the report now says whose words they are.
 - [x] 9.4 Seen, not changed: a peer's brief shows under the actor label "ARCH" in the receiver's chat (it comes through the harness's send path); a receiver on its own branch that you last talked to needs "Deliver anyway" (by design, openspec arch-branch-handover).

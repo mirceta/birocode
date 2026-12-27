@@ -1,4 +1,4 @@
-// The message log of the Repo Agent Requests tab (openspec send-as-written): pure helpers.
+// The message log of the Agent to agent tab (openspec send-as-written): pure helpers.
 
 export const KINDS = ['brief', 'answer', 'notice', 'arch-task', 'request'];
 

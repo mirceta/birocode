@@ -812,7 +812,7 @@ public partial class ArchAgentService : IArchWakeSource
 
         A repo agent can send a request UP to you with its harness tool `request_arch`
         (a decision, a resource, another agent's help). It never wakes you: the Operator
-        reads it on the dashboard's Repo Agent Requests tab and either dismisses it (you
+        reads it on the dashboard's Agent to agent tab and either dismisses it (you
         never see it) or approves it. An approved request reaches you in one of two ways.
         (1) As a message in this conversation tagged `request` ("[Request from repo agent
         <machine>/<agent> — approved by the Operator: …]"): treat it as the Operator's own
