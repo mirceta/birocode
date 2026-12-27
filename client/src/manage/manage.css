@@ -35,6 +35,7 @@ html, body, #root { height: 100%; margin: 0; }
 .mg__group--on { color: var(--color-text, #eee); background: color-mix(in srgb, var(--color-accent, #c96442) 18%, transparent); border-color: var(--color-accent, #c96442); }
 .mg__group-badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--color-accent, #c96442); color: #fff; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 .mg__head--grouped .mg__tab { font-size: 13px; padding: 3px 10px; }
+.mg__group-showing { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; border: 1px solid currentColor; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; opacity: .8; }
 .mg__tab { background: transparent; border: 1px solid transparent; color: var(--color-text-muted, #9aa); padding: 4px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; }
 .mg__tab:hover { color: var(--color-text, #ddd); border-color: var(--color-border, #444); }
 .mg__tab--on { color: var(--color-text, #eee); border-color: var(--color-accent, #c96442); font-weight: 600; }

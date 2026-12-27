@@ -72,6 +72,7 @@
   "manage.title": "Yönetim",
   "manage.tabs": "Yönetim görünümleri",
   "manage.groups": "Yönetim alanları",
+  "manage.panesShowing": "bölme görünüyor",
   "manage.group.agents": "Ajanlar",
   "manage.group.work": "İş",
   "manage.group.watch": "İzle",

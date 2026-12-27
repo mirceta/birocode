@@ -12,7 +12,7 @@ named the groups and asked that "Repo Agent Requests" be renamed: "it was a bad 
 - **Four groups on top, that group's tabs below** (tabs layout): **Agents** (Arch, Subagents,
   Agent to agent), **Work** (Tasks, Ideas, Elaborate ideas, Task graph, Kanban), **Watch**
   (Babysitter, Events, Status, Fleet topology, Visualizations), **Environment** (Prompts, Arch
-  examples, Memory, File System, Settings). At any moment: four group buttons and three to five tabs.
+  examples, Memory, File System, Settings). At any moment: four group buttons and three to five tabs or toggles.
 - **Each group remembers the tab last open in it** (per device); a first visit lands on the
   group's home tab (Arch, Kanban, Babysitter, Settings).
 - **Badges on the group button**: Agents counts what waits for you (open requests + active goal
@@ -21,8 +21,10 @@ named the groups and asked that "Repo Agent Requests" be renamed: "it was a bad 
 - **Rename**: the tab `requests` is labelled **Agent to agent** (tr: *Ajandan ajana*); the key,
   the `?tab=requests` links, presets and pane arrangements are untouched. Every written mention
   of the old name in code comments, docs, the Understanding app and the MCP tool text follows.
-- **Panes layout is unchanged**: the group row is a navigation aid for the tabs layout only; in
-  panes mode every pane button shows as before.
+- **Panes layout gets the same two tiers**: the group row on top, that group's pane toggles below;
+  the panes on screen are not filtered by the group, and each group button says how many of its
+  panes are showing. (The first cut left panes as they were; the Operator did not see the
+  hierarchy on their device, which is in panes mode.)
 
 ## Out of scope
 

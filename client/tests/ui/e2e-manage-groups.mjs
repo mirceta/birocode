@@ -44,7 +44,17 @@ try {
   await page.locator('[data-group="watch"]').click(); await page.waitForTimeout(300);
   ck('Watch lands on Babysitter', (await onTab()) === 'babysitter');
   await page.goto(`${M}?tab=kanban&layout=panes`, { waitUntil: 'domcontentloaded' }); await page.waitForSelector('.mg__tabs'); await page.waitForTimeout(600);
-  ck('panes: no group row, every button', (await page.locator('.mg__groups').count()) === 0 && (await tabs()).length === 18, String((await tabs()).length));
+  ck('panes: the group row is there too', (await groups().count()) === 4);
+  ck('panes: only the open group\'s toggles in the second row', (await tabs()).length <= 5 && (await tabs()).length >= 3, JSON.stringify(await tabs()));
+  const showingBefore = await page.locator('[data-pane]').count();
+  await page.locator('[data-group="watch"]').click(); await page.waitForTimeout(300);
+  ck("panes: switching group keeps every pane on screen and shows that group's toggles", (await page.locator('[data-pane]').count()) === showingBefore && JSON.stringify([...(await tabs())].sort()) === '["babysitter","events","status","topology","visualizations"]', `${showingBefore} panes; ${JSON.stringify(await tabs())}`);
+  const showingWatch = Number(await page.locator('[data-group="watch"]').getAttribute('data-group-showing'));
+  await page.locator('[data-tab="events"]').click(); await page.waitForTimeout(300);
+  const showingAfter = Number(await page.locator('[data-group="watch"]').getAttribute('data-group-showing'));
+  ck('panes: a toggle changes the group\'s showing count by one', Math.abs(showingAfter - showingWatch) === 1, `${showingWatch} → ${showingAfter}`);
+  await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('.mg__groups'); await page.waitForTimeout(500);
+  ck('panes: the picked group survives a reload', (await onGroup()) === 'watch');
   await page.screenshot({ path: path.join(OUT, 'manage-groups-panes.png') });
   const url = `${M}?tab=requests&layout=tabs`;
   const tr = await ctx.newPage(); await tr.addInitScript(() => { try { localStorage.setItem('claude-web.language', 'tr'); } catch { /* */ } });

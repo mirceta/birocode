@@ -72,6 +72,7 @@
   "manage.title": "Management",
   "manage.tabs": "Management views",
   "manage.groups": "Management areas",
+  "manage.panesShowing": "pane(s) showing",
   "manage.group.agents": "Agents",
   "manage.group.work": "Work",
   "manage.group.watch": "Watch",

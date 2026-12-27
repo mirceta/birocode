@@ -21,8 +21,12 @@ once its group is open (the two that do click are `visualizations` and `status`,
 `?tab=` first). Clicking a group calls `setTab(tabForGroup(id, groupLast))`; `setTab` records
 `groupLast[group] = tab` under `manageapp.groupLast`.
 
-Panes layout: unchanged — no group row, every pane button in `order`. A drag in panes mode
-reorders within a group too (`tabsOf` follows `order`).
+Panes layout: the same group row; the open group is the Operator's pick, kept under
+`manageapp.paneGroup` (it cannot be derived — several panes of several groups are on screen at
+once). The second row holds that group's toggles (`tabsOf(group, order)`, so a drag reorders
+within the group too); hiding or showing a pane works as before, and a group button carries
+`data-group-showing`, the number of its panes on screen, so the Operator can tell where the open
+panes are without opening each group.
 
 ## Badges
 
