@@ -219,7 +219,7 @@ public final class Phone {
 
         // "Side by side" puts the first-made window on the RIGHT: the agents go to the newer one (left)
         Disp left = ps.get(ps.size() - 1), right = ps.get(0);
-        String agents = base + "/studio", manage = base + "/api/localview/" + repo + "/app/events-feed/manage/index.html";
+        String agents = base + "/studio?screen=glasses", manage = base + "/api/localview/" + repo + "/app/events-feed/manage/index.html";
         sh("am start --display " + left.id + " -a android.intent.action.VIEW -d '" + agents + "' -p " + CHROME + " >/dev/null 2>&1; sleep 3");
         sh("am start --display " + right.id + " -a android.intent.action.VIEW -d '" + manage + "' -p " + CHROME + " >/dev/null 2>&1; sleep 3");
         // the harness's sign-in cookie is not sent on a page opened from outside Chrome ("Unauthorized"): entering the address again from the address bar sends it

@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
         try { startForegroundService(new android.content.Intent(this, KeepAlive.class)); } catch (Throwable e) { android.util.Log.e("GlassesDesk", "keep-alive failed", e); }
         prefs = getSharedPreferences("desk", MODE_PRIVATE);
         adb = new Adb(getFilesDir(), "127.0.0.1", 5555); phone = new Phone(adb);
-        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(14), dp(40), dp(14), dp(30)); root.setBackgroundColor(BG);
+        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(14), dp(6), dp(14), dp(30)); root.setBackgroundColor(BG);
         root.addView(text("Glasses Desk", 26, TX, true));
         root.addView(text("The harness on two screens in the glasses", 14, MUT, false));
 
@@ -89,8 +89,30 @@ public class MainActivity extends Activity {
         awayField = new EditText(this); awayField.setText(prefs.getString("away", "http://desktop-poappp3:5099")); awayField.setTextColor(TX); awayField.setTextSize(15); awayField.setSingleLine(true); awayField.setHint("http://100.…:5099"); awayField.setHintTextColor(MUT); c5.addView(awayField);
         c5.addView(row(button("Save", 0xFF24303D, v -> { prefs.edit().putString("base", base()).putString("away", away()).apply(); refresh(); }))); add(root, c5);
 
-        ScrollView sv = new ScrollView(this); sv.setBackgroundColor(BG); sv.addView(root); setContentView(sv);
+        ScrollView sv = new ScrollView(this); sv.setBackgroundColor(BG); sv.addView(root);
+
+        // two tabs in one app: the harness's own phone remote (sofa mode's /remote), and the glasses desk
+        web = new android.webkit.WebView(this); web.setBackgroundColor(BG);
+        web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true); web.getSettings().setMediaPlaybackRequiresUserGesture(false);
+        android.webkit.CookieManager.getInstance().setAcceptCookie(true);
+        web.setWebViewClient(new android.webkit.WebViewClient() { @Override public void onPageFinished(android.webkit.WebView v, String u) { android.webkit.CookieManager.getInstance().flush(); } });
+        tabRemote = button("📱  Remote", 0xFF24303D, v -> tab(true)); tabGlasses = button("🕶  Glasses", 0xFF24303D, v -> tab(false));
+        LinearLayout tabs = row(tabRemote, tabGlasses); tabs.setPadding(dp(8), dp(34), dp(8), dp(2)); tabs.setBackgroundColor(BG);
+        android.widget.FrameLayout body = new android.widget.FrameLayout(this); body.addView(sv); body.addView(web); deskView = sv;
+        LinearLayout all = new LinearLayout(this); all.setOrientation(LinearLayout.VERTICAL); all.setBackgroundColor(BG); all.addView(tabs);
+        all.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1)); setContentView(all);
+        tab(prefs.getBoolean("remoteTab", false));
     }
+    android.webkit.WebView web; View deskView; Button tabRemote, tabGlasses; String remoteLoaded;
+    /** Remote = the harness's /remote page (it pairs once with the PIN a signed-in harness window shows; this app never sees a password). */
+    void tab(boolean remote) {
+        prefs.edit().putBoolean("remoteTab", remote).apply();
+        web.setVisibility(remote ? View.VISIBLE : View.GONE); deskView.setVisibility(remote ? View.GONE : View.VISIBLE);
+        tabRemote.setBackground(box(remote ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabGlasses.setBackground(box(remote ? 0xFF24303D : 0xFF1F4F7D, 0, 12));
+        if (remote) { String want = (picked != null ? picked : base()) + "/remote"; if (!want.equals(remoteLoaded)) { remoteLoaded = want; web.loadUrl(want); } }
+    }
+    @Override public void onBackPressed() { if (web.getVisibility() == View.VISIBLE && web.canGoBack()) web.goBack(); else super.onBackPressed(); }
+
     String away() { String s = awayField.getText().toString().trim(); while (s.endsWith("/")) s = s.substring(0, s.length() - 1); return s; }
     String base() { String s = baseField.getText().toString().trim(); while (s.endsWith("/")) s = s.substring(0, s.length() - 1); return s; }
 
