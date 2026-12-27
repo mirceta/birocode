@@ -31,6 +31,9 @@
       <label class="note"><input type="checkbox" id="narrow"> narrow window (&lt; 1100 px): toolbar folds its tail into a ⋯ menu, columns become one column under 640 px</label>
     </aside>
   </div>
+  <h2 style="margin-top:18px">The real thing: screenshots of the chosen layout</h2>
+  <div class="shots" id="shots"></div>
+  <p class="note">Click a shot to open it full size. Taken in headless Chromium on the isolated preview harness, same repo state in every shot.</p>
 </section>
 
 <section id="measure" class="view panel">
@@ -38,6 +41,8 @@
   <p class="note">Height = top of the chat/app screen minus top of the agent view, in CSS px. Both viewport sizes gave the same numbers: the header is width-independent down to about 1100 px. Classic row by row: bar 35 · loop 30 · briefing 19 (out of scope, kept) · lanes 35 · apps 33 · discover 42 · understanding 42 · provider + capabilities 52 · git 105.</p>
   <table id="mtable"></table>
   <div class="bars" id="bars"></div>
+  <h2 style="margin-top:18px">All six at 1366×768</h2>
+  <div class="gallery" id="gallery"></div>
   <p class="note">Screenshots for every layout at 1366×768 and 1920×1080, plus the open-popover states, live in <code>openspec/changes/agent-view-compact-header/screenshots/</code> and in the PR body.</p>
 </section>
 

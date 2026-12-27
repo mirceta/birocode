@@ -96,7 +96,32 @@ function renderPhone() {
   document.getElementById('desc').textContent = DESC[current] + ' Harder to reach: ' + HARDER[current] + '.';
   document.getElementById('plan').textContent = JSON.stringify(planHeader(current, ALL), null, 2);
   document.querySelectorAll('#picker button').forEach((b) => b.classList.toggle('on', b.dataset.l === current));
+  renderShots();
 }
+
+// Real screenshots (copied from openspec/changes/agent-view-compact-header/screenshots)
+const OPEN = {
+  toolbar: [['header-toolbar-1366-open-git.png', 'git chip open']],
+  collapsible: [['header-collapsible-1366-open-git.png', 'expanded']],
+  rail: [['header-rail-1366-open-ask.png', '🧠 open'], ['header-rail-1366-open-git.png', 'git open']],
+  merged: [['header-merged-1366-open-apps.png', 'Local apps ▾ open'], ['header-merged-1366-open-ask.png', '🧠 ▾ open'], ['header-merged-1366-open-git.png', 'git chip open']],
+};
+const lightbox = el('div', 'lightbox'); const lbImg = el('img'); lightbox.appendChild(lbImg); document.body.appendChild(lightbox);
+lightbox.onclick = () => lightbox.classList.remove('on');
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') lightbox.classList.remove('on'); });
+const fig = (file, caption) => {
+  const f = el('figure'); const img = el('img'); img.src = './img/header/' + file; img.alt = caption; img.loading = 'lazy';
+  img.onclick = () => { lbImg.src = img.src; lightbox.classList.add('on'); };
+  f.appendChild(img); const c = el('figcaption'); c.innerHTML = caption; f.appendChild(c); return f;
+};
+function renderShots() {
+  const box = document.getElementById('shots'); box.innerHTML = '';
+  box.appendChild(fig(`${current}-1366.png`, `${NAMES[current]} · 1366×768 · header ${HEIGHT[current]} px`));
+  box.appendChild(fig(`${current}-1920.png`, `${NAMES[current]} · 1920×1080 · header ${HEIGHT[current]} px`));
+  (OPEN[current] || []).forEach(([file, cap]) => box.appendChild(fig(file, `${NAMES[current]} · 1366×768 · ${cap} (one click)`)));
+}
+const gallery = document.getElementById('gallery');
+LAYOUTS.forEach((l) => gallery.appendChild(fig(`${l}-1366.png`, `<b>${NAMES[l]}</b> · ${HEIGHT[l]} px · gained ${HEIGHT.classic - HEIGHT[l]} px`)));
 
 const picker = document.getElementById('picker');
 LAYOUTS.forEach((l) => { const b = el('button', null, NAMES[l]); b.dataset.l = l; b.onclick = () => { current = l; renderPhone(); }; picker.appendChild(b); });

@@ -55,3 +55,12 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 .steps li{margin-bottom:8px}
 pre{background:#f6f6f4;border:1px solid var(--line);border-radius:6px;padding:10px;font-size:12px;overflow:auto}
 table.plain td:first-child{font-weight:600;white-space:nowrap}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.shots figure,.gallery figure{margin:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fafaf8}
+.shots img,.gallery img{display:block;width:100%;height:auto;cursor:zoom-in}
+.shots figcaption,.gallery figcaption{padding:5px 8px;font-size:12px;color:var(--mute);border-top:1px solid var(--line)}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px;margin:10px 0}
+.gallery figcaption b{color:var(--ink)}
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;padding:20px;cursor:zoom-out;z-index:10}
+.lightbox.on{display:flex}
+.lightbox img{max-width:100%;max-height:100%;box-shadow:0 0 30px #000}
