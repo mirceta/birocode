@@ -2614,11 +2614,11 @@
    The chat toolbar and composer live inside .phone__screen, so they stay visible
    and usable; only the dock chrome above the screen is hidden. */
 .phone--chat-max > .phone__bar,
-.phone--chat-max > .phone__lanes,
-.phone--chat-max > .phone__apps,
-.phone--chat-max > .phone__git,
-.phone--chat-max > .phone__discover,
-.phone--chat-max > .phone__loop {
+.phone--chat-max > .phone__head,
+.phone--chat-max > .phone__loop,
+.phone--chat-max .phone__top > .phone__bar,
+.phone--chat-max .phone__top > .phone__loop,
+.phone--chat-max .phone__rail {
   display: none;
 }
 
@@ -3416,4 +3416,164 @@
 :root[data-theme='dark'] .phone[data-colored='true'] {
   --color-bg: color-mix(in srgb, var(--agent-color) 22%, #1b1a18);
   --color-surface: color-mix(in srgb, var(--agent-color) 14%, #262523);
+}
+
+
+/* ---- Agent-view header layouts (openspec agent-view-compact-header, fleet task e9e24b52) ----
+   The six sections above the chat render once each inside .phone__head; the layout class
+   only rearranges them. .phone__body is the row that holds the rail layout's vertical
+   toolbar beside the screen (and the screen alone in every other layout). */
+.phone__head { flex: 0 0 auto; display: flex; flex-direction: column; container-type: inline-size; }
+.phone__body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: row; }
+.phone__body > .phone__screen { flex: 1 1 auto; min-width: 0; }
+
+/* The picker and any dropdowns ride the lane row's right end. */
+.phone__lanes-tail { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; flex: 0 0 auto; }
+.phone__lanes--bare, .phone__apps--bare { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 0; border: 0; background: transparent; }
+.phone__lanes--bare .phone__lane { flex: 0 0 auto; min-height: 22px; padding: 0 9px; font-size: 11.5px; }
+.phone__apps--bare .phone__app { min-height: 22px; padding: 1px 8px; font-size: 11.5px; }
+.phone__discover--bare { padding: 0; border: 0; background: transparent; flex-direction: row; align-items: center; gap: 4px; }
+.phone__discover--bare .phone__discover-buttons, .phone__discover--bare .phone__understanding-row { gap: 4px; }
+.phone__discover--bare .phone__discover-btn { padding: 1px 7px; font-size: 11px; }
+.phone__discover--bare .phone__discover-msg { display: none; }
+.phone__providerwrap { display: flex; flex-direction: column; }
+.phone__providerwrap:not(.phone__providerwrap--bare) { padding: 0 8px; }
+.phone__providerwrap--bare .phone__provider { padding: 0; }
+.phone__providerwrap--bare .phone__provider-label { display: none; }
+.phone__providerwrap--bare .phone__provider-select { padding: 1px 4px; font-size: 11px; }
+
+/* Shared popover (HeadPopover): a chip that opens one section unchanged. */
+.head-pop { position: relative; display: inline-flex; align-items: center; }
+.head-pop__btn {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 1px 8px;
+  border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface);
+  color: var(--color-text-soft); font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis;
+}
+.head-pop__btn:hover:not(:disabled) { color: var(--color-text); background: var(--color-surface-hover, rgba(127, 127, 127, 0.1)); }
+.head-pop--open > .head-pop__btn { border-color: var(--color-accent); color: var(--color-accent); }
+.head-pop__badge { font-size: 10px; font-weight: 500; opacity: 0.8; }
+.head-pop__panel {
+  position: absolute; z-index: 30; min-width: 260px; max-width: min(560px, 92vw); max-height: 70vh; overflow: auto;
+  padding: 8px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); display: flex; flex-direction: column; gap: 6px;
+}
+.head-pop__panel--below { top: calc(100% + 4px); }
+.head-pop__panel--below.head-pop__panel--left { left: 0; }
+.head-pop__panel--below.head-pop__panel--right { right: 0; }
+.head-pop__panel--right { left: calc(100% + 4px); top: 0; }
+.head-pop__panel .phone__git, .head-pop__panel .phone__discover, .head-pop__panel .phone__apps, .head-pop__panel .phone__providerwrap { border: 0; padding: 0; background: transparent; }
+
+/* The layout picker: a tiny ⊞ and a radio list. */
+.head-picker .head-pop__btn { min-width: 24px; padding: 0 6px; font-size: 13px; line-height: 1; }
+.head-picker__panel { min-width: 300px; gap: 2px; }
+.head-picker__title { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-text-soft); padding: 2px 6px 6px; }
+.head-picker__opt { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 6px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--color-text); text-align: left; cursor: pointer; }
+.head-picker__opt:hover { background: var(--color-surface-hover, rgba(127, 127, 127, 0.1)); }
+.head-picker__opt--on { border-color: var(--color-accent); }
+.head-picker__name { font-size: 12.5px; font-weight: 600; }
+.head-picker__opt--on .head-picker__name { color: var(--color-accent); }
+.head-picker__desc { font-size: 11.5px; color: var(--color-text-soft); }
+
+/* b · columns: lanes on top, then two columns — apps + discover left, understanding + engine
+   + git right; one column again on a narrow dock. */
+.phone__head-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); border-bottom: 1px solid var(--color-border); }
+.phone__head-col { min-width: 0; display: flex; flex-direction: column; }
+.phone__head-col:first-child { border-right: 1px solid var(--color-border); }
+.phone__head-col > .phone__apps, .phone__head-col > .phone__discover, .phone__head-col > .phone__git, .phone__head-col > .phone__providerwrap { border-bottom: 0; padding-top: 4px; padding-bottom: 4px; }
+.phone__head-col > .phone__discover { padding-left: 8px; padding-right: 8px; }
+.phone__head-col > .phone__git { gap: 4px; }
+@container (max-width: 640px) {
+  .phone__head-cols { grid-template-columns: minmax(0, 1fr); }
+  .phone__head-col:first-child { border-right: 0; border-bottom: 1px solid var(--color-border); }
+}
+
+/* c · one toolbar: everything as chips on one wrapping line; the secondary sections inline on
+   a wide dock, behind the ⋯ menu on a narrow one. */
+.phone__toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 4px 8px; border-bottom: 1px solid var(--color-border); background: var(--color-surface); }
+.phone__toolbar-sep { width: 1px; height: 16px; background: var(--color-border); }
+.phone__toolbar .head-picker { margin-left: auto; }
+.phone__toolbar .phone__discover--bare .phone__discover-btn { font-size: 11px; }
+.phone__gitchip .head-pop__btn { font-family: var(--font-mono, ui-monospace, monospace); font-weight: 500; }
+
+/* d · collapsible: one thin summary line; the stack appears below it on demand. */
+.phone__summary { display: flex; align-items: center; gap: 6px; padding: 2px 8px; border-bottom: 1px solid var(--color-border); background: var(--color-surface); min-height: 26px; }
+.phone__summary-btn { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 2px 4px; border: 0; background: transparent; color: var(--color-text); font-size: 12px; text-align: left; cursor: pointer; overflow: hidden; }
+.phone__summary-btn:hover { color: var(--color-accent); }
+.phone__summary-caret { color: var(--color-text-soft); }
+.phone__summary-part { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phone__summary-part + .phone__summary-part::before { content: '·'; margin-right: 8px; color: var(--color-text-soft); }
+
+/* e · rail: the lane row stays on top; the rest is a 40px vertical toolbar beside the screen. */
+.phone__rail { flex: 0 0 40px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 4px; border-right: 1px solid var(--color-border); background: var(--color-surface); overflow: visible; }
+.phone__rail-group { display: flex; flex-direction: column; align-items: center; gap: 3px; padding-bottom: 6px; border-bottom: 1px solid var(--color-border); width: 100%; }
+.phone__rail-btn, .phone__rail-pop > .head-pop__btn { width: 30px; height: 28px; padding: 0; justify-content: center; border-radius: 8px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; flex-direction: column; line-height: 1; }
+.phone__rail-btn { border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text-soft); cursor: pointer; }
+.phone__rail-btn:hover:not(:disabled) { color: var(--color-text); background: var(--color-surface-hover, rgba(127, 127, 127, 0.1)); }
+.phone__rail-btn--on { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
+.phone__rail-pop > .head-pop__btn .head-pop__badge { font-size: 8.5px; }
+.phone__rail .head-pop__panel--right { min-width: 320px; }
+
+/* f · merged: dropdown chips for apps and understanding, the engine select and the git status
+   chip all on the lane row; the lane row wraps on a narrow dock. */
+.phone__head--merged .phone__lanes { flex-wrap: wrap; }
+.phone__head--merged .phone__lane { flex: 0 1 auto; padding: 0 14px; white-space: nowrap; }
+.phone__lanes-dd .head-pop__panel .phone__apps { flex-direction: column; align-items: stretch; }
+.phone__lanes-dd .head-pop__panel .phone__app { text-align: left; }
+
+/* Compact layouts fold the loop + briefing rows into the bar row (openspec
+   agent-view-compact-header): one 35 px row instead of three (35 + 30 + 19). The
+   loop / briefing popovers and the gate / error lines drop down over the header
+   instead of pushing it. Classic never renders .phone__top. */
+.phone__top {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  flex: 0 0 auto;
+  min-width: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.phone__top > .phone__bar {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  border-bottom: 0;
+}
+.phone__top > .phone__loop,
+.phone__top > .phone__brief {
+  position: static;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 0;
+  border-bottom: 0;
+  border-left: 1px solid var(--color-border);
+  padding-left: 8px;
+}
+.phone__top .phone__loop-row {
+  flex: 0 0 auto;
+}
+.phone__top .phone__loop-pop,
+.phone__top .phone__loop-msg {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 30;
+  width: min(560px, 100%);
+  box-sizing: border-box;
+  padding: 10px 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+}
+.phone__top .phone__loop-msg {
+  z-index: 31;
+  width: auto;
+  max-width: min(560px, 100%);
+  padding: 4px 10px;
+  border-radius: 0 0 8px 8px;
 }
