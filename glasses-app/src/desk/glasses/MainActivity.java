@@ -1,0 +1,139 @@
+package desk.glasses;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.speech.RecognizerIntent;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** One screen: is everything ready, set it up, recentre, text size, dictation. */
+public class MainActivity extends Activity {
+    static final String REPO = "c7a98bafdf4d433d990f870a0eda8725";
+    static final int BG = 0xFF0F1318, PANEL = 0xFF181E26, LINE = 0xFF2A3340, TX = 0xFFE6EBF1, MUT = 0xFF93A0B0, OK = 0xFF3FB97A, BAD = 0xFFD9605A, AMB = 0xFFE0A23A, BLUE = 0xFF4DA3FF;
+    final ExecutorService work = Executors.newSingleThreadExecutor();
+    final Handler ui = new Handler(Looper.getMainLooper());
+    Adb adb; Phone phone; SharedPreferences prefs;
+    LinearLayout checks, log; TextView banner; EditText baseField; boolean busy; boolean sendEnter;
+
+    int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+    GradientDrawable box(int fill, int stroke, int r) { GradientDrawable g = new GradientDrawable(); g.setColor(fill); g.setCornerRadius(dp(r)); if (stroke != 0) g.setStroke(dp(1), stroke); return g; }
+    TextView text(String s, int sp, int color, boolean bold) { TextView t = new TextView(this); t.setText(s); t.setTextSize(sp); t.setTextColor(color); if (bold) t.setTypeface(Typeface.DEFAULT_BOLD); return t; }
+    Button button(String s, int fill, View.OnClickListener l) { Button b = new Button(this); b.setText(s); b.setAllCaps(false); b.setTextSize(16); b.setTextColor(Color.WHITE); b.setBackground(box(fill, 0, 12)); b.setOnClickListener(l); b.setPadding(dp(10), dp(12), dp(10), dp(12)); return b; }
+    LinearLayout row(View... vs) { LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL); for (View v : vs) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1); p.setMargins(dp(3), dp(3), dp(3), dp(3)); r.addView(v, p); } return r; }
+    LinearLayout card(String title) { LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setBackground(box(PANEL, LINE, 14)); c.setPadding(dp(12), dp(10), dp(12), dp(12)); if (title != null) { TextView t = text(title, 13, MUT, true); t.setPadding(0, 0, 0, dp(6)); c.addView(t); } return c; }
+    void add(LinearLayout parent, View v) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); p.setMargins(0, dp(6), 0, dp(6)); parent.addView(v, p); }
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        prefs = getSharedPreferences("desk", MODE_PRIVATE);
+        adb = new Adb(getFilesDir(), "127.0.0.1", 5555); phone = new Phone(adb);
+        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(14), dp(40), dp(14), dp(30)); root.setBackgroundColor(BG);
+        root.addView(text("Glasses Desk", 26, TX, true));
+        root.addView(text("The harness on two screens in the glasses", 14, MUT, false));
+
+        banner = text("", 15, Color.WHITE, true); banner.setPadding(dp(12), dp(10), dp(12), dp(10)); banner.setVisibility(View.GONE); add(root, banner);
+
+        LinearLayout c1 = card("IS IT READY"); checks = new LinearLayout(this); checks.setOrientation(LinearLayout.VERTICAL); c1.addView(checks);
+        c1.addView(row(button("Check again", 0xFF24303D, v -> refresh()))); add(root, c1);
+
+        LinearLayout c2 = card("SET UP");
+        c2.addView(text("Glasses plugged in, lying as on a face or on your head. Keep them still while it runs.", 13, AMB, false));
+        c2.addView(row(button("▶  Set up the two screens", 0xFF238636, v -> runSetup())));
+        c2.addView(row(button("◎  Recentre", 0xFF1F4F7D, v -> job("Recentre", () -> { String e = phone.key("Recentre"); return e == null ? "Recentre pressed" : "!" + e; })), button("Fix pocket-xr settings", 0xFF24303D, v -> job("pocket-xr settings", () -> phone.fixSettings()))));
+        log = new LinearLayout(this); log.setOrientation(LinearLayout.VERTICAL); c2.addView(log); add(root, c2);
+
+        LinearLayout c3 = card("TEXT SIZE IN THE WINDOWS");
+        c3.addView(row(button("A −   smaller", 0xFF24303D, v -> job("Text size", () -> phone.zoom(-20, -1))), button("A +   bigger", 0xFF24303D, v -> job("Text size", () -> phone.zoom(20, -1)))));
+        c3.addView(text("Both windows. Smaller text shows more of the page.", 12, MUT, false)); add(root, c3);
+
+        LinearLayout c4 = card("DICTATE INSTEAD OF TYPING");
+        c4.addView(text("Click into a text box in the glasses first. What you say is put there.", 13, MUT, false));
+        c4.addView(row(button("🎤  Speak", 0xFF8B5CF6, v -> speak(false)), button("🎤  Speak + Enter", 0xFF6D28D9, v -> speak(true)))); add(root, c4);
+
+        LinearLayout c5 = card("HARNESS ADDRESS");
+        baseField = new EditText(this); baseField.setText(prefs.getString("base", "http://192.168.1.101:5099")); baseField.setTextColor(TX); baseField.setTextSize(15); baseField.setSingleLine(true); c5.addView(baseField);
+        c5.addView(row(button("Save", 0xFF24303D, v -> { prefs.edit().putString("base", base()).apply(); refresh(); }))); add(root, c5);
+
+        ScrollView sv = new ScrollView(this); sv.setBackgroundColor(BG); sv.addView(root); setContentView(sv);
+    }
+    String base() { String s = baseField.getText().toString().trim(); while (s.endsWith("/")) s = s.substring(0, s.length() - 1); return s; }
+
+    @Override protected void onResume() { super.onResume(); refresh(); ui.removeCallbacks(tick); ui.postDelayed(tick, 15000); }
+    @Override protected void onPause() { super.onPause(); ui.removeCallbacks(tick); }
+    final Runnable tick = new Runnable() { public void run() { if (!busy) refresh(); ui.postDelayed(this, 15000); } };
+
+    void check(List<String[]> out, String state, String label, String note) { out.add(new String[] { state, label, note }); }
+    /** The checks: read only, nothing is changed. */
+    void refresh() {
+        final String base = base();
+        work.execute(() -> {
+            List<String[]> c = new ArrayList<>(); String alarm = null;
+            String err = adb.connected() ? null : adb.connect();
+            if (err != null) { check(c, "fail", "This app can reach the phone's controls", err); show(c, null); return; }
+            check(c, "ok", "This app can reach the phone's controls", "connected");
+            int bat = phone.battery(); check(c, bat < 20 ? "fail" : bat < 40 ? "warn" : "ok", "Battery", bat + " %" + (bat < 40 ? " — the glasses draw from the phone" : ""));
+            Phone.Disp g = phone.glasses();
+            if (g == null) check(c, "warn", "Glasses", "not plugged in");
+            else if (g.w > 1920) { check(c, "fail", "Glasses", g.w + "×" + g.h + ": 3D or UltraWide is ON"); alarm = "⚠ The glasses are in 3D or UltraWide. That doubles the picture or makes it run away.\nOn the glasses: red button twice → Spatial Screen → UltraWide Mode off, and 3D Mode off."; }
+            else check(c, "ok", "Glasses", g.w + "×" + g.h + " (2D)");
+            int code = http(base + "/api/health");
+            check(c, code == 200 ? "ok" : "fail", "Harness reachable", code == 200 ? base : code == 403 ? "refused: this phone's address is not on the harness's guest list (harness → Guests)" : code == 0 ? "no answer from " + base + " (away from home this needs Tailscale)" : "answered " + code);
+            boolean sp = phone.spaceOpen(); List<Phone.Disp> ps = phone.panels();
+            check(c, sp ? "ok" : "warn", "pocket-xr Space", sp ? "open, " + ps.size() + " window(s)" : "closed" + (ps.isEmpty() ? "" : " (" + ps.size() + " window(s) kept)"));
+            show(c, alarm);
+        });
+    }
+    int http(String u) { try { HttpURLConnection h = (HttpURLConnection) new URL(u).openConnection(); h.setConnectTimeout(3500); h.setReadTimeout(3500); int code = h.getResponseCode(); h.disconnect(); return code; } catch (Exception e) { return 0; } }
+    void show(List<String[]> c, String alarm) {
+        ui.post(() -> {
+            checks.removeAllViews();
+            for (String[] x : c) { TextView t = text(("ok".equals(x[0]) ? "✓  " : "fail".equals(x[0]) ? "✗  " : "!  ") + x[1] + "\n     " + x[2], 14, "ok".equals(x[0]) ? OK : "fail".equals(x[0]) ? BAD : AMB, false); t.setPadding(0, dp(3), 0, dp(3)); checks.addView(t); }
+            if (alarm == null) banner.setVisibility(View.GONE); else { banner.setText(alarm); banner.setBackground(box(0xFF7F1D1D, BAD, 12)); banner.setVisibility(View.VISIBLE); }
+        });
+    }
+    void line(String state, String s) { ui.post(() -> { TextView t = text(("ok".equals(state) ? "✓  " : "fail".equals(state) ? "✗  " : "warn".equals(state) ? "!  " : "run".equals(state) ? "…  " : "→  ") + s, 14, "ok".equals(state) ? OK : "fail".equals(state) ? BAD : "warn".equals(state) ? AMB : "info".equals(state) ? BLUE : MUT, "info".equals(state) || "fail".equals(state)); t.setPadding(0, dp(3), 0, dp(3)); log.addView(t); }); }
+
+    interface Job { String run(); }
+    void job(String name, Job j) { if (busy) return; busy = true; ui.post(() -> log.removeAllViews()); line("run", name + "…"); work.execute(() -> { String r; try { r = j.run(); } catch (Exception e) { r = "!" + e; } if (r == null) r = "done"; line(r.startsWith("!") ? "fail" : "ok", r.replace("!", "")); busy = false; bringBack(); }); }
+    void runSetup() { if (busy) return; busy = true; log.removeAllViews(); final String base = base(); work.execute(() -> { try { phone.setup(base, REPO, this::line); } catch (Exception e) { line("fail", String.valueOf(e)); } busy = false; bringBack(); refresh(); }); }
+    /** The set-up puts pocket-xr in front on the phone; when it is over this app comes back so the result is on the screen. */
+    void bringBack() { ui.postDelayed(() -> { Intent i = new Intent(this, MainActivity.class); i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_NEW_TASK); try { startActivity(i); } catch (Exception ignored) { } work.execute(() -> phone.sh("am start --display 0 -n desk.glasses/.MainActivity >/dev/null 2>&1")); }, 400); }
+
+    void speak(boolean enter) {
+        sendEnter = enter;
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH); i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM); i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak. It goes into the window in the glasses.");
+        try { startActivityForResult(i, 7); } catch (Exception e) { log.removeAllViews(); line("fail", "No speech recognition on this phone (the Google app provides it)."); }
+    }
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != 7 || res != RESULT_OK || data == null) return;
+        ArrayList<String> r = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS); if (r == null || r.isEmpty()) return;
+        final String said = r.get(0); final boolean enter = sendEnter;
+        boolean plain = said.matches("[\\x20-\\x7E]*");
+        if (!plain) ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("dictated", said));
+        log.removeAllViews(); line("info", "“" + said + "”");
+        job("Typing it", () -> phone.type(said, enter, !plain));
+    }
+}
