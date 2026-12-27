@@ -117,7 +117,7 @@ export const SEQUENCES = {
         instruction: 'The harness only answers addresses on its guest list. Open the harness → Guests tab and add the phone\'s address shown below. The cockpit does not change the guest list. It goes on by itself once the phone gets an answer.' },
       { id: 'mirroring', by: 'auto', label: 'Projection mode = Mirroring (Honor\'s desktop mode owns the glasses otherwise)', run: 'mirroring' },
       { id: 'installed', by: 'auto', label: 'pocket-xr installed on the phone', run: 'pocketxrInstalled' },
-      { id: 'pxr3d', by: 'auto', label: 'pocket-xr\'s own 3D off ("3D: windows at real depth"): with it on, pocket-xr switches the glasses to 3D at every plug-in', run: 'pxr3dOff' },
+      { id: 'pxr3d', by: 'auto', label: 'pocket-xr\'s settings that break the desk, both off: its own 3D (it turns the glasses\' 3D back on at every plug-in) and "Recenter follows head tilt" (a recentre while the glasses point down makes the screens roll when you turn your head)', run: 'pxr3dOff' },
       { id: 'fresh', by: 'auto', warn: 'GLASSES: from here until both screens are up, keep them on your head (or level and still on the table, right way up). The next steps restart pocket-xr\'s head tracking.', label: 'A clean start: the Space and its windows closed, old harness tabs closed', run: 'freshDesk' },
       { id: 'size', by: 'auto', label: 'Screen size (chosen under "How big"; 250 % = pocket-xr\'s largest window, brought closer), set before the windows open', run: 'deskSize' },
       { id: 'helper', by: 'auto', warn: 'GLASSES: hold still for five seconds. pocket-xr measures the sensor\'s drift while nothing moves.', label: 'pocket-xr\'s helper started from this PC', run: 'helper' },

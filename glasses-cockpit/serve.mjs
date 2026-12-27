@@ -545,28 +545,47 @@ async function arrangeWindows(label = 'Side by side') {
  * glasses for their 3D mode on every plug-in, and a flat 1920×1080 picture then reaches each eye as a different half
  * (27 Dec: "3D keeps coming back"). Read and set through the phone's settings screen, by label.
  */
-async function pocketxr3dOff() {
-  const label = '3D: windows at real depth';
+/** A switch in pocket-xr's settings (the phone screen), found by its label, optionally inside a group; set to `want`. */
+async function pocketxrSetting(label, want, group = null) {
   await sh(`input -d 0 keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; am start --display 0 -a ${POCKETXR.settingsAction} -n ${POCKETXR.pkg}/.MainActivity >/dev/null 2>&1`); await pause(2500);
   const edge = async (from, to, ms = 450) => { await sh(`input -d 0 swipe 25 ${from} 25 ${to} ${ms}`); await pause(900); };   // along the edge: never across a slider
-  const row = (nodes) => { const l = nodes.find((n) => (n.text || n.desc) === label); if (!l) return null; const y = l.center[1]; const box = nodes.find((n) => n.checkable && n.bounds[1] <= y && y <= n.bounds[3]); return box && y > 300 && y < 2100 ? box : null; };
+  const onScreen = (n) => n.center[1] > 300 && n.center[1] < 2100;
+  const row = (nodes) => { const l = nodes.find((n) => (n.text || n.desc) === label && onScreen(n)); if (!l) return null; const y = l.center[1]; return nodes.find((n) => n.checkable && n.bounds[1] <= y && y <= n.bounds[3]) || null; };
   const back = () => sh(`am start --display 0 -n ${POCKETXR.pkg}/.MainActivity >/dev/null 2>&1`);
+  const top = async () => { for (let i = 0; i < 5; i++) await sh('input -d 0 swipe 25 700 25 2000 250'); await pause(900); };
   let nodes = await uiDump(), r = row(nodes);
-  if (!r) {   // not on the Spatial windows screen yet: to the top of the settings, open that group
-    for (let i = 0; i < 5; i++) await sh('input -d 0 swipe 25 700 25 2000 250');
-    await pause(900); nodes = await uiDump();
-    let group = null;
-    for (let i = 0; i < 12 && !group; i++) { group = nodes.find((n) => (n.text || n.desc || '').startsWith('Spatial windows') && n.center[1] > 300 && n.center[1] < 2100); if (!group) { await edge(1700, 800); nodes = await uiDump(); } }
-    if (!group) { await back(); return { ok: false, error: 'no "Spatial windows" group in pocket-xr\'s settings (did an update rename it?)', seen: nodes.map((n) => n.text || n.desc).filter(Boolean).slice(0, 14) }; }
-    await tapAt(group.center); await pause(1800);
-    for (let i = 0; i < 12 && !r; i++) { nodes = await uiDump(); r = row(nodes); if (!r) await edge(1700, 1100); }
+  if (!r) {
+    // a sub-screen left open from before: its Back key leads to the main list
+    const bk = nodes.find((n) => (n.text || n.desc) === 'Back' && n.center[1] < 400); if (bk && !group) { await tapAt(bk.center); await pause(1500); }
+    await top(); nodes = await uiDump();
+    if (group) {
+      let g = null;
+      for (let i = 0; i < 12 && !g; i++) { g = nodes.find((n) => (n.text || n.desc || '').startsWith(group) && onScreen(n)); if (!g) { await edge(1700, 800); nodes = await uiDump(); } }
+      if (!g) { await back(); return { ok: false, error: `no "${group}" group in pocket-xr's settings (did an update rename it?)`, seen: nodes.map((n) => n.text || n.desc).filter(Boolean).slice(0, 14) }; }
+      await tapAt(g.center); await pause(1800); nodes = await uiDump();
+    }
+    for (let i = 0; i < 14 && !(r = row(nodes)); i++) { await edge(1700, 1100); nodes = await uiDump(); }
   }
-  if (!r) { await back(); return { ok: false, error: `no "${label}" switch in pocket-xr's Spatial windows settings`, seen: nodes.map((n) => n.text || n.desc).filter(Boolean).slice(0, 14) }; }
-  if (!r.checked) { await back(); return { ok: true, out: 'pocket-xr\'s own 3D was already off' }; }
+  if (!r) { await back(); return { ok: false, error: `no "${label}" switch in pocket-xr's settings`, seen: nodes.map((n) => n.text || n.desc).filter(Boolean).slice(0, 14) }; }
+  if (r.checked === want) { await back(); return { ok: true, changed: false, out: `"${label}" was already ${want ? 'on' : 'off'}` }; }
   await tapAt(r.center); await pause(1800);
   const after = row(await uiDump());
   await back();
-  return after && !after.checked ? { ok: true, out: 'pocket-xr\'s own 3D was ON: switched off (it would have turned the glasses\' 3D back on at the next plug-in)' } : { ok: false, error: 'the switch did not turn off' };
+  return after && after.checked === want ? { ok: true, changed: true, out: `"${label}" was ${want ? 'off' : 'on'}: switched ${want ? 'on' : 'off'}` } : { ok: false, error: `"${label}" did not switch ${want ? 'on' : 'off'}` };
+}
+/**
+ * The two pocket-xr settings that broke the desk on 27 Dec, both set off:
+ * - "3D: windows at real depth": with it on, pocket-xr asks the glasses for 3D at every plug-in ("3D keeps coming back").
+ * - "Recenter follows head tilt": with it on, a recentre while the glasses point down (lying on the desk, hanging, being put
+ *   on) makes "ahead" the floor (log: "straight ahead 89 deg below the horizon"), and then a head turn ROLLS the windows.
+ *   Off, a recentre always puts the windows on the horizon, whichever way the glasses were tilted.
+ */
+async function pocketxr3dOff() { return pocketxrSetting('3D: windows at real depth', false, 'Spatial windows'); }
+async function pocketxrSteadySettings() {
+  const a = await pocketxrSetting('3D: windows at real depth', false, 'Spatial windows');
+  const b = await pocketxrSetting('Recenter follows head tilt', false);
+  const said = [a, b].map((r) => r.out || r.error).join(' · ');
+  return a.ok && b.ok ? { ok: true, out: said, changed: !!(a.changed || b.changed) } : { ok: false, error: said };
 }
 /** A Menu slider set to a VALUE (size in %, distance in m): read it, then one tap at the place of that value. */
 async function menuSliderTo(what, want) {
@@ -720,7 +739,7 @@ const setupActions = {
     const head = `screens ${plan.scale} % = pocket-xr size ${plan.size} % at ${plan.distance} m`;
     return bad.length ? { ok: false, note: `${head} — ${bad.join(' · ')}` } : { ok: true, note: `${head} · ${said.join(' · ')}` };
   },
-  async pxr3dOff() { const r = await pocketxr3dOff(); return r.ok ? { ok: true, note: r.out } : { ok: false, note: r.error }; },
+  async pxr3dOff() { const r = await pocketxrSteadySettings(); return r.ok ? { ok: true, note: r.out } : { ok: false, note: r.error }; },
   async arrange() { const r = await arrangeWindows('Side by side'); return r.ok ? { ok: true, note: r.out } : { ok: false, note: r.error }; },
   // The glasses' own settings cannot be read. The Operator's "Done" is remembered for 12 hours, until the glasses are unplugged
   // or report 3840 wide (their 3D / Ultrawide), so he is not asked on every run.
@@ -841,7 +860,7 @@ createServer(async (req, res) => {
     if (p === '/api/state' && req.method === 'GET') return json(res, 200, await state());
     if (p === '/api/desk' && req.method === 'GET') { const f = await deskFacts(); const checks = deskPreflights(f); const pages = f.devtools ? await deskPages().catch(() => null) : null; return json(res, 200, { at: new Date().toISOString(), settings: deskSettings(), sizes: SIZES, route: f.route, urls: deskUrls(f.route.base, SELF_REPO), checks, summary: summarizeDesk(checks), pages: pages?.ok ? pages.pages : [] }); }
     if (p === '/api/desk/size' && req.method === 'POST') { if (!acts(req, res)) return; const b = await readBody(req); const size = SIZES[String(b.size)]; if (size === undefined) return json(res, 400, { error: 'size: both | big | full | huge' }); const s = saveDesk({ size }); appendLog({ task: 'desk', what: `screen size choice: ${size || 'left as it is'} (applies when the windows are rebuilt: Start over)`, result: 'note' }); return json(res, 200, { ok: true, note: size ? `${size} % — press Start over to rebuild the two screens at this size` : 'the cockpit will leave size and distance alone', settings: s }); }
-    if (p === '/api/pocketxr/3doff' && req.method === 'POST') { if (!acts(req, res)) return; const r = await pocketxr3dOff(); appendLog({ task: 'desk', what: `pocket-xr's own 3D: ${r.out || r.error}`, result: r.ok ? 'pass' : 'fail' }); return json(res, 200, r); }
+    if (p === '/api/pocketxr/3doff' && req.method === 'POST') { if (!acts(req, res)) return; const r = await pocketxrSteadySettings(); appendLog({ task: 'desk', what: `pocket-xr's settings: ${r.out || r.error}`, result: r.ok ? 'pass' : 'fail' }); return json(res, 200, r); }
     if (p === '/api/desk/open' && req.method === 'POST') { if (!acts(req, res)) return; const b = await readBody(req); const r = await openHarnessPage(Number(b.screen) || 1, { swap: !!b.swap }); appendLog({ task: 'desk', what: `open harness page on screen ${b.screen}${b.swap ? ' (swapped)' : ''}: ${r.note || r.error}`, result: r.ok ? 'pass' : 'fail' }); return json(res, 200, r); }
     if (p === '/api/log' && req.method === 'GET') return json(res, 200, readLog());
     if (p === '/api/log' && req.method === 'POST') { if (!acts(req, res)) return; const b = await readBody(req); return json(res, 200, appendLog({ task: String(b.task || ''), what: String(b.what || ''), result: String(b.result || 'note'), note: String(b.note || '') })); }
