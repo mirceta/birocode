@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        try { startForegroundService(new android.content.Intent(this, KeepAlive.class)); } catch (Throwable e) { android.util.Log.e("GlassesDesk", "keep-alive failed", e); }
         prefs = getSharedPreferences("desk", MODE_PRIVATE);
         adb = new Adb(getFilesDir(), "127.0.0.1", 5555); phone = new Phone(adb);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(14), dp(40), dp(14), dp(30)); root.setBackgroundColor(BG);
@@ -61,7 +62,7 @@ public class MainActivity extends Activity {
         LinearLayout c2 = card("SET UP");
         c2.addView(text("Glasses plugged in, lying as on a face or on your head. Keep them still while it runs.", 13, AMB, false));
         c2.addView(row(button("▶  Set up the two screens", 0xFF238636, v -> runSetup())));
-        c2.addView(row(button("◎  Recentre", 0xFF1F4F7D, v -> job("Recentre", () -> { String e = phone.key("Recentre"); return e == null ? "Recentre pressed" : "!" + e; })), button("Fix pocket-xr settings", 0xFF24303D, v -> job("pocket-xr settings", () -> phone.fixSettings()))));
+        c2.addView(row(button("◎  Recentre", 0xFF1F4F7D, v -> worker("recentre")), button("Fix pocket-xr settings", 0xFF24303D, v -> worker("settings"))));
         log = new LinearLayout(this); log.setOrientation(LinearLayout.VERTICAL); c2.addView(log); add(root, c2);
 
         LinearLayout c3 = card("TEXT SIZE IN THE WINDOWS");
@@ -88,7 +89,7 @@ public class MainActivity extends Activity {
     /** The checks: read only, nothing is changed. */
     void refresh() {
         final String base = base();
-        work.execute(() -> {
+        work.execute(() -> { try {
             List<String[]> c = new ArrayList<>(); String alarm = null;
             String err = adb.connected() ? null : adb.connect();
             if (err != null) { check(c, "fail", "This app can reach the phone's controls", err); show(c, null); return; }
@@ -103,7 +104,7 @@ public class MainActivity extends Activity {
             boolean sp = phone.spaceOpen(); List<Phone.Disp> ps = phone.panels();
             check(c, sp ? "ok" : "warn", "pocket-xr Space", sp ? "open, " + ps.size() + " window(s)" : "closed" + (ps.isEmpty() ? "" : " (" + ps.size() + " window(s) kept)"));
             show(c, alarm);
-        });
+        } catch (Throwable e) { android.util.Log.e("GlassesDesk", "checks failed", e); } });
     }
     int http(String u) { try { HttpURLConnection h = (HttpURLConnection) new URL(u).openConnection(); h.setConnectTimeout(3500); h.setReadTimeout(3500); int code = h.getResponseCode(); h.disconnect(); return code; } catch (Exception e) { return 0; } }
     void show(List<String[]> c, String alarm) {
@@ -113,13 +114,40 @@ public class MainActivity extends Activity {
             if (alarm == null) banner.setVisibility(View.GONE); else { banner.setText(alarm); banner.setBackground(box(0xFF7F1D1D, BAD, 12)); banner.setVisibility(View.VISIBLE); }
         });
     }
-    void line(String state, String s) { ui.post(() -> { TextView t = text(("ok".equals(state) ? "✓  " : "fail".equals(state) ? "✗  " : "warn".equals(state) ? "!  " : "run".equals(state) ? "…  " : "→  ") + s, 14, "ok".equals(state) ? OK : "fail".equals(state) ? BAD : "warn".equals(state) ? AMB : "info".equals(state) ? BLUE : MUT, "info".equals(state) || "fail".equals(state)); t.setPadding(0, dp(3), 0, dp(3)); log.addView(t); }); }
+    void line(String state, String s) { android.util.Log.i("GlassesDesk", state + ": " + s); ui.post(() -> { TextView t = text(("ok".equals(state) ? "✓  " : "fail".equals(state) ? "✗  " : "warn".equals(state) ? "!  " : "run".equals(state) ? "…  " : "→  ") + s, 14, "ok".equals(state) ? OK : "fail".equals(state) ? BAD : "warn".equals(state) ? AMB : "info".equals(state) ? BLUE : MUT, "info".equals(state) || "fail".equals(state)); t.setPadding(0, dp(3), 0, dp(3)); log.addView(t); }); }
 
     interface Job { String run(); }
-    void job(String name, Job j) { if (busy) return; busy = true; ui.post(() -> log.removeAllViews()); line("run", name + "…"); work.execute(() -> { String r; try { r = j.run(); } catch (Exception e) { r = "!" + e; } if (r == null) r = "done"; line(r.startsWith("!") ? "fail" : "ok", r.replace("!", "")); busy = false; bringBack(); }); }
-    void runSetup() { if (busy) return; busy = true; log.removeAllViews(); final String base = base(); work.execute(() -> { try { phone.setup(base, REPO, this::line); } catch (Exception e) { line("fail", String.valueOf(e)); } busy = false; bringBack(); refresh(); }); }
-    /** The set-up puts pocket-xr in front on the phone; when it is over this app comes back so the result is on the screen. */
-    void bringBack() { ui.postDelayed(() -> { Intent i = new Intent(this, MainActivity.class); i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_NEW_TASK); try { startActivity(i); } catch (Exception ignored) { } work.execute(() -> phone.sh("am start --display 0 -n desk.glasses/.MainActivity >/dev/null 2>&1")); }, 400); }
+    void job(String name, Job j) { if (busy) return; busy = true; ui.post(() -> log.removeAllViews()); line("run", name + "…"); work.execute(() -> { String r; android.util.Log.i("GlassesDesk", "job start: " + name); try { r = j.run(); } catch (Throwable e) { android.util.Log.e("GlassesDesk", "job failed", e); r = "!" + e; } android.util.Log.i("GlassesDesk", "job end: " + name + " -> " + r); if (r == null) r = "done"; line(r.startsWith("!") ? "fail" : "ok", r.replace("!", "")); busy = false; }); }
+    void runSetup() { worker("setup", base(), REPO); }
+
+    // ---- jobs that put another app in front run outside this app (see Worker): the phone freezes this app while it is covered ----
+    static final String WLOG = "/data/local/tmp/glassesdesk.log";
+    int shown;
+    void worker(String... args) {
+        if (busy) return; busy = true; log.removeAllViews(); shown = 0;
+        StringBuilder a = new StringBuilder(); for (String x : args) a.append(" '").append(x.replace("'", "")).append("'");
+        work.execute(() -> {
+            String r = adb.sh("APK=$(pm path desk.glasses | head -1 | cut -d: -f2); pkill -f '^glassesdesk_worker'; : >" + WLOG + "; nohup setsid app_process -Djava.class.path=$APK /system/bin --nice-name=glassesdesk_worker desk.glasses.Worker" + a + " </dev/null >" + WLOG + " 2>&1 & echo $! >" + WLOG + ".pid; i=0; while [ $i -lt 60 ] && [ ! -s " + WLOG + " ]; do sleep 0.1; i=$((i+1)); done; echo started", 15000);
+            android.util.Log.i("GlassesDesk", "worker" + a + " -> " + r);
+            if (!r.contains("started")) { line("fail", "Could not start: " + adb.state); busy = false; return; }
+            ui.postDelayed(this::tail, 800);
+        });
+    }
+    void tail() {
+        work.execute(() -> {
+            String s = adb.sh("cat " + WLOG + "; kill -0 $(cat " + WLOG + ".pid) 2>/dev/null || printf '\\ndead\\t\\n'", 8000);
+            String[] ls = s.isEmpty() ? new String[0] : s.split("\n"); boolean done = false; String junk = "";
+            for (int i = 0; i < ls.length; i++) {
+                String[] p = ls[i].split("\t", 2);
+                if (p.length < 2 && !ls[i].startsWith("dead")) { if (!ls[i].trim().isEmpty()) junk = ls[i].trim(); continue; }
+                if ("end".equals(p[0])) { done = true; break; }
+                if ("dead".equals(p[0])) { if (i >= shown) line("fail", "It stopped before it finished" + (junk.isEmpty() ? "." : ": " + junk)); done = true; break; }
+                if (i >= shown) line(p[0], p[1]);
+            }
+            shown = ls.length;
+            if (done) { busy = false; refresh(); } else ui.postDelayed(this::tail, 1000);
+        });
+    }
 
     void speak(boolean enter) {
         sendEnter = enter;

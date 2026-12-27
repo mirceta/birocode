@@ -24,7 +24,7 @@ import java.util.Base64;
  * A small ADB client: this app talks to the phone's OWN debugging service (127.0.0.1:5555) and so gets the same shell
  * the PC cockpit has. One connection, one shell command at a time. The phone asks once whether to trust this app's key.
  */
-public final class Adb {
+public final class Adb implements Phone.Shell {
     private static final int CNXN = 0x4e584e43, AUTH = 0x48545541, OPEN = 0x4e45504f, OKAY = 0x59414b4f, CLSE = 0x45534c43, WRTE = 0x45545257;
     private static final byte[] SHA1_PREFIX = { 0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2b, 0x0e, 0x03, 0x02, 0x1a, 0x05, 0x00, 0x04, 0x14 };
 

@@ -11,15 +11,17 @@ import java.util.regex.Pattern;
  */
 public final class Phone {
     public static final String PXR = "com.hayeco.flipspaces", CHROME = "com.android.chrome", HELPER = "pocketxr_helper";
-    public final Adb adb;
-    public Phone(Adb adb) { this.adb = adb; }
+    /** How a command reaches the phone's shell: over the app's own ADB link, or directly when run as the worker. */
+    public interface Shell { String sh(String cmd, int timeoutMs); }
+    public final Shell adb;
+    public Phone(Shell shell) { this.adb = shell; }
 
     public interface Log { void line(String state, String text); }   // state: ok | fail | warn | run | info
 
     public static final class Node { String text = "", desc = ""; boolean checkable, checked; int x1, y1, x2, y2; int cx() { return (x1 + x2) / 2; } int cy() { return (y1 + y2) / 2; } String label() { return text.isEmpty() ? desc : text; } }
     public static final class Disp { public String name; public int id; public int w, h; }
 
-    public String sh(String c) { return adb.sh(c); }
+    public String sh(String c) { return adb.sh(c, 25000); }
     static void pause(int ms) { try { Thread.sleep(ms); } catch (InterruptedException ignored) { } }
     void tap(int x, int y) { sh("input -d 0 tap " + x + " " + y); }
     void tap(Node n) { tap(n.cx(), n.cy()); }
@@ -30,8 +32,9 @@ public final class Phone {
     /** The phone's own screen (display 0) as uiautomator sees it. */
     public List<Node> nodes() {
         String xml = adb.sh("uiautomator dump --windows /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml", 30000);
-        Matcher d0 = Pattern.compile("<display id=\"0\">([\\s\\S]*?)</display>").matcher(xml);
-        if (d0.find()) xml = d0.group(1);
+        // by position, not by a regex over the whole dump: Android's regex engine overflows its stack on a lazy match this long
+        int a0 = xml.indexOf("<display id=\"0\">"); if (a0 >= 0) { int e0 = xml.indexOf("</display>", a0); xml = xml.substring(a0, e0 > a0 ? e0 : xml.length()); }
+        android.util.Log.i("GlassesDesk", "ui dump " + xml.length() + " chars");
         List<Node> out = new ArrayList<>();
         Matcher m = Pattern.compile("<node\\b[^>]*>").matcher(xml);
         Pattern bp = Pattern.compile("bounds=\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\"");
