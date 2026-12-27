@@ -16,6 +16,11 @@ public sealed record PeerAgent(
     string Machine, bool Self, string RepoId, string Name, string Handle, string? RemoteUrl, string Branch, bool Dirty,
     string Availability, string? ClaimedReason, string LastActor, long? RunningSince, bool Managed, string? Note = null);
 
+/// <summary>What the Babysitter last saw an agent doing: its state word, one-line note and since when.</summary>
+public sealed record PeerState(string Machine, string RepoId, string State, string? Note, long? Since);
+/// <summary>The Babysitter's last report in my_peers' terms.</summary>
+public sealed record PeerStates(long At, IReadOnlyList<PeerState> States);
+
 public sealed partial class RepoAgentToolbox
 {
     /// <summary>The availability as the agent reads it: the arch's word, plus the reason when claimed
@@ -73,6 +78,11 @@ public sealed partial class RepoAgentToolbox
         var myRemote = me?.RemoteUrl ?? machines.Where(m => m.Self).SelectMany(m => m.Repos).FirstOrDefault(r => r.RepoId == repoId)?.RemoteUrl;
         var myHandle = me?.Handle ?? myRepo?.Handle;
         var myName = me?.Name ?? myRepo?.Name;
+        // What each agent is doing, from the Babysitter's stored report (no prompt, no call).
+        PeerStates? seen = null;
+        try { seen = env.PeerStates?.Invoke(); } catch { /* the directory still answers without states */ }
+        var states = new Dictionary<string, PeerState>(StringComparer.OrdinalIgnoreCase);
+        foreach (var s in seen?.States ?? Array.Empty<PeerState>()) states[$"{s.Machine}|{s.RepoId}"] = s;
         var filter = (repoFilter ?? "").Trim().ToLowerInvariant();
         bool Matches(PeerAgent a) => filter.Length == 0 || a.Name.ToLowerInvariant().Contains(filter) || a.Handle.ToLowerInvariant().Contains(filter) || HandleBase(a.Handle) == HandleBase(filter);
 
@@ -85,11 +95,14 @@ public sealed partial class RepoAgentToolbox
             {
                 var you = m.Self && a.RepoId == repoId;
                 var same = SameRepo(a, myRemote, myHandle, myName);
+                states.TryGetValue($"{a.Machine}|{a.RepoId}", out var st);
                 return new
                 {
                     machine = a.Machine, self = m.Self, you, repoId = a.RepoId, name = a.Name, handle = a.Handle, remoteUrl = a.RemoteUrl,
                     branch = a.Branch, dirty = a.Dirty, availability = AvailabilityWord(a.Availability, a.ClaimedReason), lastActor = a.LastActor,
                     runningSince = a.RunningSince, running = a.RunningSince is not null, managed = a.Managed,
+                    // The Babysitter's word for what it is doing (null = the report does not cover it).
+                    state = st?.State, stateNote = st?.Note, stateSince = st?.Since,
                     sameRepo = same,
                     // A branch / PR can only be handed to the same repo; the arch reaches it only when managed, the machine accepts sends and this hub may send.
                     handoffTarget = same && !you && m.Reachable && a.Managed && m.AcceptsSends && m.SendsAllowed,
@@ -109,7 +122,9 @@ public sealed partial class RepoAgentToolbox
             + ". Same repo as you (the only valid targets for a branch or PR handoff): "
             + (sameRepo.Count == 0 ? "NONE — no other agent of your repo exists in the fleet; to hand a branch to another machine, ask the Operator (via request_arch) to register your repo there" + (machinesWithoutMyRepo.Count > 0 ? $" (machines without it: {string.Join(", ", machinesWithoutMyRepo)})" : "") + "."
                : string.Join(", ", sameRepo.Select(a => $"{a.machine}/{a.handle} ({a.availability}{(a.handoffTarget ? "" : ", not reachable by the arch")})")) + ".")
-            + " A question about a MACHINE can go to any agent on it. Name the recipient in your request_arch.";
+            + " A question about a MACHINE can go to any agent on it. Name the recipient in your request_arch."
+            + (seen is null ? " What each agent is doing (state) is not known: the Babysitter has made no report on this harness."
+               : $" state = what the Babysitter last saw each agent doing, {Math.Max(0, (_now() - seen.At) / 60000)} min ago (working | question | error | capped | waiting-send | stuck | finished | idle): a stuck or question agent will not pick up a brief soon.");
         return new ToolOutcome(true, "ok", detail, new
         {
             you = new { machine = machines.FirstOrDefault(m => m.Self)?.Machine, repoId, handle = myHandle, name = myName, remoteUrl = myRemote },
@@ -118,6 +133,7 @@ public sealed partial class RepoAgentToolbox
             handoffTargets = targets.Select(a => $"{a.machine}/{a.handle}").ToList(),
             machinesWithoutYourRepo = machinesWithoutMyRepo,
             notAnswering = dark,
+            statesAt = seen?.At,
         });
     }
 

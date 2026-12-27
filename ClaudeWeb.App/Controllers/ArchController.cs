@@ -683,9 +683,43 @@ public class ArchController : ControllerBase
         return Ok(_arch.AgentRequestsView());
     }
 
+    /// <summary>What waits for the Operator, for the approve card in an agent's chat (openspec
+    /// send-as-written): pending requests, and approved send-as-written ones still on their way. One
+    /// cheap read for every chat on a page — no peer is pulled for it.</summary>
+    [HttpGet("requests/open")]
+    public IActionResult OpenRequests()
+    {
+        _logger.CountRequest();
+        return Ok(_arch.OpenAgentRequestsView());
+    }
+
+    public sealed record AutoSendBody(bool? Enabled = null, int? MaxPerHour = null);
+
+    /// <summary>The approval switch (openspec send-as-written): on = briefs between agents in scope go
+    /// without the Operator's approval, within the cap. Gated like every arch action.</summary>
+    [HttpPost("requests/auto-send")]
+    public IActionResult SetAutoSend([FromBody] AutoSendBody? body)
+    {
+        _logger.CountRequest();
+        if (body?.Enabled is null && body?.MaxPerHour is null) return BadRequest(new { error = "enabled (true|false) or maxPerHour is required" });
+        if (body.Enabled == true && GateClosed() is { } closed) return closed;
+        var o = _arch.SetAutoSend(body.Enabled, body.MaxPerHour, "operator");
+        if (!o.Ok) return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = o.Detail });
+        return Ok(new { ok = true, status = o.Status, detail = o.Detail, autoSend = o.Data });
+    }
+
+    /// <summary>The message log (openspec send-as-written): every message that went between agents
+    /// through this hub. Read-only; built from what the hub already records.</summary>
+    [HttpGet("traffic")]
+    public IActionResult Traffic([FromQuery] int limit = 400)
+    {
+        _logger.CountRequest();
+        return Ok(_arch.TrafficView(limit));
+    }
+
     /// <summary>Approve: the request is posted into the Operator-facing arch conversation (now, or on
     /// the next engine tick when the arch is mid-turn). Gated like a send — it starts an arch turn.</summary>
-    public sealed record ApproveRequestBody(bool? Drive = null, int? MaxIterations = null);
+    public sealed record ApproveRequestBody(bool? Drive = null, int? MaxIterations = null, string? Mode = null);
 
     [HttpPost("requests/{id}/approve")]
     public IActionResult ApproveRequest(string id, [FromBody] ApproveRequestBody? body = null)
@@ -693,7 +727,34 @@ public class ArchController : ControllerBase
         _logger.CountRequest();
         if (GateClosed() is { } closed) return closed;
         // drive (openspec repo-agent-requests-goal-drive): open a goal conversation for the request instead of one message.
-        var o = _arch.ApproveAgentRequest(id, body?.Drive == true, body?.MaxIterations);
+        // mode "send" (openspec send-as-written): deliver the brief to the named agent word for word, no arch turn.
+        var o = string.Equals(body?.Mode, "send", StringComparison.OrdinalIgnoreCase)
+            ? _arch.ApproveSendAsWritten(id)
+            : _arch.ApproveAgentRequest(id, body?.Drive == true, body?.MaxIterations);
+        if (!o.Ok) return o.Status == "unavailable" ? StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = o.Detail }) : BadRequest(new { error = o.Detail });
+        return Ok(new { ok = true, status = o.Status, detail = o.Detail, request = o.Data });
+    }
+
+    public sealed record DeliverRequestBody(bool? Override = null);
+
+    /// <summary>Deliver now (openspec send-as-written): the Operator confirms the delivery of an approved brief
+    /// again — the same pinned text. <c>override</c> = deliver although he is working in the target.</summary>
+    [HttpPost("requests/{id}/deliver")]
+    public IActionResult DeliverRequest(string id, [FromBody] DeliverRequestBody? body = null)
+    {
+        _logger.CountRequest();
+        if (GateClosed() is { } closed) return closed;
+        var o = _arch.ReconfirmBriefDelivery(id, body?.Override == true);
+        if (!o.Ok) return o.Status == "unavailable" ? StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = o.Detail }) : BadRequest(new { error = o.Detail });
+        return Ok(new { ok = true, status = o.Status, detail = o.Detail, request = o.Data });
+    }
+
+    /// <summary>Cancel the delivery of an approved brief that has not been delivered.</summary>
+    [HttpPost("requests/{id}/cancel")]
+    public IActionResult CancelRequestDelivery(string id)
+    {
+        _logger.CountRequest();
+        var o = _arch.CancelBriefDelivery(id);
         if (!o.Ok) return o.Status == "unavailable" ? StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = o.Detail }) : BadRequest(new { error = o.Detail });
         return Ok(new { ok = true, status = o.Status, detail = o.Detail, request = o.Data });
     }
