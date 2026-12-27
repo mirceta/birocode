@@ -114,13 +114,27 @@ public class MainActivity extends Activity {
         LinearLayout tabs = row(tabRemote, tabMouse, tabOne, tabGlasses); tabs.setPadding(dp(8), dp(34), dp(8), dp(2)); tabs.setBackgroundColor(BG);
         android.widget.FrameLayout body = new android.widget.FrameLayout(this); body.addView(sv); body.addView(oneView); body.addView(mouseView); body.addView(web); deskView = sv; deskLog = log;
         LinearLayout all = new LinearLayout(this); all.setOrientation(LinearLayout.VERTICAL); all.setBackgroundColor(BG); all.addView(tabs);
-        all.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1)); setContentView(all);
+        all.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        // One swiping surface, always in the same place on every tab, big enough to hit without looking:
+        // up = Remote <-> Mouse (from One / Two: to the Remote); sideways = the Remote's previous / next slide.
+        swipeBar = text("", 14, BLUE, true); swipeBar.setGravity(Gravity.CENTER); swipeBar.setBackground(box(PANEL, LINE, 0));
+        swipeBar.setOnTouchListener(new View.OnTouchListener() { float x0, y0; public boolean onTouch(View v, android.view.MotionEvent e) {
+            if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) { x0 = e.getRawX(); y0 = e.getRawY(); }
+            else if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+                float dx = e.getRawX() - x0, dy = e.getRawY() - y0;
+                if (dy < -dp(24) && Math.abs(dy) > Math.abs(dx)) tab(cur == 0 ? 3 : 0);
+                else if (Math.abs(dx) > dp(36) && Math.abs(dx) > Math.abs(dy)) { if (cur != 0) tab(0); else web.evaluateJavascript("window.__remoteSlide && window.__remoteSlide(" + (dx < 0 ? 1 : -1) + ")", null); }
+            }
+            return true; } });
+        all.addView(swipeBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)));
+        setContentView(all);
         tab(prefs.getInt("tab", 2));
     }
-    android.webkit.WebView web; View deskView; ScrollView oneView; LinearLayout oneLog, deskLog; Button tabRemote, tabOne, tabGlasses, tabMouse; String remoteLoaded; Mouse mouse; View mouseView;
+    android.webkit.WebView web; View deskView; ScrollView oneView; LinearLayout oneLog, deskLog; Button tabRemote, tabOne, tabGlasses, tabMouse; TextView swipeBar; int cur; String remoteLoaded; Mouse mouse; View mouseView;
     /** Remote = the harness's /remote page (it pairs once with the PIN a signed-in harness window shows; this app never sees a password). */
     void tab(int which) {
-        final boolean remote = which == 0; prefs.edit().putInt("tab", which).apply();
+        final boolean remote = which == 0; cur = which; prefs.edit().putInt("tab", which).apply();
+        swipeBar.setText(which == 0 ? "⌃  swipe up: Mouse\n←  →  swipe sideways: slides" : which == 3 ? "⌃  swipe up: Remote" : "⌃  swipe up: Remote");
         web.setVisibility(remote ? View.VISIBLE : View.GONE); oneView.setVisibility(which == 1 ? View.VISIBLE : View.GONE); deskView.setVisibility(which == 2 ? View.VISIBLE : View.GONE); mouseView.setVisibility(which == 3 ? View.VISIBLE : View.GONE); tabMouse.setBackground(box(which == 3 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 3) mouse.show();
         if (!busy) log = which == 1 ? oneLog : deskLog;
         tabRemote.setBackground(box(remote ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabOne.setBackground(box(which == 1 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabGlasses.setBackground(box(which == 2 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));

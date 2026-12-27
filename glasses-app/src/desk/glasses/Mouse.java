@@ -40,7 +40,7 @@ final class Mouse {
 
     View build() {
         LinearLayout root = new LinearLayout(a); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(a.dp(12), a.dp(4), a.dp(12), a.dp(14)); root.setBackgroundColor(MainActivity.BG);
-        root.addView(strip("⌄  swipe here for the Remote"));
+
         status = a.text("Open this tab with the glasses showing one screen.", 13, MainActivity.MUT, false); status.setPadding(a.dp(2), 0, 0, a.dp(6)); root.addView(status);
         Pad pad = new Pad(a); pad.setBackground(a.box(MainActivity.PANEL, MainActivity.LINE, 16));
         root.addView(pad, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -51,7 +51,6 @@ final class Mouse {
         root.addView(a.row(a.button("▲", 0xFF24303D, v -> send("s " + pos() + " 3")), a.button("▼", 0xFF24303D, v -> send("s " + pos() + " -3")), a.button("← Back", 0xFF24303D, v -> key(4)), a.button("⟳", 0xFF24303D, v -> key(135))));
         typed = new EditText(a); typed.setHint("Type here, then Send"); typed.setHintTextColor(MainActivity.MUT); typed.setTextColor(MainActivity.TX); typed.setTextSize(15); typed.setSingleLine(true); root.addView(typed);
         root.addView(a.row(a.button("Send text", 0xFF238636, v -> type(false)), a.button("Send + Enter", 0xFF238636, v -> type(true)), a.button("⌫", 0xFF24303D, v -> key(67))));
-        root.addView(strip("⌃  swipe up here for the Remote"));
         return root;
     }
     /** The way back to the Remote: a swipe up or down (or a tap) on a strip. The pad itself cannot take it: a drag there moves the pointer. */
