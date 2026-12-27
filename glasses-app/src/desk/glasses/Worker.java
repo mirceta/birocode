@@ -13,7 +13,13 @@ import java.util.concurrent.TimeUnit;
  * Progress goes to stdout as "state<TAB>text" lines; the app reads them when it is back in front.
  */
 public final class Worker {
+    /** Every command and every progress line with its time, kept on the phone: after the phone restarted by itself in the
+     *  middle of a set-up (2026-12-27 12:59) nothing was left to say which step it was in. */
+    static final String TRACE = "/data/local/tmp/glassesdesk-trace.txt";
+    static synchronized void trace(String s) { try (java.io.FileWriter w = new java.io.FileWriter(TRACE, true)) { w.write(new java.text.SimpleDateFormat("HH:mm:ss.SSS").format(new java.util.Date()) + "  " + s.replace('\n', ' ') + "\n"); } catch (Exception ignored) { } }
+
     static String sh(String cmd, int timeoutMs) {
+        trace("$ " + cmd);
         try {
             Process p = new ProcessBuilder("sh", "-c", cmd).redirectErrorStream(true).start();
             p.getOutputStream().close();
@@ -25,10 +31,12 @@ public final class Worker {
             synchronized (buf) { return new String(buf.toByteArray(), StandardCharsets.UTF_8).trim(); }
         } catch (Exception e) { return ""; }
     }
-    static void out(String state, String text) { System.out.println(state + "\t" + String.valueOf(text).replace('\n', ' ').replace('\t', ' ')); System.out.flush(); }
+    static void out(String state, String text) { trace("[" + state + "] " + text); System.out.println(state + "\t" + String.valueOf(text).replace('\n', ' ').replace('\t', ' ')); System.out.flush(); }
 
     public static void main(String[] a) {
         Phone p = new Phone(Worker::sh); String job = a.length > 0 ? a[0] : "";
+        new java.io.File(TRACE).delete(); trace("job " + String.join(" ", a));
+        try { new ProcessBuilder("sh", "-c", "killall logcat 2>/dev/null; logcat -c; setsid logcat -f /data/local/tmp/glassesdesk-logcat.txt -r 4096 -n 2 -v time '*:W' </dev/null >/dev/null 2>&1 &").start(); } catch (Exception ignored) { }
         out("run", "Starting…");
         try {
             if ("setup".equals(job) && a.length >= 3) p.setup(a[1], a[2], Worker::out);
