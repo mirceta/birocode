@@ -111,6 +111,20 @@ function RemotePanel({ t }) {
     setListening(true);
     try { r.start(); } catch { setListening(false); }
   };
+  // Inside the Android app (Glasses Desk): a swipe up on a slide that has nothing more to scroll opens the app's Mouse tab.
+  const swipe = useRef(null);
+  const swipeStart = (e) => {
+    const tt = e.touches?.[0];
+    swipe.current = tt && window.GlassesDesk?.openMouse && !e.target.closest?.('textarea') ? { x: tt.clientX, y: tt.clientY, at: Date.now(), el: e.target.closest?.('.remote__slide') } : null;
+  };
+  const swipeEnd = (e) => {
+    const s0 = swipe.current; swipe.current = null;
+    const tt = e.changedTouches?.[0];
+    if (!s0 || !tt) return;
+    const dx = tt.clientX - s0.x, dy = tt.clientY - s0.y, el = s0.el;
+    const atEnd = !el || el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+    if (dy < -110 && Math.abs(dx) < 70 && Date.now() - s0.at < 600 && atEnd) window.GlassesDesk.openMouse();
+  };
   const [presets, setPresets] = useState([]);   // GET /api/settings/view-presets: the Management App's saved views
   const [presetOn, setPresetOn] = useState('');
   useEffect(() => {
@@ -305,7 +319,7 @@ function RemotePanel({ t }) {
         ))}
       </nav>
 
-      <div className="remote__slides" ref={slidesRef} onScroll={onSlideScroll}>
+      <div className="remote__slides" ref={slidesRef} onScroll={onSlideScroll} onTouchStart={swipeStart} onTouchEnd={swipeEnd}>
         <section className="remote__slide" data-slide="agents">
       {/* The agents, grouped by machine (openspec remote-fleet-agents): this harness first, then each peer. */}
       {groups.map((g) => (

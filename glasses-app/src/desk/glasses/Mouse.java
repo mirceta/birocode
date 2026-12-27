@@ -40,6 +40,13 @@ final class Mouse {
 
     View build() {
         LinearLayout root = new LinearLayout(a); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(a.dp(12), a.dp(4), a.dp(12), a.dp(14)); root.setBackgroundColor(MainActivity.BG);
+        // the way back: swipe down (or tap) on this strip. The pad itself cannot take it: a drag there moves the pointer.
+        TextView back = a.text("⌄  swipe down here for the Remote", 14, MainActivity.BLUE, true); back.setGravity(Gravity.CENTER); back.setPadding(0, a.dp(12), 0, a.dp(12)); back.setBackground(a.box(MainActivity.PANEL, MainActivity.LINE, 12));
+        back.setOnTouchListener(new View.OnTouchListener() { float y0; public boolean onTouch(View v, MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) y0 = e.getRawY();
+            else if (e.getActionMasked() == MotionEvent.ACTION_UP && (e.getRawY() - y0 > a.dp(30) || Math.abs(e.getRawY() - y0) < a.dp(8))) a.tab(0);
+            return true; } });
+        root.addView(back);
         status = a.text("Open this tab with the glasses showing one screen.", 13, MainActivity.MUT, false); status.setPadding(a.dp(2), 0, 0, a.dp(6)); root.addView(status);
         Pad pad = new Pad(a); pad.setBackground(a.box(MainActivity.PANEL, MainActivity.LINE, 16));
         root.addView(pad, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
