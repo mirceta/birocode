@@ -4,6 +4,7 @@ import { openAgentHarness, rememberFleet } from '../components/shared/openAgent'
 import { useT } from '../i18n/LanguageContext';
 import { ago } from '../components/taskgraph/cardSections';
 import MessageLog from './MessageLog';
+import AuditTrail from './AuditTrail';
 import './agentRequests.css';
 
 // The Agent to agent tab (openspec repo-agent-requests; labelled "Repo Agent Requests" until openspec manage-tab-groups): every request a repo agent sent
@@ -123,7 +124,7 @@ export default function AgentRequests() {
   const [askAuto, setAskAuto] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   // Two views of the same tab: what waits for a decision, and the log of what travelled.
-  const [view, setView] = useState(() => { try { return localStorage.getItem('claudeweb_rq_view') === 'log' ? 'log' : 'decide'; } catch { return 'decide'; } });
+  const [view, setView] = useState(() => { try { const v = localStorage.getItem('claudeweb_rq_view'); return v === 'log' || v === 'audit' ? v : 'decide'; } catch { return 'decide'; } });
   const pickView = (v) => { setView(v); try { localStorage.setItem('claudeweb_rq_view', v); } catch { /* private mode */ } };
 
   const load = useCallback(async () => {
@@ -219,8 +220,22 @@ export default function AgentRequests() {
     <div className="rq__views" role="tablist" data-rq-views>
       <button type="button" role="tab" aria-selected={view === 'decide'} className={`rq__view${view === 'decide' ? ' rq__view--on' : ''}`} onClick={() => pickView('decide')} data-rq-view="decide">{t('rq.view.decide')}{pending.length > 0 ? ` · ${pending.length}` : ''}</button>
       <button type="button" role="tab" aria-selected={view === 'log'} className={`rq__view${view === 'log' ? ' rq__view--on' : ''}`} onClick={() => pickView('log')} data-rq-view="log">{t('rq.view.log')}</button>
+      <button type="button" role="tab" aria-selected={view === 'audit'} className={`rq__view${view === 'audit' ? ' rq__view--on' : ''}`} onClick={() => pickView('audit')} data-rq-view="audit">{t('rq.view.audit')}</button>
     </div>
   );
+  // The audit trail (openspec a2a-audit-trail): every request step by step, who did it, via what way.
+  if (view === 'audit') {
+    return (
+      <div className="mg__status rq" data-rq-root>
+        <section className="rq__sec">
+          <div className="rq__headline"><h2 className="rq__h">{t('au.title', { hub: data?.hub || '' })}</h2>{switcher}</div>
+          <p className="rq__lead">{t('au.lead')}</p>
+          {error && <div className="rq__err" data-rq-error>{error}</div>}
+        </section>
+        <AuditTrail />
+      </div>
+    );
+  }
   if (view === 'log') {
     return (
       <div className="mg__status rq" data-rq-root>

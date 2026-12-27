@@ -122,7 +122,90 @@ public sealed class AgentRequestStore
     public const int MaxBriefChars = 3000;
     public const int MaxTasksPerRequest = 5;
 
-    private sealed record Persisted(List<AgentRequest> Requests, AutoSend? Auto = null);
+    // ---- the audit trail (openspec a2a-audit-trail) -------------------------------------------
+    // Every change to a row is also one appended event, so the Agent to agent tab can show what
+    // happened to a request step by step — not only where it stands now. Pure data: the route
+    // ("via what way") is read off the row by RequestTrail, which knows the hub's label.
+
+    /// <param name="What">recorded | approved | dismissed | confirmed-again | sending | delivery:&lt;state&gt; | answered | relay:&lt;state&gt; | asker-told | posted-to-arch | pushed</param>
+    /// <param name="By">Who did it, when the event knows: the asker, the Operator's machine, the switch, the target.</param>
+    public sealed record TrailEvent(long At, string RequestId, string What, string? Detail = null, string? By = null);
+    public const string TrailRecorded = "recorded";
+    public const string TrailApproved = "approved";
+    public const string TrailDismissed = "dismissed";
+    public const string TrailConfirmedAgain = "confirmed-again";
+    public const string TrailSending = "sending";
+    public const string TrailDeliveryPrefix = "delivery:";
+    public const string TrailAnswered = "answered";
+    public const string TrailRelayPrefix = "relay:";
+    public const string TrailAskerTold = "asker-told";
+    public const string TrailPostedToArch = "posted-to-arch";
+    public const string TrailPushed = "pushed";
+    public const string TrailWithdrawn = "withdrawn by the asker";
+    public const string TrailViaPulled = "pulled";
+    public const int MaxTrailKept = 5000;
+    private List<TrailEvent> _trail = new();
+
+    /// <summary>The events of one request, oldest first.</summary>
+    public IReadOnlyList<TrailEvent> TrailOf(string? id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return Array.Empty<TrailEvent>();
+        lock (_gate) return _trail.Where(e => e.RequestId == id).OrderBy(e => e.At).ToList();
+    }
+
+    /// <summary>The whole trail, newest first.</summary>
+    public IReadOnlyList<TrailEvent> Trail(int limit = 2000)
+    {
+        lock (_gate) return _trail.OrderByDescending(e => e.At).Take(Math.Clamp(limit, 1, MaxTrailKept)).ToList();
+    }
+
+    /// <summary>Put <paramref name="after"/> at <paramref name="i"/> and note what changed. Every write of a row goes through here.</summary>
+    private void Set(int i, AgentRequest after, string? by = null)
+    {
+        var before = _rows[i];
+        _rows[i] = after;
+        Note(before, after, by);
+    }
+
+    private void Add(AgentRequest row, string? via = null)
+    {
+        _rows.Add(row);
+        Note(null, row, null, via);
+    }
+
+    private void Note(AgentRequest? before, AgentRequest after, string? by = null, string? via = null)
+    {
+        var at = _now();
+        void E(string what, string? detail = null, string? who = null) => _trail.Add(new TrailEvent(at, after.Id, what, detail, who ?? by));
+        if (before is null) { E(TrailRecorded, via, $"{after.Machine}/{after.Agent}"); Cap(); return; }
+        if (before.Status != after.Status)
+        {
+            var how = after.WithdrawnAt is not null && before.WithdrawnAt is null ? TrailWithdrawn
+                : after.Mode == ModeSend ? "send as written" : after.Mode == ModeGoal ? "drive as a goal" : after.Status == Approved ? "into the arch chat" : null;
+            E(after.Status == Approved ? TrailApproved : TrailDismissed, how, after.DecidedBy);
+        }
+        if (before.ConfirmedAt is not null && before.ConfirmedAt != after.ConfirmedAt) E(TrailConfirmedAgain, after.DeliveryDetail);
+        if (before.Delivery != after.Delivery || before.DeliveryDetail != after.DeliveryDetail)
+        {
+            if (after.DeliveryDetail is { } d && d.StartsWith(InFlightDetailPrefix, StringComparison.Ordinal)) E(TrailSending, $"to {after.TargetLabel}");
+            else if (after.Delivery is not null) E(TrailDeliveryPrefix + after.Delivery, after.DeliveryDetail);
+        }
+        if (before.Answer is null && after.Answer is not null) E(TrailAnswered, $"{after.Answer.Length} chars", after.TargetLabel);
+        if ((before.AnswerRelay != after.AnswerRelay || before.AnswerRelayDetail != after.AnswerRelayDetail) && after.AnswerRelay is not null)
+            E(TrailRelayPrefix + after.AnswerRelay, after.AnswerRelayDetail);
+        if (before.NoticeFor != after.NoticeFor && after.NoticeFor is not null) E(TrailAskerTold, $"told that the brief is: {after.NoticeFor}");
+        if (before.DeliveredAt is null && after.DeliveredAt is not null) E(TrailPostedToArch, after.Mode);
+        if (after.SourceId is not null && after.DecisionSynced && (before.DecisionSynced != after.DecisionSynced || before.PushedSig != after.PushedSig))
+            E(TrailPushed, $"to {after.Machine}");
+        Cap();
+    }
+
+    private void Cap()
+    {
+        if (_trail.Count > MaxTrailKept) _trail.RemoveRange(0, _trail.Count - MaxTrailKept);
+    }
+
+    private sealed record Persisted(List<AgentRequest> Requests, AutoSend? Auto = null, List<TrailEvent>? Trail = null);
     private AutoSend _auto = new();
 
     public AutoSend Auto { get { lock (_gate) return _auto; } }
@@ -150,9 +233,9 @@ public sealed class AgentRequestStore
             var now = _now();
             if (r.WithdrawnAt is not null) return (r, null);
             if (r.Status == Pending)
-                _rows[i] = r with { Status = Dismissed, DecidedAt = now, DecidedBy = by, DecisionSynced = true, WithdrawnAt = now, AutoNote = null };
+                Set(i, r with { Status = Dismissed, DecidedAt = now, DecidedBy = by, DecisionSynced = true, WithdrawnAt = now, AutoNote = null }, by);
             else if (r.Status == Approved && r.Mode == ModeSend && r.Delivery != DeliveryDelivered && r.Delivery != DeliveryCancelled)
-                _rows[i] = r with { Delivery = DeliveryCancelled, DeliveryDetail = $"withdrawn by {by}; not sent", DeliveryAt = now, WithdrawnAt = now };
+                Set(i, r with { Delivery = DeliveryCancelled, DeliveryDetail = $"withdrawn by {by}; not sent", DeliveryAt = now, WithdrawnAt = now }, by);
             else if (r.Status == Approved && r.Mode == ModeSend && r.Delivery == DeliveryDelivered) return (null, $"request {id} was already delivered to {r.TargetLabel}; it cannot be taken back");
             else if (r.Status == Approved && r.Mode != ModeSend) return (null, $"request {id} is already with the arch; tell the arch if it is no longer needed");
             else return (null, $"request {id} is already closed ({(r.Delivery ?? r.Status)})");
@@ -190,7 +273,7 @@ public sealed class AgentRequestStore
                 var r = _rows[i];
                 if (r.Status != Approved || r.Mode != ModeSend || r.Delivery is not (DeliveryFailed or DeliveryReconfirm)) continue;
                 if (now - (r.DeliveryAt ?? r.DecidedAt ?? now) <= lifeMs) continue;
-                _rows[i] = r with { Delivery = DeliveryCancelled, DeliveryDetail = $"expired: not delivered and nobody acted for {lifeMs / 3_600_000} hours; not sent (was: {r.DeliveryDetail})", DeliveryAt = now };
+                Set(i, r with { Delivery = DeliveryCancelled, DeliveryDetail = $"expired: not delivered and nobody acted for {lifeMs / 3_600_000} hours; not sent (was: {r.DeliveryDetail})", DeliveryAt = now });
                 n++;
             }
             if (n > 0) Save();
@@ -262,7 +345,7 @@ public sealed class AgentRequestStore
         {
             var i = _rows.FindIndex(r => r.Id == id);
             if (i < 0) return null;
-            _rows[i] = change(_rows[i]);
+            Set(i, change(_rows[i]));
             Save();
             return _rows[i];
         }
@@ -307,7 +390,7 @@ public sealed class AgentRequestStore
             var row = new AgentRequest(Guid.NewGuid().ToString("N")[..16], null, machine, repoId, agent, head, body, _now(), Pending,
                 Probe: f.Probe, IfFits: f.IfFits, IfNone: f.IfNone, Meanwhile: f.Meanwhile,
                 To: string.IsNullOrWhiteSpace(to) ? null : to.Trim(), Brief: string.IsNullOrWhiteSpace(brief) ? null : brief.Trim(), GroupId: groupId);
-            _rows.Add(row);
+            Add(row);
             Save();
             _logger.Info($"[REQUESTS] {agent}@{machine} recorded request {row.Id} ({body.Length} chars) — pending the Operator");
             return (row, "recorded", null);
@@ -335,7 +418,7 @@ public sealed class AgentRequestStore
                 DecisionSynced = row.SourceId is null, ConversationId = conversationId ?? row.ConversationId,
                 Mode = mode ?? row.Mode,   // fixed with the decision, so the arch-chat delivery never picks up a send-as-written row
             };
-            _rows[i] = decided;
+            Set(i, decided, decidedBy);
             Trim();
             Save();
             _logger.Info($"[REQUESTS] {decided.Agent}@{decided.Machine} request {id} {status} by {decidedBy}");
@@ -351,7 +434,7 @@ public sealed class AgentRequestStore
         {
             var i = _rows.FindIndex(r => r.Id == id);
             if (i < 0) return null;
-            _rows[i] = _rows[i] with { DeliveredAt = at ?? _now(), Mode = mode ?? _rows[i].Mode ?? ModeMessage, GoalId = goalId ?? _rows[i].GoalId, ConversationId = conversationId ?? _rows[i].ConversationId };
+            Set(i, _rows[i] with { DeliveredAt = at ?? _now(), Mode = mode ?? _rows[i].Mode ?? ModeMessage, GoalId = goalId ?? _rows[i].GoalId, ConversationId = conversationId ?? _rows[i].ConversationId });
             Save();
             return _rows[i];
         }
@@ -363,7 +446,7 @@ public sealed class AgentRequestStore
         {
             var i = _rows.FindIndex(r => r.Id == id);
             if (i < 0 || (_rows[i].DecisionSynced && (_rows[i].PushedSig ?? "") == _rows[i].ProgressSig)) return;
-            _rows[i] = _rows[i] with { DecisionSynced = true, PushedSig = _rows[i].ProgressSig };
+            Set(i, _rows[i] with { DecisionSynced = true, PushedSig = _rows[i].ProgressSig });
             Save();
         }
     }
@@ -385,7 +468,7 @@ public sealed class AgentRequestStore
                 var i = _rows.FindIndex(r => r.Id == p.Id);
                 if (i < 0)
                 {
-                    _rows.Add(p with { SourceId = sourceId, Machine = machine, DeliveredAt = null, DecisionSynced = p.Status != Pending });
+                    Add(p with { SourceId = sourceId, Machine = machine, DeliveredAt = null, DecisionSynced = p.Status != Pending }, TrailViaPulled);
                     changed++;
                     continue;
                 }
@@ -393,14 +476,14 @@ public sealed class AgentRequestStore
                 if (mine.SourceId is null) continue;                       // a local row never takes a peer's view of it
                 if (mine.Status == Pending && p.Status != Pending)
                 {
-                    _rows[i] = mine with { Status = p.Status, DecidedAt = p.DecidedAt, DecidedBy = p.DecidedBy ?? machine, DecisionSynced = true, WithdrawnAt = p.WithdrawnAt };
+                    Set(i, mine with { Status = p.Status, DecidedAt = p.DecidedAt, DecidedBy = p.DecidedBy ?? machine, DecisionSynced = true, WithdrawnAt = p.WithdrawnAt }, p.DecidedBy ?? machine);
                     changed++;
                 }
                 // The asking agent withdrew a brief this hub approved but has not delivered: it must not go out.
                 else if (p.WithdrawnAt is not null && mine.WithdrawnAt is null && mine.Status == Approved && mine.Mode == ModeSend
                          && mine.Delivery is not (DeliveryDelivered or DeliveryCancelled))
                 {
-                    _rows[i] = mine with { Delivery = DeliveryCancelled, DeliveryDetail = $"withdrawn by {mine.Machine}/{mine.Agent}; not sent", DeliveryAt = _now(), WithdrawnAt = p.WithdrawnAt };
+                    Set(i, mine with { Delivery = DeliveryCancelled, DeliveryDetail = $"withdrawn by {mine.Machine}/{mine.Agent}; not sent", DeliveryAt = _now(), WithdrawnAt = p.WithdrawnAt }, $"{mine.Machine}/{mine.Agent}");
                     changed++;
                 }
             }
@@ -463,6 +546,7 @@ public sealed class AgentRequestStore
             var p = JsonSerializer.Deserialize<Persisted>(File.ReadAllText(_path), JsonOpts);
             _rows = p?.Requests?.Where(r => r is { Id.Length: > 0 }).ToList() ?? new List<AgentRequest>();
             _auto = p?.Auto ?? new AutoSend();
+            _trail = p?.Trail?.Where(e => e is { RequestId.Length: > 0, What.Length: > 0 }).ToList() ?? new List<TrailEvent>();
         }
         catch (Exception ex)
         {
@@ -477,7 +561,7 @@ public sealed class AgentRequestStore
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             var tmp = _path + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(new Persisted(_rows, _auto), JsonOpts));
+            File.WriteAllText(tmp, JsonSerializer.Serialize(new Persisted(_rows, _auto, _trail), JsonOpts));
             File.Move(tmp, _path, overwrite: true);
         }
         catch (Exception ex) { _logger.Error($"[REQUESTS] could not write {_path}: {ex.Message}"); }

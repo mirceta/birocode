@@ -126,3 +126,30 @@
 .rq__autonote { display: block; width: 100%; font-size: 12px; color: #e3812b; }
 .rq__autotag { color: #e5484d; font-weight: 600; }
 .ml__approved--auto { color: #e5484d; font-weight: 600; }
+
+/* The Audit view (openspec a2a-audit-trail): one block per request, its steps as a table. */
+.au__req { border: 1px solid var(--color-border, #333); border-radius: 8px; margin-bottom: 8px; overflow: hidden; }
+.au__req--open { border-color: rgba(94, 160, 239, .5); }
+.au__head { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 7px 10px; cursor: pointer; font-size: 12.5px; }
+.au__head:hover { background: rgba(127, 127, 127, .08); }
+.au__toggle { color: var(--color-text-muted, #9aa); width: 12px; }
+.au__who { font-family: ui-monospace, monospace; font-size: 12px; white-space: nowrap; }
+.au__title { font-weight: 600; }
+.au__meta { margin-left: auto; font-size: 11.5px; white-space: nowrap; }
+.au__meta code { font-size: 11px; opacity: .8; }
+.au__steps { width: 100%; border-collapse: collapse; font-size: 12.5px; border-top: 1px solid rgba(127, 127, 127, .16); }
+.au__steps th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-muted, #9aa); padding: 5px 8px; }
+.au__steps td { padding: 5px 8px; border-top: 1px solid rgba(127, 127, 127, .12); vertical-align: top; }
+.au__steps--compact { font-size: 12px; }
+.au__step--proof td { background: rgba(94, 160, 239, .07); }
+.au__when { white-space: nowrap; color: var(--color-text-muted, #9aa); font-family: ui-monospace, monospace; font-size: 12px; }
+.au__what { font-size: 11px; text-transform: uppercase; letter-spacing: .03em; padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; font-weight: 600; }
+.au__what--ok { color: #3fb950; } .au__what--wait { color: #d29922; } .au__what--bad { color: #e5484d; } .au__what--off { color: #8b949e; } .au__what--info { color: #5ea0ef; }
+.au__via { max-width: 520px; }
+.au__way { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; padding: 0 6px; border-radius: 4px; font-weight: 700; margin-right: 4px; white-space: nowrap; }
+.au__way--local { background: rgba(63, 185, 80, .18); color: #3fb950; } .au__way--fleet { background: rgba(210, 153, 34, .2); color: #d29922; }
+.au__way--click { background: rgba(94, 160, 239, .18); color: #5ea0ef; } .au__way--switch { background: rgba(229, 72, 77, .18); color: #e5484d; }
+.au__way--tool { background: rgba(139, 148, 158, .2); color: #c9d1d9; } .au__way--harness, .au__way--other { background: rgba(139, 148, 158, .14); color: #8b949e; }
+.au__detail { color: var(--color-text-muted, #9aa); }
+.ml__trail { margin-top: 10px; }
+.ml__trail h4 { margin: 0 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-muted, #9aa); }

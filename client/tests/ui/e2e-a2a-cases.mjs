@@ -102,16 +102,18 @@ async function shot(scene, step, place, caption, opts = {}) {
       page = await pageFor('manage');
       await page.goto(MANAGE, { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(2500);
-      const view = place === 'log' ? 'log' : 'decide';
+      const view = place === 'log' ? 'log' : place === 'audit' ? 'audit' : 'decide';
       await page.locator(`[data-rq-view="${view}"]`).first().click({ timeout: 5000 }).catch(() => {});
       await page.waitForTimeout(1200);
       if (view === 'decide') { const tg = page.locator('[data-rq-toggle-decided]').first(); if (await tg.count() && /▸/.test(await tg.innerText())) await tg.click().catch(() => {}); }   // show the decided rows too
+      // The Audit view: narrow it to this request (the filter takes the id), so its whole trail is the picture.
+      if (view === 'audit' && opts.marker) { await page.locator('[data-au-filter]').fill(opts.marker).catch(() => {}); await page.waitForTimeout(600); const head = page.locator(`[data-au-req="${opts.marker}"]:not(.au__req--open) .au__head`); if (await head.count()) await head.first().click().catch(() => {}); }
       await page.waitForTimeout(800);
-      found = await outline(page, place === 'log' ? ['.ml__row', '.ml__msg', '[class^="ml__"]'] : ['.rq__sec', '.rq__card', '.rq__auto-switch', '[class^="rq__"]'], opts.marker);
+      found = await outline(page, place === 'log' ? ['.ml__row', '.ml__msg', '[class^="ml__"]'] : place === 'audit' ? ['.au__req', '[data-au-root]'] : ['.rq__sec', '.rq__card', '.rq__auto-switch', '[class^="rq__"]'], opts.marker);
     }
     // The Management pages are short: cut the empty bottom instead of shipping blank space.
     const h = await page.evaluate(() => Math.max(document.documentElement.scrollHeight, document.body.scrollHeight));
-    const clip = (place === 'requests' || place === 'log') ? { x: 0, y: 0, width: 1280, height: Math.max(500, Math.min(1500, h + 10)) } : undefined;
+    const clip = (place === 'requests' || place === 'log' || place === 'audit') ? { x: 0, y: 0, width: 1280, height: Math.max(500, Math.min(1500, h + 10)) } : undefined;
     await page.screenshot({ path: path.join(IMG, file), type: 'jpeg', quality: 80, clip });
   } catch (e) { log(`shot ${file} failed: ${String(e).slice(0, 120)}`); }
   step.shots.push({ place, file: `img/${file}`, caption, outlined: found });
@@ -148,6 +150,24 @@ async function answerBack(sc, id, asker, receiver, tApprove, expect) {
   check(sc, 'the asker got the answer in its chat', tail.some((m) => m.text.includes(`[answer to your request ${id}`)));
   await shot(sc, st4, 'log', 'Message log: the brief and its answer, who approved, arrived, replied', { marker: expect });
   return a;
+}
+
+// The audit trail (openspec a2a-audit-trail), as the last step of every scenario: what the hub recorded about the
+// request step by step — who did each step, via what way — read from GET /api/arch/requests/{id}/trail and shown on
+// Agent to agent → Audit, narrowed to that request.
+async function auditStep(sc) {
+  const id = sc.facts.requestId || (sc.facts.requestIds || [])[0];
+  if (!id) return;
+  const r = await api('GET', `/arch/requests/${id}/trail`);
+  const trail = r.body?.trail;
+  const st = step(sc, 'hub', 'kept the audit trail: every step of this request, who did it, via what way');
+  const lines = (trail?.steps || []).map((x) => `${new Date(x.at).toISOString().slice(11, 19)}  ${x.what}  —  ${x.who}  —  via ${x.via}${x.detail ? `  (${x.detail})` : ''}${x.proof ? '  [proof: send audit]' : ''}`);
+  saw(st, 'the audit trail (GET /api/arch/requests/{id}/trail)', lines.join('\n') || `no trail: HTTP ${r.status}`);
+  sc.facts.auditSteps = lines.length;
+  const way = (v) => { v = (v || '').toLowerCase(); return v.startsWith('fleet') ? 'fleet' : v.includes('approval switch') ? 'switch' : v.includes('click') ? 'click' : (v.includes('request_arch') || v.includes('took it back')) ? 'tool' : (v.includes('(local') || v.includes('dock on') || v.includes('transcript on')) ? 'local' : 'harness'; };
+  sc.facts.auditWays = [...new Set((trail?.steps || []).map((x) => way(x.via)))].sort();   // the kinds of way the steps travelled
+  await shot(sc, st, 'audit', 'Agent to agent → Audit: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)', { marker: id });
+  check(sc, 'the audit trail has a way for every step', lines.length >= 2 && (trail.steps || []).every((x) => x.via && x.who), `${lines.length} steps`);
 }
 
 // ===================================================================================== the scenarios
@@ -398,6 +418,7 @@ const order = ['handover', 'busy', 'dismissed', 'unknown', 'missing', 'scope', '
 for (const id of order) {
   if (ONLY && !ONLY.includes(id)) continue;
   try { await CASES[id](); } catch (e) { (scenes[id] ||= scene(id, id, '')).error = String(e?.stack || e).slice(0, 600); log(`ERROR in ${id}: ${String(e).slice(0, 200)}`); }
+  if (scenes[id] && !scenes[id].error) await auditStep(scenes[id]).catch((e) => log(`audit step failed: ${String(e).slice(0, 160)}`));
   const sc = scenes[id]; sc.seconds = Math.round((Date.now() - sc.startedAt) / 1000); sc.ok = !sc.error && Object.values(sc.checks).every((c) => c.ok);
   await api('POST', '/arch/requests/auto-send', { enabled: false }); await cleanup();
   await idle(A); await idle(B);

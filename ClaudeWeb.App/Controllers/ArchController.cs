@@ -717,6 +717,25 @@ public class ArchController : ControllerBase
         return Ok(_arch.TrafficView(limit));
     }
 
+    /// <summary>The audit trail (openspec a2a-audit-trail): every request this hub holds, step by step —
+    /// recorded, decided, sent, answered, passed back — with who did each step and via what way (the MCP
+    /// tool, a click, the switch, a local dock turn, the fleet route to a machine). Readable with the gate closed.</summary>
+    [HttpGet("requests/audit")]
+    public IActionResult RequestsAudit([FromQuery] int limit = 200)
+    {
+        _logger.CountRequest();
+        return Ok(_arch.AuditView(limit));
+    }
+
+    /// <summary>One request's audit trail.</summary>
+    [HttpGet("requests/{id}/trail")]
+    public IActionResult RequestTrail(string id)
+    {
+        _logger.CountRequest();
+        var v = _arch.RequestTrailView(id);
+        return v is null ? NotFound(new { error = $"no request {id}" }) : Ok(v);
+    }
+
     /// <summary>Approve: the request is posted into the Operator-facing arch conversation (now, or on
     /// the next engine tick when the arch is mid-turn). Gated like a send — it starts an arch turn.</summary>
     public sealed record ApproveRequestBody(bool? Drive = null, int? MaxIterations = null, string? Mode = null);

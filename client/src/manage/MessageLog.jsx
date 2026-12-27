@@ -3,6 +3,15 @@ import { apiGet } from '../api/client';
 import { useT } from '../i18n/LanguageContext';
 import { ago } from '../components/taskgraph/cardSections';
 import { KINDS, filterMessages, pairs, stateTone, summarize } from './messageLogModel';
+import { TrailSteps } from './AuditTrail';
+
+// The audit trail of the request a row belongs to (openspec a2a-audit-trail), read when the row is opened.
+function RowTrail({ requestId, now, t }) {
+  const [trail, setTrail] = useState(null);
+  useEffect(() => { let on = true; apiGet(`/arch/requests/${encodeURIComponent(requestId)}/trail`).then((d) => { if (on) setTrail(d?.trail || null); }).catch(() => { if (on) setTrail(false); }); return () => { on = false; }; }, [requestId]);
+  if (trail === false) return null;
+  return <div className="ml__trail" data-ml-trail={requestId}><h4>{t('au.inRow')}</h4>{trail ? <TrailSteps steps={trail.steps} now={now} t={t} compact /> : <span className="rq__dim">{t('rq.loading')}</span>}</div>;
+}
 
 // The message log (openspec send-as-written): every message that went, or was asked to go, from
 // one agent to another through this hub — a brief sent as written, the answer passed back, a task
@@ -100,6 +109,7 @@ export default function MessageLog() {
                             <div><h4>{t('ml.text')}</h4><pre className="rq__text">{m.text}</pre></div>
                             {m.replyText && <div><h4>{t('ml.replyText', { when: m.replyAt ? `${ago(now - m.replyAt)} ${t('rq.ago')}` : '' })}</h4><pre className="rq__text">{m.replyText}</pre></div>}
                           </div>
+                          {m.requestId && <RowTrail requestId={m.requestId} now={now} t={t} />}
                         </td>
                       </tr>
                     )}
