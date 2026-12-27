@@ -162,11 +162,21 @@ public sealed class AgentRequestStore
     }
 
     /// <summary>Approved briefs that are not through and whose asker has not been told about this state yet.</summary>
+    /// <summary>The re-confirm detail a brief carries WHILE its send is in flight (set before the send, replaced
+    /// by the real outcome after it). Only a harness that stopped in between leaves it standing.</summary>
+    public const string InFlightDetailPrefix = "the harness stopped while sending";
+    /// <summary>How long an in-flight placeholder may stand before it is believed (a send to a peer can take seconds).</summary>
+    public const long InFlightGraceMs = 60_000;
+
     public IReadOnlyList<AgentRequest> BriefsToReport(long now, long waitingAfterMs)
     {
+        // An in-flight placeholder younger than the grace is a send still running, not a stopped harness (the real run
+        // of 2026-12-27 told an asker "may or may not have arrived" about a brief that was delivered a second later).
+        static bool InFlight(AgentRequest r, long now) => r.Delivery == DeliveryReconfirm && r.DeliveryDetail is { } d
+            && d.StartsWith(InFlightDetailPrefix, StringComparison.Ordinal) && now - (r.DeliveryAt ?? 0) < InFlightGraceMs;
         lock (_gate) return _rows.Where(r => r.Status == Approved && r.Mode == ModeSend && r.WithdrawnAt is null
             && (r.Delivery is DeliveryFailed or DeliveryReconfirm || (r.Delivery == DeliveryWaiting && now - (r.ConfirmedAt ?? r.DecidedAt ?? now) > waitingAfterMs))
-            && r.NoticeFor != r.Delivery).OrderBy(r => r.DeliveryAt).ToList();
+            && r.NoticeFor != r.Delivery && !InFlight(r, now)).OrderBy(r => r.DeliveryAt).ToList();
     }
 
     /// <summary>Close failed / re-confirm deliveries nobody acted on for <paramref name="lifeMs"/>. Returns how many.</summary>

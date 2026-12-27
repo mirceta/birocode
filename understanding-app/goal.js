@@ -1,6 +1,6 @@
 // THE GOAL — the first tab, so it is what this app opens on. One sentence, how we would know it is
 // reached, where each part stands today, and what is left. Kept here so every later discussion can
-// point at it. State as of 2026-12-26; update the STAND and NEXT tables when something changes.
+// point at it. State as of 2026-12-27; update the STAND and NEXT tables when something changes.
 (function () {
   const host = document.querySelector('#t-goal'); if (!host) return;
   const P = (c, t) => `<span class="pill ${c}">${t}</span>`;
@@ -12,9 +12,9 @@
     ['You can see which agents stopped, and why', 'Management → Babysitter', 'g', 'live', 3, 'Live on the hub since 21 Dec. It looks and reports; it prompts nobody.'],
     ['An agent hands work to another agent without the arch retelling it', 'Repo Agent Requests → Send as written', 'g', 'live on the hub', 3, 'Proven on 26 Dec: three machines got their brief 1.4–2.6 s after the click and answered within a minute.'],
     ['The answer comes back to the agent that asked', 'A message in the asker\'s chat, and on the request card', 'g', 'live on the hub', 3, 'All three answers of 26 Dec arrived, one message each.'],
-    ['You can read every message that travelled between agents', 'Repo Agent Requests → Message log', 'y', 'built, not live', 2, 'On the branch and in PR #212. Needs a hub deploy.'],
-    ['It works without your click on every message', 'The approval switch on the same tab', 'y', 'built, not live', 2, 'Off by default; bounded by scope, a cap per hour and no reply loops. Never run on the real fleet yet.'],
-    ['An agent whose message cannot be delivered finds out and goes another way', 'A "delivery report" message; my_requests → withdraw', 'y', 'built, not live', 2, 'Added after the first real failure (26 Dec). Unit-tested only.'],
+    ['You can read every message that travelled between agents', 'Repo Agent Requests → Message log', 'y', 'built, not live', 2, 'On the branch and in PR #212; the Scenarios tab shows it filled by a real run (27 Dec). Needs a hub deploy.'],
+    ['It works without your click on every message', 'The approval switch on the same tab', 'y', 'built, not live', 2, 'Off by default; bounded by scope, a cap per hour and no reply loops. Run with real turns on an isolated twin (27 Dec, Scenarios 9–10); never on the real fleet yet.'],
+    ['An agent whose message cannot be delivered finds out and goes another way', 'A "delivery report" message; my_requests → withdraw', 'y', 'built, not live', 2, 'Added after the first real failure (26 Dec). Shown with real turns on the twin (27 Dec, Scenario 5), which also caught a false report and fixed it.'],
     ['A stopped agent gets going again without you', '—', 'r', 'not built', 0, 'The original problem. The Babysitter only shows it; nothing acts on "stuck", "question" or "finished, nothing next".'],
     ['"Done" means done', '—', 'r', 'measured only', 1, '21 of 30 self-verified loops admit an unchecked part and still say verified; 4 of 9 times you had to ask whether it was really done.'],
     ['Every machine has it', '—', 'y', 'hub + 1 of 12', 1, 'razvoj2016 runs the test build. Fleet update waits for the merge.'],

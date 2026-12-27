@@ -584,6 +584,11 @@ public sealed class SendAsWrittenTests : IDisposable
         Assert.Empty(store.BriefsToReport(_now + 999_999, half));                // told once for this state
         store.Change(a.Id, r => r with { Delivery = AgentRequestStore.DeliveryReconfirm });
         Assert.Single(store.BriefsToReport(_now, half));                         // a new state is a new message
+        // The pre-send placeholder is not a state to report while the send may still be running (race seen on 2026-12-27).
+        store.Change(a.Id, r => r with { DeliveryDetail = AgentRequestStore.InFlightDetailPrefix + " this to BAZURE2/web#1; it may or may not have arrived", DeliveryAt = _now });
+        Assert.Empty(store.BriefsToReport(_now + 5_000, half));                  // five seconds in: a send in flight
+        Assert.Single(store.BriefsToReport(_now + AgentRequestStore.InFlightGraceMs + 1, half));   // a minute later: the harness really stopped
+        store.Change(a.Id, r => r with { DeliveryDetail = "unmanaged" });
 
         var life = (long)ArchAgentService.BriefConfirmationLife.TotalMilliseconds;
         Assert.Equal(0, store.ExpireUndelivered(life));

@@ -261,7 +261,10 @@ public sealed partial class ArchAgentService
         sb.Append("[delivery report for your request ").Append(r.Id).Append(" — to ").Append(to).Append(", from the harness]\n");
         sb.Append("Your brief");
         if (!string.IsNullOrWhiteSpace(r.Title)) sb.Append(" \"").Append(r.Title).Append('"');
-        sb.Append(' ').Append(what).Append(". Reason: ").Append(string.IsNullOrWhiteSpace(r.DeliveryDetail) ? "not given" : r.DeliveryDetail).Append("\n");
+        // A re-confirm reason is the Operator's card text ("you are working in X yourself"): say whose words they
+        // are, or the asking agent reads "you" as itself (seen on the real run of 2026-12-27).
+        sb.Append(' ').Append(what).Append(r.Delivery == AgentRequestStore.DeliveryReconfirm ? ". The Operator's card says: " : ". Reason: ")
+          .Append(string.IsNullOrWhiteSpace(r.DeliveryDetail) ? "not given" : r.DeliveryDetail).Append("\n");
         sb.Append("Do NOT wait for it. Decide now: (a) if another agent can do the same work, withdraw this request (my_requests with withdraw: \"").Append(r.Id)
           .Append("\") so it can never be sent late, and ask that agent instead — my_peers shows who is reachable and in scope; (b) if only this recipient will do, leave it: the Operator can still deliver it from the Requests tab, and it expires by itself after ")
           .Append(BriefConfirmationLife.TotalHours.ToString("0")).Append(" hours; (c) if the work is no longer needed, withdraw it. Then carry on with what does not depend on it, and say in your reply what you chose.");
@@ -392,7 +395,7 @@ public sealed partial class ArchAgentService
             if (view is not null && view.Availability == Busy)
                 return Set(AgentRequestStore.DeliveryWaiting, $"{r.TargetLabel} is mid-turn; it goes out when the turn ends");
 
-            Set(AgentRequestStore.DeliveryReconfirm, $"the harness stopped while sending this to {r.TargetLabel}; it may or may not have arrived — look at that agent before delivering again");
+            Set(AgentRequestStore.DeliveryReconfirm, $"{AgentRequestStore.InFlightDetailPrefix} this to {r.TargetLabel}; it may or may not have arrived — look at that agent before delivering again");
             ToolOutcome o;
             try { o = SendTask(IsSelfSource(r.TargetSourceId) ? null : r.TargetSourceId, r.TargetRepoId, ComposeBriefEnvelope(r), null, requireArmed: false, overrideClaimed: overrideClaimed, meta: new SendMeta(BriefAttemptId(r), Brief: true)); }
             catch (Exception ex) { o = new ToolOutcome(false, "error", ex.Message); }
