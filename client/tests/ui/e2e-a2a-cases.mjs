@@ -406,7 +406,17 @@ for (const id of order) {
 await browser.close();
 const file = path.join(OUT, 'cases.json');
 const prev = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { cases: {} };
-const merged = { runAt: new Date().toISOString(), machine: process.env.COMPUTERNAME, build: process.env.BUILD || prev.build || null, order, cases: { ...prev.cases } };
+// Who took part: every agent is a repo agent of THIS machine, driven on an isolated twin of this machine's harness.
+// No other fleet computer is involved — a cross-machine run needs this build on both ends.
+const machine = process.env.COMPUTERNAME;
+const participants = [
+  { role: 'asker (and receiver in scenario 10)', machine, agent: 'claude-web-this-app', repo: 'birocode' },
+  { role: 'receiver (and asker in scenario 10)', machine, agent: 'claude-web-workspace', repo: 'claude-web-workspace' },
+  ...(cId ? [{ role: 'second receiver (scenario 8)', machine, agent: 'rea', repo: 'rea' }] : []),
+  { role: 'recipient whose folder is missing (scenario 5)', machine, agent: 'ghost-repo', repo: 'C:\nonexistent\ghost-repo' },
+  { role: "recipient outside the arch's scope (scenario 6)", machine, agent: 'prg', repo: 'prg' },
+];
+const merged = { runAt: new Date().toISOString(), machine, hub: `${machine} (an isolated twin of its harness, own port and data dir)`, otherMachines: 'none — every scenario stays on this computer', participants, build: process.env.BUILD || prev.build || null, order, cases: { ...prev.cases } };
 for (const [id, sc] of Object.entries(scenes)) merged.cases[id] = sc;
 fs.writeFileSync(file, JSON.stringify(merged, null, 1));
 const okAll = Object.values(scenes).every((s) => s.ok);

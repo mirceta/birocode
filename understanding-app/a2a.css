@@ -368,3 +368,7 @@ h2.part{margin:26px 0 0;font-size:18px;padding:8px 12px;border-left:4px solid va
 .sc-light[hidden]{display:none}
 .sc-light img{max-width:96vw;max-height:88vh;border:1px solid var(--line);border-radius:6px}
 .sc-light-cap{color:var(--tx);font-size:13px;margin-top:8px;max-width:900px;text-align:center}
+.sc-fleet{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.sc-fleet-h{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin-bottom:4px}
+.sc-fleet p{margin:0 0 8px;font-size:14px;line-height:1.45}
+.sc-fleet-t td,.sc-fleet-t th{font-size:13px}

@@ -37,6 +37,11 @@
            <div><b>Four places to look</b><span>The asking agent's chat · the receiving agent's chat · Repo Agent Requests → To decide · Repo Agent Requests → Message log. Plus the tool result each agent itself read.</span></div>
            <div><b>Run${runAt ? ` on ${runAt.toISOString().slice(0, 10)}` : ''}${data.machine ? ` on ${esc(data.machine)}` : ''}</b><span>${okN} of ${cases.length} scenarios ended as expected. A scenario that did not is shown anyway: the point is to see what really happens.</span></div>
          </div>
+         <div class="sc-fleet">
+           <div class="sc-fleet-h">Which computers took part</div>
+           <p><b>One: ${esc(data.machine || '?')}.</b> The hub was ${esc(data.hub || 'this machine')}; other fleet machines: <b>${esc(data.otherMachines || 'none')}</b>. Every agent below is a repo agent of that one computer, so these scenarios prove the hand-over, the approval paths, the failure handling and the log — not the hop between two machines. The cross-machine case (an agent on one computer asking an agent on another, or asking the hub) needs this build on both ends and is still open.</p>
+           ${Array.isArray(data.participants) && data.participants.length ? `<table class="t sc-fleet-t"><tr><th>Role in the scenarios</th><th>Machine</th><th>Agent</th><th>Repo</th></tr>${data.participants.map((x) => `<tr><td>${esc(x.role)}</td><td>${esc(x.machine)}</td><td><code>${esc(x.agent)}</code></td><td>${esc(x.repo)}</td></tr>`).join('')}</table>` : ''}
+         </div>
        </section>
        <div class="sc-grid">
          <nav class="sc-nav" id="scnav"></nav>

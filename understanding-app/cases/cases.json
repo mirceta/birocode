@@ -1,6 +1,40 @@
 {
  "runAt": "2026-12-27T09:48:42.607Z",
  "machine": "DESKTOP-Q8AV62S",
+ "hub": "DESKTOP-Q8AV62S (an isolated twin of its harness, own port and data dir)",
+ "otherMachines": "none — every scenario stays on this computer",
+ "participants": [
+  {
+   "role": "asker (and receiver in scenario 10)",
+   "machine": "DESKTOP-Q8AV62S",
+   "agent": "claude-web-this-app",
+   "repo": "birocode"
+  },
+  {
+   "role": "receiver (and asker in scenario 10)",
+   "machine": "DESKTOP-Q8AV62S",
+   "agent": "claude-web-workspace",
+   "repo": "claude-web-workspace"
+  },
+  {
+   "role": "second receiver (scenario 8)",
+   "machine": "DESKTOP-Q8AV62S",
+   "agent": "rea",
+   "repo": "rea"
+  },
+  {
+   "role": "recipient whose folder is missing (scenario 5)",
+   "machine": "DESKTOP-Q8AV62S",
+   "agent": "ghost-repo",
+   "repo": "C:\nonexistent\\ghost-repo"
+  },
+  {
+   "role": "recipient outside the arch's scope (scenario 6)",
+   "machine": "DESKTOP-Q8AV62S",
+   "agent": "prg",
+   "repo": "prg"
+  }
+ ],
  "build": "1c493010",
  "order": [
   "handover",
