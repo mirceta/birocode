@@ -26,6 +26,16 @@ html, body, #root { height: 100%; margin: 0; }
 .mg__brand { font-weight: 600; white-space: nowrap; }
 .mg__label { color: var(--color-text-muted, #9aa); font-weight: 400; }
 .mg__tabs { display: flex; gap: 4px; margin-left: 8px; }
+/* Two-tier strip (openspec manage-tab-groups): the group row beside the brand, that group's tabs on a second line. */
+.mg__head--grouped { flex-wrap: wrap; row-gap: 6px; padding-bottom: 6px; }
+.mg__head--grouped .mg__tabs { flex-basis: 100%; order: 3; margin-left: 0; padding-left: 2px; }
+.mg__groups { display: flex; gap: 4px; margin-left: 4px; }
+.mg__group { display: inline-flex; align-items: center; gap: 6px; background: transparent; border: 1px solid var(--color-border, #444); color: var(--color-text-muted, #9aa); padding: 4px 12px; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 600; letter-spacing: .01em; }
+.mg__group:hover { color: var(--color-text, #ddd); border-color: var(--color-text-muted, #9aa); }
+.mg__group--on { color: var(--color-text, #eee); background: color-mix(in srgb, var(--color-accent, #c96442) 18%, transparent); border-color: var(--color-accent, #c96442); }
+.mg__group-badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--color-accent, #c96442); color: #fff; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.mg__head--grouped .mg__tab { font-size: 13px; padding: 3px 10px; }
+.mg__group-showing { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; border: 1px solid currentColor; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; opacity: .8; }
 .mg__tab { background: transparent; border: 1px solid transparent; color: var(--color-text-muted, #9aa); padding: 4px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; }
 .mg__tab:hover { color: var(--color-text, #ddd); border-color: var(--color-border, #444); }
 .mg__tab--on { color: var(--color-text, #eee); border-color: var(--color-accent, #c96442); font-weight: 600; }

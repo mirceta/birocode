@@ -129,7 +129,7 @@ the harness for this, made only while the page is visible. The card is an Advanc
 - **THEN** the chat shows no card
 
 ### Requirement: The Operator can read every message that travelled between agents through the hub
-The Repo Agent Requests tab SHALL offer a message log: one row per message that went, or was
+The Agent to agent tab (Management → Agents; labelled "Repo Agent Requests" until openspec manage-tab-groups) SHALL offer a message log: one row per message that went, or was
 asked to go, from one agent to another through this hub, newest first. It SHALL cover a brief
 sent as written, the answer passed back for it, a task the arch sent to a repo agent (goal
 conversations included), a task that arrived from another machine's arch, and a request an
@@ -153,7 +153,7 @@ other machine.
 - **THEN** the log shows a row from the arch to that agent with the task text
 
 ### Requirement: The Operator can switch approval off for briefs
-The Repo Agent Requests tab SHALL carry one switch, off by default, that lets briefs between
+The Agent to agent tab (Management → Agents; labelled "Repo Agent Requests" until openspec manage-tab-groups) SHALL carry one switch, off by default, that lets briefs between
 agents go without the Operator's approval. While it is on, the harness SHALL approve a pending
 task by itself and deliver it as written when all of these hold: the asking agent and the
 receiving agent are both in the arch's scope; the asking agent has had fewer automatic sends in

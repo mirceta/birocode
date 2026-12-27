@@ -7,6 +7,7 @@ import IdeasPanel from '../components/ideas/IdeasPanel';
 import FleetStatus from './FleetStatus';
 import ManageSettings from './ManageSettings';
 import BabysitterTab from './BabysitterTab';
+import { GROUPS, groupOf, tabsOf, tabForGroup, rememberTab, cleanLast, groupBadge } from './manageGroups.js';
 import { attentionCount } from './recurringCards';
 import FileSystem from './FileSystem';
 import AgentRequests from './AgentRequests';
@@ -61,6 +62,10 @@ const TAB_KEY = 'manageapp.tab';
 const LAYOUT_KEY = 'manageapp.layout';
 const HIDDEN_KEY = 'manageapp.hidden';
 const WEIGHTS_KEY = 'manageapp.paneWeights';
+// Two-tier navigation (openspec manage-tab-groups): the tab last open in each group, per device.
+const GROUP_LAST_KEY = 'manageapp.groupLast';
+// Panes layout: which group's pane toggles the second row shows (the panes themselves are not filtered).
+const PANE_GROUP_KEY = 'manageapp.paneGroup';
 // Below this width side-by-side panes are unreadable: the choice is kept, tabs
 // are rendered until the window is wide enough again.
 const MIN_PANES_WIDTH = 720;
@@ -139,6 +144,10 @@ function save(key, value) {
 export default function ManageApp() {
   const { t } = useT();
   const [tab, setTabState] = useState(readTab);
+  // The tab the page opened on counts as its group's last tab too (a deep link, a saved choice): clicking away and back returns to it.
+  const [groupLast, setGroupLast] = useState(() => rememberTab(cleanLast(readJson(GROUP_LAST_KEY, {})), readTab()));
+  const [paneGroup, setPaneGroupState] = useState(() => { try { const v = localStorage.getItem(PANE_GROUP_KEY); return GROUPS.some((g) => g.id === v) ? v : groupOf(readTab()); } catch { return 'agents'; } });
+  const setPaneGroup = (id) => { setPaneGroupState(id); save(PANE_GROUP_KEY, id); };
   const [layout, setLayoutState] = useState(readLayout);
   const [hidden, setHidden] = useState(readHidden);
   const [weights, setWeights] = useState(readWeights);
@@ -176,6 +185,7 @@ export default function ManageApp() {
   const setTab = (next) => {
     setTabState(next);
     save(TAB_KEY, next);
+    setGroupLast((prev) => { const n = rememberTab(prev, next); if (n !== prev) save(GROUP_LAST_KEY, n); return n; });
     try {
       const u = new URL(window.location.href);
       u.searchParams.set('tab', next);
@@ -294,6 +304,16 @@ export default function ManageApp() {
     const id = setInterval(poll, 15000);
     return () => { dead = true; clearInterval(id); };
   }, []);
+  // What waits for the Operator on the Agent to agent tab (pending, failed, needs-your-OK rows), for its label
+  // and the Agents group badge (openspec manage-tab-groups). The same cheap route the Requests tab's card uses.
+  const [openRequests, setOpenRequests] = useState(0);
+  useEffect(() => {
+    let dead = false;
+    const poll = () => { if (!document.hidden) apiGet('/arch/requests/open').then((d) => { if (!dead) setOpenRequests(Array.isArray(d?.requests) ? d.requests.length : 0); }).catch(() => {}); };
+    poll();
+    const id = setInterval(poll, 15000);
+    return () => { dead = true; clearInterval(id); };
+  }, []);
   const root = harnessRoot();
   const openHarness = () => { window.top.location.href = `${root}/studio`; };
   // Running + needs-human goals, on the Subagents tab label (openspec arch-subagents-tab).
@@ -313,7 +333,7 @@ export default function ManageApp() {
                 : k === 'settings' ? t('manage.settings')
                   : k === 'topology' ? t('manage.topology')
                   : k === 'files' ? t('manage.files')
-                  : k === 'requests' ? t('manage.requests')
+                  : k === 'requests' ? `${t('manage.requests')}${openRequests ? ` ${openRequests}` : ''}`
                   : k === 'examples' ? t('manage.examples')
                   : k === 'prompts' ? t('manage.prompts')
                   : k === 'memory' ? t('manage.memory')
@@ -329,6 +349,14 @@ export default function ManageApp() {
     else { setSubagentSel(id); setTab('subagents'); }
   }, [tab, convs]); // eslint-disable-line react-hooks/exhaustive-deps
   const visible = panes ? order.filter((k) => !hidden.includes(k)) : [isConvTab(tab) ? 'subagents' : tab];
+  // Two-tier strip (openspec manage-tab-groups): the group row on top and only that group's tabs below — in
+  // both layouts. Tabs mode: the group follows the active tab. Panes mode: the group is the Operator's own
+  // pick and the second row holds that group's pane toggles; panes of other groups stay on screen as they are
+  // (a group button says how many of its panes are showing).
+  const group = panes ? paneGroup : groupOf(tab);
+  const stripTabs = tabsOf(group, order);
+  const shownIn = (gid) => tabsOf(gid, order).filter((k) => !hidden.includes(k)).length;
+  const badgeCounts = { openRequests, subagents: subagentCount, attention: recurringAttention };
 
   // Layout presets (fleet task d6e499cd, openspec manage-view-presets): the view on screen, and
   // applying a saved one onto the same per-device state the strip, dividers and hide buttons use.
@@ -429,10 +457,33 @@ export default function ManageApp() {
 
   return (
     <div className={`mg${panes ? ' mg--panes' : ''}${dragging ? ' mg--dragging' : ''}`}>
-      <header className="mg__head">
+      <header className="mg__head mg__head--grouped">
         <span className="mg__brand">🏛 {t('manage.title')}{label ? <span className="mg__label"> · {label}</span> : null}</span>
+        <nav className="mg__groups" role="tablist" aria-label={t('manage.groups')}>
+          {GROUPS.map((g) => {
+            const on = g.id === group;
+            const n = groupBadge(g.id, badgeCounts);
+            const showing = panes ? shownIn(g.id) : 0;
+            return (
+              <button
+                key={g.id}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                className={`mg__group${on ? ' mg__group--on' : ''}`}
+                data-group={g.id}
+                data-group-badge={n || undefined}
+                data-group-showing={panes ? showing : undefined}
+                title={panes ? `${t(`manage.group.hint.${g.id}`)} — ${showing} ${t('manage.panesShowing')}` : t(`manage.group.hint.${g.id}`)}
+                onClick={() => (panes ? setPaneGroup(g.id) : setTab(tabForGroup(g.id, groupLast)))}
+              >
+                {t(`manage.group.${g.id}`)}{n ? <span className="mg__group-badge">{n}</span> : null}{panes && showing ? <span className="mg__group-showing">{showing}</span> : null}
+              </button>
+            );
+          })}
+        </nav>
         <nav className="mg__tabs" role={panes ? 'group' : 'tablist'} aria-label={t('manage.tabs')}>
-          {order.map((k) => {
+          {stripTabs.map((k) => {
             const on = panes ? !hidden.includes(k) : tab === k;
             return (
               <button

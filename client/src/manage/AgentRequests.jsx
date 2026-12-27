@@ -4,9 +4,10 @@ import { openAgentHarness, rememberFleet } from '../components/shared/openAgent'
 import { useT } from '../i18n/LanguageContext';
 import { ago } from '../components/taskgraph/cardSections';
 import MessageLog from './MessageLog';
+import Preflight from './Preflight';
 import './agentRequests.css';
 
-// The Repo Agent Requests tab (openspec repo-agent-requests): every request a repo agent sent
+// The Agent to agent tab (openspec repo-agent-requests; labelled "Repo Agent Requests" until openspec manage-tab-groups): every request a repo agent sent
 // UP to its arch with request_arch — the ones recorded on this hub and the ones pulled from
 // managed peers — pending first with Approve / Dismiss, then the decided ones. Approve posts
 // the request into the arch's conversation (now, or on the next engine tick when the arch is
@@ -123,7 +124,7 @@ export default function AgentRequests() {
   const [askAuto, setAskAuto] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   // Two views of the same tab: what waits for a decision, and the log of what travelled.
-  const [view, setView] = useState(() => { try { return localStorage.getItem('claudeweb_rq_view') === 'log' ? 'log' : 'decide'; } catch { return 'decide'; } });
+  const [view, setView] = useState(() => { try { const v = localStorage.getItem('claudeweb_rq_view'); return v === 'log' || v === 'preflight' ? v : 'decide'; } catch { return 'decide'; } });
   const pickView = (v) => { setView(v); try { localStorage.setItem('claudeweb_rq_view', v); } catch { /* private mode */ } };
 
   const load = useCallback(async () => {
@@ -219,8 +220,23 @@ export default function AgentRequests() {
     <div className="rq__views" role="tablist" data-rq-views>
       <button type="button" role="tab" aria-selected={view === 'decide'} className={`rq__view${view === 'decide' ? ' rq__view--on' : ''}`} onClick={() => pickView('decide')} data-rq-view="decide">{t('rq.view.decide')}{pending.length > 0 ? ` · ${pending.length}` : ''}</button>
       <button type="button" role="tab" aria-selected={view === 'log'} className={`rq__view${view === 'log' ? ' rq__view--on' : ''}`} onClick={() => pickView('log')} data-rq-view="log">{t('rq.view.log')}</button>
+      <button type="button" role="tab" aria-selected={view === 'preflight'} className={`rq__view${view === 'preflight' ? ' rq__view--on' : ''}`} onClick={() => pickView('preflight')} data-rq-view="preflight">{t('rq.view.preflight')}</button>
     </div>
   );
+  // The preflight (openspec a2a-preflight): are the tunnels open, machine by machine, and a ping to prove it.
+  if (view === 'preflight') {
+    return (
+      <div className="mg__status rq" data-rq-root>
+        <section className="rq__sec">
+          <div className="rq__headline"><h2 className="rq__h">{t('pf.title', { hub: data?.hub || '' })}</h2>{switcher}</div>
+          <p className="rq__lead">{t('pf.lead')}</p>
+          {error && <div className="rq__err" data-rq-error>{error}</div>}
+          {data && data.gateOpen === false && <div className="rq__warn" data-rq-gate-closed>{t('rq.gateClosed')}</div>}
+        </section>
+        <Preflight />
+      </div>
+    );
+  }
   if (view === 'log') {
     return (
       <div className="mg__status rq" data-rq-root>

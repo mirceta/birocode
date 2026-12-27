@@ -56,6 +56,22 @@ public sealed partial class ArchAgentService
         return new { hub = SelfLabel, at = Now(), messages };
     }
 
+    /// <summary>The audit trail of one request (openspec a2a-audit-trail): what happened to it, who did it, via what way. Null when the row is gone.</summary>
+    public object? RequestTrailView(string? id)
+    {
+        var r = _agentRequests?.Get(id);
+        if (r is null) return null;
+        return new { hub = SelfLabel, at = Now(), trail = RequestTrail.Build(r, _agentRequests!.TrailOf(r.Id), _audit.Recent(1500), SelfLabel) };
+    }
+
+    /// <summary>Every request's trail, the most recently changed first — the Audit view of the Agent to agent tab.</summary>
+    public object AuditView(int limit = 200)
+    {
+        var rows = _agentRequests?.All() ?? Array.Empty<AgentRequestStore.AgentRequest>();
+        var events = _agentRequests?.Trail(AgentRequestStore.MaxTrailKept) ?? Array.Empty<AgentRequestStore.TrailEvent>();
+        return new { hub = SelfLabel, at = Now(), trails = RequestTrail.BuildAll(rows, events, _audit.Recent(1500), SelfLabel, limit) };
+    }
+
     public static bool NeedsOperator(AgentRequestStore.AgentRequest r) =>
         r.Status == AgentRequestStore.Pending
         || (r.Status == AgentRequestStore.Approved && r.Mode == AgentRequestStore.ModeSend

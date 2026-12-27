@@ -15,6 +15,7 @@ const M = [
 test('filter by kind and by an agent on either end', () => {
   assert.deepEqual(filterMessages(M, { kinds: ['brief'] }).map((m) => m.id), ['1', '3', '5']);
   assert.deepEqual(filterMessages(M, { agent: 'monster' }).map((m) => m.id), ['1', '2', '3']);
+  assert.deepEqual(filterMessages(M.map((m, i) => ({ ...m, requestId: i === 3 ? 'ABC' : null })), { agent: 'abc' }).map((m) => m.id), ['4']);   // a request id narrows to its rows
   assert.deepEqual(filterMessages(M, { kinds: ['brief', 'answer'], agent: 'api' }).map((m) => m.id), ['5']);
   assert.equal(filterMessages(M).length, 6);
   assert.deepEqual(filterMessages(null), []);

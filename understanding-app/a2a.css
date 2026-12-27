@@ -349,11 +349,24 @@ h2.part{margin:26px 0 0;font-size:18px;padding:8px 12px;border-left:4px solid va
 .sc-who{display:inline-flex;width:24px;height:24px;border-radius:50%;align-items:center;justify-content:center;color:#0f1318;font-weight:700;font-size:12px;align-self:center}
 .sc-whon{color:var(--mut);font-size:13px;text-transform:uppercase;letter-spacing:.04em}
 .sc-at{margin-left:auto;color:var(--mut);font-size:12px}
-.sc-saws{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:8px;margin-top:8px}
+.sc-saws{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:8px;margin-top:8px}
 .sc-saw{background:#12171d;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
 .sc-saw-h{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin-bottom:4px}
 .sc-saw pre{margin:0;white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.4;color:#c8d3df;max-height:220px;overflow:auto}
-.sc-shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:10px;margin-top:10px}
+/* The Scenarios tab is a picture book: the page opens to twice its width there; one step is on screen at a time (no long scroll), and its screenshots (taken at 1280 px) sit three to a row on a wide screen, at most 760 px each. */
+main:has(#t-cases.on){max-width:2500px}
+.sc-shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(500px,28%)),1fr));gap:12px;margin-top:10px}
+.sc-shot{max-width:760px}
+.sc-strip{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.sc-chip{display:inline-flex;align-items:center;gap:6px;max-width:260px;background:var(--panel);border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:3px 10px 3px 4px;font:inherit;font-size:12.5px;cursor:pointer}
+.sc-chip .sc-who{width:20px;height:20px;font-size:11px}
+.sc-chip b{color:var(--tx)}
+.sc-chip-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-chip.past{opacity:.7}
+.sc-chip.on{background:#17324d;border-color:#2f557c;color:var(--tx)}
+.sc-keys{color:var(--mut);font-size:12px;margin-left:8px}
+.sc-ctl .btn[disabled]{opacity:.4;cursor:default}
+.sc-shot figcaption{font-size:13px}
 .sc-shot{margin:0;background:#12171d;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .sc-shot img{display:block;width:100%;height:auto;cursor:zoom-in;border-bottom:1px solid var(--line)}
 .sc-shot figcaption{padding:6px 10px;font-size:12px;color:var(--mut)}

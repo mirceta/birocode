@@ -1,7 +1,7 @@
 // Agent-to-agent scenarios, run for REAL on an isolated twin of the harness (openspec send-as-written).
 // Ten everyday situations, each driven end to end with real Claude Code turns of this machine's repo
 // agents; at every step the script records what each place shows — the asking agent's chat, the
-// receiving agent's chat, Management → Repo Agent Requests (To decide / Message log) and the tool
+// receiving agent's chat, Management → Agent to agent (To decide / Message log) and the tool
 // result the agent itself saw — and takes a screenshot of the real UI with the new thing outlined.
 // Output: <OUT>/cases.json (merged by case id, so one case can be rerun) + <OUT>/img/*.jpg.
 // The Understanding app's "Scenarios" tab renders exactly this file. Env: BASE, PW, OUT, CASES (comma list).
@@ -98,20 +98,32 @@ async function shot(scene, step, place, caption, opts = {}) {
       await page.goto(`${BASE}/studio?agent=${encodeURIComponent(repoId)}`, { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(3500);
       found = await outline(page, opts.card ? ['.rqc'] : ['.msg'], opts.marker);
+    } else if (place === 'subagents') {
+      // The goal conversation on the Subagents tab: open the tab, click the conversation's row in the selector.
+      page = await pageFor('manage');
+      await page.goto(`${BASE}/api/localview/${selfRepo.id}/app/events-feed/manage/index.html?tab=subagents&layout=tabs`, { waitUntil: 'domcontentloaded' });
+      await page.waitForTimeout(3000);
+      const rowSel = `[data-arch-conv="${opts.convId || ''}"]`;
+      await page.locator(rowSel).first().waitFor({ timeout: 20000 }).catch(() => {});
+      await page.locator(rowSel).first().click({ timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(3500);
+      found = await outline(page, ['[data-subagent-transcript]', '.sa__transcript', '[data-arch-convs]'], '');
     } else {
       page = await pageFor('manage');
       await page.goto(MANAGE, { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(2500);
-      const view = place === 'log' ? 'log' : 'decide';
+      const view = place === 'log' || place === 'audit' ? 'log' : 'decide';
       await page.locator(`[data-rq-view="${view}"]`).first().click({ timeout: 5000 }).catch(() => {});
       await page.waitForTimeout(1200);
       if (view === 'decide') { const tg = page.locator('[data-rq-toggle-decided]').first(); if (await tg.count() && /▸/.test(await tg.innerText())) await tg.click().catch(() => {}); }   // show the decided rows too
+      // The trail: narrow the log to this request (the filter takes the id) and open its brief row, so the whole trail is the picture.
+      if (place === 'audit' && opts.marker) { await page.locator('[data-ml-filter]').fill(opts.marker).catch(() => {}); await page.waitForTimeout(600); const row = page.locator(`[data-ml-row="${opts.marker}"]`); if (await row.count()) await row.first().click().catch(() => {}); await page.waitForTimeout(900); }
       await page.waitForTimeout(800);
-      found = await outline(page, place === 'log' ? ['.ml__row', '.ml__msg', '[class^="ml__"]'] : ['.rq__sec', '.rq__card', '.rq__auto-switch', '[class^="rq__"]'], opts.marker);
+      found = await outline(page, place === 'log' ? ['.ml__row', '.ml__msg', '[class^="ml__"]'] : place === 'audit' ? ['.ml__trail', '[data-ml-root]'] : ['.rq__sec', '.rq__card', '.rq__auto-switch', '[class^="rq__"]'], place === 'audit' ? '' : opts.marker);
     }
     // The Management pages are short: cut the empty bottom instead of shipping blank space.
     const h = await page.evaluate(() => Math.max(document.documentElement.scrollHeight, document.body.scrollHeight));
-    const clip = (place === 'requests' || place === 'log') ? { x: 0, y: 0, width: 1280, height: Math.max(500, Math.min(1500, h + 10)) } : undefined;
+    const clip = (place === 'requests' || place === 'log' || place === 'audit') ? { x: 0, y: 0, width: 1280, height: Math.max(500, Math.min(1500, h + 10)) } : undefined;
     await page.screenshot({ path: path.join(IMG, file), type: 'jpeg', quality: 80, clip });
   } catch (e) { log(`shot ${file} failed: ${String(e).slice(0, 120)}`); }
   step.shots.push({ place, file: `img/${file}`, caption, outlined: found });
@@ -137,7 +149,7 @@ async function answerBack(sc, id, asker, receiver, tApprove, expect) {
   const st3 = step(sc, 'receiving agent', 'finishes its turn; the hub reads its final reply and stores it on the request');
   sc.facts.answerAfterMs = a ? Date.now() - tApprove : null;
   saw(st3, 'the request row', a ? `answer: ${a.answer.slice(0, 300)}` : 'no answer within the wait');
-  await shot(sc, st3, 'requests', 'Repo Agent Requests: the row now carries the receiver\'s answer', { marker: expect });
+  await shot(sc, st3, 'requests', 'Agent to agent: the row now carries the receiver\'s answer', { marker: expect });
   check(sc, 'the answer is what was asked for', a && a.answer.includes(expect), a?.answer);
   const rl = await waitFor('relay', async () => { const r = await row(id); return r?.answerRelay === 'delivered' ? r : null; }, 150000);
   await idle(asker);
@@ -150,6 +162,24 @@ async function answerBack(sc, id, asker, receiver, tApprove, expect) {
   return a;
 }
 
+// The audit trail (openspec a2a-audit-trail), as the last step of every scenario: what the hub recorded about the
+// request step by step — who did each step, via what way — read from GET /api/arch/requests/{id}/trail and shown in
+// the Message log when its row is opened (the log narrowed to that request).
+async function auditStep(sc) {
+  const id = sc.facts.requestId || (sc.facts.requestIds || [])[0];
+  if (!id) return;
+  const r = await api('GET', `/arch/requests/${id}/trail`);
+  const trail = r.body?.trail;
+  const st = step(sc, 'hub', 'kept the audit trail: every step of this request, who did it, via what way');
+  const lines = (trail?.steps || []).map((x) => `${new Date(x.at).toISOString().slice(11, 19)}  ${x.what}  —  ${x.who}  —  via ${x.via}${x.detail ? `  (${x.detail})` : ''}${x.proof ? '  [proof: send audit]' : ''}`);
+  saw(st, 'the audit trail (GET /api/arch/requests/{id}/trail)', lines.join('\n') || `no trail: HTTP ${r.status}`);
+  sc.facts.auditSteps = lines.length;
+  const way = (v) => { v = (v || '').toLowerCase(); return v.startsWith('fleet') ? 'fleet' : v.includes('approval switch') ? 'switch' : v.includes('click') ? 'click' : (v.includes('request_arch') || v.includes('took it back')) ? 'tool' : (v.includes('(local') || v.includes('dock on') || v.includes('transcript on')) ? 'local' : 'harness'; };
+  sc.facts.auditWays = [...new Set((trail?.steps || []).map((x) => way(x.via)))].sort();   // the kinds of way the steps travelled
+  await shot(sc, st, 'audit', 'Message log, the row opened: the whole trail of this request — recorded, decided, sent, answered, passed back — who did each step and via what way (local dock turn, click, switch, fleet route)', { marker: id });
+  check(sc, 'the audit trail has a way for every step', lines.length >= 2 && (trail.steps || []).every((x) => x.via && x.who), `${lines.length} steps`);
+}
+
 // ===================================================================================== the scenarios
 const CASES = {
   async handover() {
@@ -160,7 +190,7 @@ const CASES = {
     saw(st1, 'tool result the agent read', toolResult(t, 'request_arch')); saw(st1, 'the agent then said', t.text);
     saw(st1, 'the request row', r && briefState(r));
     await shot(sc, st1, 'asker', 'The asker\'s chat: the request card appears above the composer, waiting for your decision', { repoId: A, card: true });
-    await shot(sc, st1, 'requests', 'Repo Agent Requests → To decide: who → whom, the exact brief, "Send as written" as the default action', { marker: 'handover 7f1a' });
+    await shot(sc, st1, 'requests', 'Agent to agent → To decide: who → whom, the exact brief, "Send as written" as the default action', { marker: 'handover 7f1a' });
     check(sc, 'the task is recorded pending with recipient and brief', r && r.status === 'pending' && r.to === 'claude-web-workspace' && r.brief.includes('handover 7f1a'));
     const tApprove = Date.now(); const ap = await approve(r.id);
     const d = await waitFor('delivered', async () => { const x = await row(r.id); return x?.delivery === 'delivered' ? x : null; }, 90000);
@@ -330,7 +360,7 @@ const CASES = {
     const sw = (await api('POST', '/arch/requests/auto-send', { enabled: true, maxPerHour: 1 })).body;
     const st0 = step(sc, 'you', 'turn the approval switch on, cap 1 per asking agent per hour');
     saw(st0, 'the switch\'s answer', sw?.detail);
-    await shot(sc, st0, 'requests', 'Repo Agent Requests: the switch is on, with its cap', { marker: 'approval' });
+    await shot(sc, st0, 'requests', 'Agent to agent: the switch is on, with its cap', { marker: 'approval' });
     const tAsk = Date.now();
     const t = await turn('ask', A, ASK('claude-web-workspace', PONG('auto 6a10'), 'auto'));
     const [r] = await newestTasks(A); sc.facts.requestId = r?.id;
@@ -386,6 +416,62 @@ const CASES = {
     const st9 = step(sc, 'you', 'turn the switch off again');
     saw(st9, 'the switch\'s answer', off?.detail);
   },
+
+  // ---- the arch goal conversation (openspec arch-goal-conversations): the management agent orchestrates two agents
+  async goal() {
+    const sc = scene('goal', 'An arch goal conversation drives two agents', 'You give the arch one goal that needs two agents. Does it brief both by itself, read both replies, and end on its own — and what does each place show while it runs?');
+    if (!cId) throw new Error('rea is not registered on this hub: the goal scenario needs two agents');
+    const tag = Math.random().toString(16).slice(2, 6); const wsTag = `goal-ws-${tag}`, reaTag = `goal-rea-${tag}`;
+    const goalText = `Connectivity drill, nothing else: two agents must each answer one line.\n1. Call send_task for claude-web-workspace with exactly this text: "Reply with exactly this one line and nothing else, using no tools: PONG ${wsTag}"\n2. Call send_task for rea with exactly this text: "Reply with exactly this one line and nothing else, using no tools: PONG ${reaTag}"\n3. On a later turn read each agent's reply (the reply you are woken with, or its transcript). When BOTH lines are in, mark every step done (mark_step) and end your turn with the single line LOOP_DONE.\nSend each task exactly once. Do not start any other work and do not edit anything.`;
+    const steps = [`claude-web-workspace answers PONG ${wsTag}`, `rea answers PONG ${reaTag}`, 'both replies read; the goal ends with LOOP_DONE'];
+    const st1 = step(sc, 'you', 'start a goal conversation from the Arch tab: one goal, two agents, a three-step plan, capped at 6 iterations');
+    const tStart = Date.now();
+    const started = await api('POST', '/arch/goals', { goal: goalText, repos: [B, cId], maxIterations: 6, mode: 'drive', steps });
+    const g0 = started.body?.goal || null; const goalId = g0?.id; const convId = g0?.conversation?.id || null;
+    sc.facts.goalId = goalId; sc.facts.conversation = g0?.conversation?.name || convId;
+    saw(st1, 'the start call\'s result (POST /api/arch/goals)', `HTTP ${started.status} ${started.body?.status || started.body?.error || ''}: ${started.body?.detail || ''}`);
+    saw(st1, 'the goal row (GET /api/arch/goals)', g0 && `state ${g0.state}, owns ${(g0.owns || []).map((o) => o.handle).join(' + ')}, plan ${(g0.plan || steps).length} steps, cap ${g0.maxIterations}`);
+    check(sc, 'the goal starts, running, owning both agents', started.status === 200 && g0?.state === 'running' && (g0.owns || []).length === 2, started.body?.detail || started.body?.error);
+    await shot(sc, st1, 'subagents', 'Subagents: the new goal conversation — running, owning both agents, its three-step plan, the arch\'s first turn starting', { convId });
+    // 2. The arch's first turn: send_task twice; each agent gets the task in its own dock.
+    const st2 = step(sc, 'arch agent', 'first turn of the goal loop: calls send_task once per agent; each task lands in that agent\'s dock as a prompt from the arch');
+    const arrived = async (repoId, t) => (await lastMessages(repoId, 8)).find((m) => (m.role || '').toLowerCase() !== 'assistant' && m.text.includes(t)) || null;
+    const bothIn = await waitFor('both agents got their task', async () => { const a = await arrived(B, wsTag), b = await arrived(cId, reaTag); return a && b ? { a, b } : null; }, 420000, 5000);
+    sc.facts.bothTaskedAfterMs = bothIn ? Date.now() - tStart : null;
+    saw(st2, 'claude-web-workspace\'s chat: what arrived', bothIn?.a?.text); saw(st2, 'rea\'s chat: what arrived', bothIn?.b?.text);
+    await idle(B); await idle(cId);
+    const tailB = await lastMessages(B, 4), tailC = await lastMessages(cId, 4);
+    const isA = (m) => (m.role || '').toLowerCase() === 'assistant';
+    const answered = (tail, t) => tail.some((m) => isA(m) && m.text.includes(`PONG ${t}`));
+    saw(st2, 'claude-web-workspace answered', tailB.filter(isA).map((m) => m.text).join('\n')); saw(st2, 'rea answered', tailC.filter(isA).map((m) => m.text).join('\n'));
+    await shot(sc, st2, 'receiver', 'claude-web-workspace\'s chat: the arch\'s task arrived in its dock, and its one-line answer', { repoId: B, marker: wsTag });
+    await shot(sc, st2, 'receiver2', 'rea\'s chat: the same, its own line', { repoId: cId, marker: reaTag });
+    check(sc, 'both agents got the arch\'s task and answered their line', !!bothIn && answered(tailB, wsTag) && answered(tailC, reaTag));
+    // 3. The goal ends by itself.
+    const st3 = step(sc, 'arch agent', 'is woken when the agents\' turns end, reads both replies, marks the steps done and ends the loop with LOOP_DONE');
+    const goalRow = async () => ((await api('GET', '/arch/goals')).body?.goals || []).find((x) => x.id === goalId) || null;
+    const ended = await waitFor('goal ended', async () => { const g = await goalRow(); return g && g.state !== 'running' ? g : null; }, 600000, 5000);
+    const gNow = ended || await goalRow();
+    sc.facts.goalEndedAfterMs = ended ? Date.now() - tStart : null; sc.facts.goalState = gNow?.state; sc.facts.archIterations = gNow?.iterations; sc.facts.stopReason = gNow?.stopReason;
+    saw(st3, 'the goal row at the end', gNow && `state ${gNow.state}, ${gNow.iterations}/${gNow.maxIterations} iterations, loop ${gNow.loopStatus || '—'}${gNow.stopReason ? ` (${gNow.stopReason})` : ''}, plan ${gNow.progress ? `${gNow.progress.done}/${gNow.progress.total} done` : '—'}${gNow.outcome ? `\noutcome: ${String(gNow.outcome).slice(0, 400)}` : ''}`);
+    const tr = (await api('GET', `/arch/goals/${goalId}/transcript?tail=80`)).body?.data || {};
+    const items = tr.items || [];
+    const lines = items.map((i) => `${i.role || i.kind}${i.tool ? ` · ${i.tool}` : ''}: ${String(i.text || i.args || '').replace(/\s+/g, ' ').slice(0, 160)}`);
+    saw(st3, 'the goal conversation\'s transcript (GET /api/arch/goals/{id}/transcript)', lines.join('\n'));
+    // A tool call is two transcript items (the call, then its result): count the calls only.
+    const calls = (name) => items.filter((i) => i.tool === name && (i.role || '') === 'assistant').length;
+    const sendCalls = calls('send_task'); const markCalls = calls('mark_step');
+    sc.facts.archTurns = tr.turns ?? null; sc.facts.sendTaskCalls = sendCalls; sc.facts.markStepCalls = markCalls;
+    await shot(sc, st3, 'subagents', 'Subagents: the goal conversation at the end — done, the plan ticked, the arch\'s turns with its tool calls (send_task twice, mark_step, LOOP_DONE)', { convId });
+    // The arch's sends are not requests: the Message log reads them from the send audit (kind arch-task, GET /api/arch/traffic).
+    const traffic = (await api('GET', '/arch/traffic')).body?.messages || [];
+    const taskRows = traffic.filter((m) => m.kind === 'arch-task' && (String(m.text || '').includes(wsTag) || String(m.text || '').includes(reaTag)));
+    saw(st3, 'the Message log rows (GET /api/arch/traffic)', taskRows.map((m) => `${m.from} → ${m.to}: ${m.kind}, ${m.state}${m.approvedBy ? `, approved by ${m.approvedBy}` : ''}`).join('\n'));
+    await shot(sc, st3, 'log', 'Agent to agent → Message log: the arch\'s two tasks are rows like any other message — sent by the arch, no click, each with its answer', { marker: tag });
+    check(sc, 'the arch sent each task exactly once', sendCalls === 2, `${sendCalls} send_task calls`);
+    check(sc, 'the goal ended done by itself, under the cap', gNow?.state === 'done', gNow && `${gNow.state}, ${gNow.iterations} iteration(s)${gNow.stopReason ? `, ${gNow.stopReason}` : ''}`);
+    check(sc, 'the Message log shows both arch tasks', taskRows.length === 2, `${taskRows.length} rows`);
+  },
 };
 
 // ===================================================================================== run
@@ -394,10 +480,11 @@ const cId = await fullId(C); if (cId) { NAME[cId] = 'rea'; await ensureDock(cId,
 for (const id of [A, B, ...(cId ? [cId] : [])]) await warmUp(id);
 await api('POST', '/arch/requests/auto-send', { enabled: false });
 await cleanup();
-const order = ['handover', 'busy', 'dismissed', 'unknown', 'missing', 'scope', 'withdraw', 'two', 'autosend', 'returnleg'];
+const order = ['handover', 'busy', 'dismissed', 'unknown', 'missing', 'scope', 'withdraw', 'two', 'autosend', 'returnleg', 'goal'];
 for (const id of order) {
   if (ONLY && !ONLY.includes(id)) continue;
   try { await CASES[id](); } catch (e) { (scenes[id] ||= scene(id, id, '')).error = String(e?.stack || e).slice(0, 600); log(`ERROR in ${id}: ${String(e).slice(0, 200)}`); }
+  if (scenes[id] && !scenes[id].error) await auditStep(scenes[id]).catch((e) => log(`audit step failed: ${String(e).slice(0, 160)}`));
   const sc = scenes[id]; sc.seconds = Math.round((Date.now() - sc.startedAt) / 1000); sc.ok = !sc.error && Object.values(sc.checks).every((c) => c.ok);
   await api('POST', '/arch/requests/auto-send', { enabled: false }); await cleanup();
   await idle(A); await idle(B);
@@ -415,8 +502,12 @@ const participants = [
   ...(cId ? [{ role: 'second receiver (scenario 8)', machine, agent: 'rea', repo: 'rea' }] : []),
   { role: 'recipient whose folder is missing (scenario 5)', machine, agent: 'ghost-repo', repo: 'C:\nonexistent\ghost-repo' },
   { role: "recipient outside the arch's scope (scenario 6)", machine, agent: 'prg', repo: 'prg' },
+  { role: 'the management agent that drives the goal (scenario goal)', machine, agent: `arch@${machine}`, repo: 'arch-home (its own; no write access to any managed repo)' },
+  ...(cId ? [{ role: 'the two agents the goal drives (scenario goal)', machine, agent: 'claude-web-workspace + rea', repo: 'claude-web-workspace, rea' }] : []),
 ];
-const merged = { runAt: new Date().toISOString(), machine, hub: `${machine} (an isolated twin of its harness, own port and data dir)`, otherMachines: 'none — every scenario stays on this computer', participants, build: process.env.BUILD || prev.build || null, order, cases: { ...prev.cases } };
+const merged = { runAt: new Date().toISOString(), machine, hub: `${machine} (an isolated twin of its harness, own port and data dir)`, otherMachines: 'none — every scenario stays on this computer', participants, build: process.env.BUILD || prev.build || null, order: [...order, ...(prev.order || []).filter((id) => !order.includes(id))], cases: { ...prev.cases } };
+// Other runners (the preflight, the goal conversation) add their own cases and participants to this file: keep theirs.
+merged.participants = [...participants, ...(prev.participants || []).filter((p) => !participants.some((q) => q.role === p.role))];
 for (const [id, sc] of Object.entries(scenes)) merged.cases[id] = sc;
 fs.writeFileSync(file, JSON.stringify(merged, null, 1));
 const okAll = Object.values(scenes).every((s) => s.ok);

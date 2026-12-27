@@ -110,7 +110,7 @@ commands, and makes its commits — the harness's unit of work.
   `request_arch` — a request UP to the agent's
   managing arch (openspec repo-agent-requests): the call only RECORDS it on the agent's own
   harness (never wakes the arch); the hub pulls managed peers' requests over the fleet channel,
-  the Operator approves or dismisses on the Management dashboard's Repo Agent Requests tab, and
+  the Operator approves or dismisses on the Management dashboard's Agent to agent tab, and
   an approved request is posted into the Operator-facing arch conversation (actor `request`)
   so the arch sees it on its next turn — a dismissed one never reaches it. A request that
   needs coordination across turns (upload → transfer → download, one agent after another)
@@ -257,7 +257,7 @@ me and I will stub it; meanwhile I finish the migration and push." With no same-
 the fleet, ask the Operator to register your repo on a named machine instead.
 
 **What happens after you call it.** The request is only **recorded** on your harness. The
-Operator reads it on the Management dashboard's Repo Agent Requests tab and approves (the
+Operator reads it on the Management dashboard's Agent to agent tab and approves (the
 arch then sees it in its conversation — or a goal conversation drives it) or dismisses it (the
 arch never sees it). The arch is never woken by a request, and nothing comes back in the turn
 that made it. Any answer arrives **later, as a prompt tagged `arch@<machine>` in your own
