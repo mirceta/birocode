@@ -40,13 +40,7 @@ final class Mouse {
 
     View build() {
         LinearLayout root = new LinearLayout(a); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(a.dp(12), a.dp(4), a.dp(12), a.dp(14)); root.setBackgroundColor(MainActivity.BG);
-        // the way back: swipe down (or tap) on this strip. The pad itself cannot take it: a drag there moves the pointer.
-        TextView back = a.text("⌄  swipe down here for the Remote", 14, MainActivity.BLUE, true); back.setGravity(Gravity.CENTER); back.setPadding(0, a.dp(12), 0, a.dp(12)); back.setBackground(a.box(MainActivity.PANEL, MainActivity.LINE, 12));
-        back.setOnTouchListener(new View.OnTouchListener() { float y0; public boolean onTouch(View v, MotionEvent e) {
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) y0 = e.getRawY();
-            else if (e.getActionMasked() == MotionEvent.ACTION_UP && (e.getRawY() - y0 > a.dp(30) || Math.abs(e.getRawY() - y0) < a.dp(8))) a.tab(0);
-            return true; } });
-        root.addView(back);
+        root.addView(strip("⌄  swipe here for the Remote"));
         status = a.text("Open this tab with the glasses showing one screen.", 13, MainActivity.MUT, false); status.setPadding(a.dp(2), 0, 0, a.dp(6)); root.addView(status);
         Pad pad = new Pad(a); pad.setBackground(a.box(MainActivity.PANEL, MainActivity.LINE, 16));
         root.addView(pad, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -57,7 +51,18 @@ final class Mouse {
         root.addView(a.row(a.button("▲", 0xFF24303D, v -> send("s " + pos() + " 3")), a.button("▼", 0xFF24303D, v -> send("s " + pos() + " -3")), a.button("← Back", 0xFF24303D, v -> key(4)), a.button("⟳", 0xFF24303D, v -> key(135))));
         typed = new EditText(a); typed.setHint("Type here, then Send"); typed.setHintTextColor(MainActivity.MUT); typed.setTextColor(MainActivity.TX); typed.setTextSize(15); typed.setSingleLine(true); root.addView(typed);
         root.addView(a.row(a.button("Send text", 0xFF238636, v -> type(false)), a.button("Send + Enter", 0xFF238636, v -> type(true)), a.button("⌫", 0xFF24303D, v -> key(67))));
+        root.addView(strip("⌃  swipe up here for the Remote"));
         return root;
+    }
+    /** The way back to the Remote: a swipe up or down (or a tap) on a strip. The pad itself cannot take it: a drag there moves the pointer. */
+    View strip(String label) {
+        TextView t = a.text(label, 14, MainActivity.BLUE, true); t.setGravity(Gravity.CENTER); t.setPadding(0, a.dp(12), 0, a.dp(12)); t.setBackground(a.box(MainActivity.PANEL, MainActivity.LINE, 12));
+        t.setOnTouchListener(new View.OnTouchListener() { float y0; public boolean onTouch(View v, MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) y0 = e.getRawY();
+            else if (e.getActionMasked() == MotionEvent.ACTION_UP && (Math.abs(e.getRawY() - y0) > a.dp(30) || Math.abs(e.getRawY() - y0) < a.dp(8))) a.tab(0);
+            return true; } });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); lp.setMargins(0, a.dp(4), 0, a.dp(4)); t.setLayoutParams(lp);
+        return t;
     }
     String pos() { return Math.round(x) + " " + Math.round(y); }
     void say(String s) { a.ui.post(() -> status.setText(s)); }
