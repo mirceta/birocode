@@ -138,6 +138,7 @@ public partial class ArchAgentService : IArchWakeSource
     private readonly TaskGraph.TaskGraphService _graph;
     private readonly Notes.NotesService _notes;
     private readonly Ideas.ElaborateIdeaStore? _elaborate;   // elaborate ideas (openspec elaborate-ideas)
+    private readonly Agents.RepoTools.RepoToolsCatalog? _repoTools;
     private readonly Visualizations.VisualizationStore? _visualizations;   // the Management Visualizations tab's pages the arch authors (openspec visualizations-tab)
     private readonly LoopRecipeStore _recipes;
     private readonly FleetOverviewProvider _overview;
@@ -172,9 +173,11 @@ public partial class ArchAgentService : IArchWakeSource
         HubFs.HubFileStore? hubFiles = null, OccupancyStore? occupancy = null, Agents.AgentRequestStore? agentRequests = null,
         Recurring.RecurringCommands? recurringCommands = null, Recurring.RecurringRunLog? recurringLog = null, Func<Recurring.RecurringEngine>? recurringEngine = null,
         RepoProvisionService? provision = null, Prompts.PromptsService? prompts = null, Agents.RepoSubagentService? subagents = null, MainConversationStore? main = null, Memory.MemoryStore? memory = null,
-        Ideas.ElaborateIdeaStore? elaborate = null, Visualizations.VisualizationStore? visualizations = null)
+        Ideas.ElaborateIdeaStore? elaborate = null, Visualizations.VisualizationStore? visualizations = null,
+        Agents.RepoTools.RepoToolsCatalog? repoTools = null)
     {
-        _visualizations = visualizations;   // visualizations: the one dashboard surface the arch writes (openspec visualizations-tab)
+        _visualizations = visualizations;
+        _repoTools = repoTools;   // the repositories' own tools, read-only for the fleet views (openspec repo-agent-tools)   // visualizations: the one dashboard surface the arch writes (openspec visualizations-tab)
         _elaborate = elaborate;   // elaborate ideas: the document + whiteboard per idea the arch reads (openspec elaborate-ideas)
         _subagents = subagents;
         _main = main;
@@ -1525,6 +1528,8 @@ public partial class ArchAgentService : IArchWakeSource
                     // Repo-agent subagents (openspec repo-agent-subagents): null when it never started one.
                     subagents = _subagents?.CountsJson(a.RepoId),
                     apps = AppsOf(a.RepoId),
+                    // The repository's own tools (openspec repo-agent-tools), read-only; null = no repo-tools.json.
+                    repoTools = RepoToolsOf(a.RepoId),
                     goal = GoalDriving(a.RepoId),
                     // The Operator's setting or the branch rule, named (openspec manual-agent-occupancy).
                     occupancy = OccupancyView(null, a.RepoId, OnDefault(a.Branch, a.DefaultBranch)),
@@ -1567,6 +1572,8 @@ public partial class ArchAgentService : IArchWakeSource
                     subagents = r.Subagents is { Total: > 0 } sc ? new { running = sc.Running, total = sc.Total, needsHuman = sc.NeedsHuman, busy = sc.Busy } : null,
                     // Null on a peer that predates the field (openspec recurring-open-local-app).
                     apps = r.Apps?.Select(x => new { id = x.Id, name = x.Name ?? x.Id }).ToList(),
+                    // A peer's repo tools from its describe (openspec repo-agent-tools); null = none or an older build.
+                    repoTools = r.RepoTools is null ? null : new { count = r.RepoTools.Count, names = r.RepoTools.Names ?? new List<string>(), problem = r.RepoTools.Problem },
                     occupancy = OccupancyView(src.Id, r.RepoId, OnDefault(r.Branch, r.DefaultBranch)),
                 }).ToList(),
             });
@@ -1744,6 +1751,12 @@ public partial class ArchAgentService : IArchWakeSource
         return new { at = Now(), machines = new List<object> { self }.Concat(peers).ToList() };
     }
 
+    /// <summary>A local repo's own tools as { count, names, problem } (openspec repo-agent-tools); null = no file.</summary>
+    private object? RepoToolsOf(string repoId)
+    {
+        try { return _repoTools?.FleetJson(repoId); } catch { return null; }
+    }
+
     /// <summary>A local repo's registered local apps as { id, name } (openspec recurring-open-local-app).</summary>
     private List<object> AppsOf(string repoId) =>
         (_repos.GetAll().FirstOrDefault(r => r.Id == repoId)?.LocalApps ?? Array.Empty<RepositoryRegistry.LocalAppInfo>())
@@ -1799,6 +1812,8 @@ public partial class ArchAgentService : IArchWakeSource
                 subagents = _subagents?.CountsJson(a.RepoId),
                 // Its registered local apps (openspec recurring-open-local-app), for the hub's pickers and the arch.
                 apps = AppsOf(a.RepoId),
+                // Its repository's own tools (openspec repo-agent-tools), so the hub's Status tab lists them read-only.
+                repoTools = RepoToolsOf(a.RepoId),
             }).ToList(),
         };
     }

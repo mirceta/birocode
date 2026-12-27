@@ -38,14 +38,48 @@ public class ToolsController : ControllerBase
     private readonly RepositoryResolver _repos;
     private readonly Logger _logger;
     private readonly AppConfig _config;
+    private readonly ClaudeWeb.Services.Agents.RepoTools.RepoToolsCatalog? _repoTools;
 
-    public ToolsController(ToolsConfigStore store, RepositoryRegistry registry, RepositoryResolver repos, Logger logger, AppConfig config)
+    public ToolsController(ToolsConfigStore store, RepositoryRegistry registry, RepositoryResolver repos, Logger logger, AppConfig config,
+        ClaudeWeb.Services.Agents.RepoTools.RepoToolsCatalog? repoTools = null)
     {
         _store = store;
         _registry = registry;
         _repos = repos;
         _logger = logger;
         _config = config;
+        _repoTools = repoTools;
+    }
+
+    public record RepoAckRequest(List<string>? Names);
+    public record RepoApprovalRequest(bool RequireApproval);
+
+    /// <summary>Mark the repo's own tools as seen / approved at their current fingerprints
+    /// (openspec repo-agent-tools); <c>names</c> empty = all of them.</summary>
+    [HttpPost("repo/ack")]
+    public IActionResult AckRepoTools([FromQuery] string? repoId, [FromBody] RepoAckRequest? request)
+    {
+        _logger.CountRequest();
+        var id = ResolveRepoId(repoId);
+        if (id is null) return BadRequest(new { error = "No repository selected or configured." });
+        if (_repoTools is null) return StatusCode(503, new { error = "repo tools are not wired on this harness" });
+        var names = request?.Names is { Count: > 0 } n ? n : null;
+        var view = _repoTools.Acknowledge(id, names);
+        if (view is null) return NotFound(new { error = $"unknown repo {id}" });
+        _logger.Info($"[REPO-TOOLS] {id}: Operator acknowledged {(names is null ? "all" : string.Join(", ", names))}");
+        return Ok(BuildView(id));
+    }
+
+    /// <summary>The host setting: require the Operator's approval before a new or changed repo tool is callable.</summary>
+    [HttpPut("repo/approval")]
+    public IActionResult SetRepoApproval([FromQuery] string? repoId, [FromBody] RepoApprovalRequest? request)
+    {
+        _logger.CountRequest();
+        if (request is null) return BadRequest(new { error = "body is required" });
+        if (_repoTools is null) return StatusCode(503, new { error = "repo tools are not wired on this harness" });
+        _repoTools.Acks.SetRequireApproval(request.RequireApproval);
+        var id = ResolveRepoId(repoId);
+        return id is null ? Ok(new { requireApproval = request.RequireApproval }) : Ok(BuildView(id));
     }
 
     public record CompanyDto(string Name, string? ApiKey, string? Url);
@@ -260,6 +294,8 @@ public class ToolsController : ControllerBase
         {
             repoId,
             harness = HarnessView(repoId),
+            // The repository's own tools (openspec repo-agent-tools); null when the module is absent.
+            repoTools = _repoTools?.TabJson(repoId),
             birokrat = new
             {
                 enabled = cfg.Enabled,

@@ -27,15 +27,29 @@ public sealed class RepoAgentToolsService : IHostedService
 
     public RepoAgentToolbox Toolbox { get; }
 
+    /// <summary>The repositories' own tools (openspec repo-agent-tools): read from each repo's
+    /// repo-tools.json on use, scoped to that repo's agent.</summary>
+    public RepoTools.RepoToolsCatalog RepoToolCatalog { get; }
+
     public RepoAgentToolsService(ToolsConfigStore tools, AppConfig appConfig, TaskGraphService graph, RepositoryRegistry repos, Logger logger,
         DockRegistry? dock = null, RunSessionService? runs = null, LoopConfigStore? loops = null, AutopilotConfigStore? autopilot = null,
         LoopRecipeStore? recipes = null, AutopilotGate? gate = null, AutopilotAuditLog? audit = null,
         HubFs.HubFileStore? hubFiles = null, Events.CollectorService? collector = null,
         StructuredAsk.LocalAppDiscoveryCache? discovery = null, StructuredAsk.LocalAppRunner? runner = null, Events.RepoEventLog? events = null,
-        AgentRequestStore? requests = null, IServiceProvider? services = null)
+        AgentRequestStore? requests = null, IServiceProvider? services = null, RepoTools.RepoToolsStore? repoToolsStore = null, RepoTools.RepoToolAcks? repoToolAcks = null)
     {
         _appConfig = appConfig;
         _logger = logger;
+        // Repo-specific tools (openspec repo-agent-tools): the store stats repo-tools.json on use, the acks
+        // are the Operator's; the catalogue resolves the repo's path and local apps from the registry.
+        var store = repoToolsStore ?? new RepoTools.RepoToolsStore(logger, RepoAgentMcpServer.CommonToolNames);
+        store.Events ??= events is null ? null : (repoId, op, phase, title, detail) => events.Emit(repoId, op, phase, title, detail);
+        RepoToolCatalog = new RepoTools.RepoToolsCatalog(store, repoToolAcks ?? new RepoTools.RepoToolAcks(logger),
+            id => repos.GetAll().FirstOrDefault(r => r.Id == id) is { } r ? new RepoFacts(r.Id, r.Name, r.Path, r.Handle) : null,
+            id => repos.GetAll().FirstOrDefault(r => r.Id == id)?.LocalApps ?? Array.Empty<RepositoryRegistry.LocalAppInfo>(),
+            (tool, repoId, repoName, outcome) => audit?.Record(new AutopilotAuditLog.Entry(
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), repoId, repoName, "", 1.0, outcome, "repo-tool", false, 0, "agent", tool)));
+        tools.RepoServers = RepoToolCatalog.McpServers;
         Toolbox = new RepoAgentToolbox(graph, (src, repoId) =>
         {
             if (src is not null) return $"{src[..Math.Min(8, src.Length)]}/{repoId}";
