@@ -12,4 +12,4 @@
 ## 3. Proof
 
 - [x] 3.1 `.claudeweb-preview/preflight.ps1` + `client/tests/ui/e2e-preflight.mjs`: two twins (hub, peer), a dead address, a wrong credential; the preflight asserted; a real ping over the fleet route; case `preflight` merged into `understanding-app/cases/cases.json`; the a2a runner keeps other runners' cases in `order`.
-- [ ] 3.2 Run green; the Scenarios tab shows the case; `dotnet test`, `npm test`, `openspec validate --strict`; deployed live on this machine.
+- [x] 3.2 Run green (9/9, four runs); the Scenarios tab shows it as case 12; `dotnet test` 1229, `npm test` 453, `openspec validate --strict` valid; deployed live on this machine 27 Dec 15:22.
