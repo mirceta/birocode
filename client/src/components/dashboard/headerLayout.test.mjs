@@ -1,7 +1,7 @@
 // openspec agent-view-compact-header (fleet task e9e24b52): six header layouts for the agent
-// view, "classic" the default. The plan is the contract between the picker and the JSX, so
+// view, "columns" the default (the Operator's pick), "classic" today's stack. The plan is the contract between the picker and the JSX, so
 // this pins: every layout places EVERY present section exactly once (nothing is lost, nothing
-// doubled), the layouts really differ, the choice round-trips through storage with classic
+// doubled), the layouts really differ, the choice round-trips through storage with columns
 // as the fallback for anything unknown, and the summary / chip texts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,10 +14,10 @@ import {
 
 const ALL = presentSections({ hasApps: true, canDiscover: true, hasUnderstanding: true, showProvider: true, hasGit: true });
 
-test('there are six layouts and classic is the default', () => {
+test('there are six layouts, classic first, columns the default', () => {
   assert.equal(HEADER_LAYOUTS.length, 6);
   assert.equal(HEADER_LAYOUTS[0], 'classic');
-  assert.equal(DEFAULT_HEADER_LAYOUT, 'classic');
+  assert.equal(DEFAULT_HEADER_LAYOUT, 'columns');
   assert.deepEqual(ALL, HEADER_SECTIONS);
 });
 
@@ -47,24 +47,27 @@ test('the five candidates really differ from classic and from each other', () =>
   assert.ok(planHeader('merged', ALL).slots.menu.includes('git'));
 });
 
-test('an unknown layout plans as classic', () => {
-  assert.equal(planHeader('nope', ALL).layout, 'classic');
+test('an unknown layout plans as the default (columns)', () => {
+  assert.equal(planHeader('nope', ALL).layout, 'columns');
   assert.equal(isHeaderLayout('nope'), false);
 });
 
-test('the choice round-trips through storage; classic clears the key; junk reads as classic', () => {
+test('the choice round-trips through storage; the default (columns) clears the key; classic is stored; junk reads as the default', () => {
   const store = new Map();
   const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
-  assert.equal(readHeaderLayout(storage), 'classic');
+  assert.equal(readHeaderLayout(storage), 'columns');
   assert.equal(writeHeaderLayout('rail', storage), 'rail');
   assert.equal(store.get(HEADER_LAYOUT_KEY), 'rail');
   assert.equal(readHeaderLayout(storage), 'rail');
-  store.set(HEADER_LAYOUT_KEY, 'bogus');
-  assert.equal(readHeaderLayout(storage), 'classic');
   assert.equal(writeHeaderLayout('classic', storage), 'classic');
+  assert.equal(store.get(HEADER_LAYOUT_KEY), 'classic');
+  assert.equal(readHeaderLayout(storage), 'classic');
+  store.set(HEADER_LAYOUT_KEY, 'bogus');
+  assert.equal(readHeaderLayout(storage), 'columns');
+  assert.equal(writeHeaderLayout('columns', storage), 'columns');
   assert.equal(store.has(HEADER_LAYOUT_KEY), false);
-  assert.equal(writeHeaderLayout('nonsense', storage), 'classic');
-  assert.equal(readHeaderLayout({ getItem() { throw new Error('blocked'); } }), 'classic');
+  assert.equal(writeHeaderLayout('nonsense', storage), 'columns');
+  assert.equal(readHeaderLayout({ getItem() { throw new Error('blocked'); } }), 'columns');
 });
 
 test('the collapsible summary names the lane, the apps, the branch with position and dirt, the engine', () => {
@@ -83,7 +86,7 @@ test('the git chip text', () => {
 });
 
 test('every compact layout folds the bar, loop and briefing rows; Classic and unknown values do not', () => {
-  for (const l of HEADER_LAYOUTS) assert.equal(foldsTopRows(l), l !== DEFAULT_HEADER_LAYOUT, l);
+  for (const l of HEADER_LAYOUTS) assert.equal(foldsTopRows(l), l !== 'classic', l);
   assert.equal(foldsTopRows('nonsense'), false);
   assert.equal(foldsTopRows(undefined), false);
 });

@@ -1,7 +1,7 @@
 // Same decision table as client/src/components/dashboard/headerLayout.js, replayed locally.
 const LAYOUTS = ['classic', 'columns', 'toolbar', 'collapsible', 'rail', 'merged'];
 const ALL = ['lanes', 'apps', 'discover', 'understanding', 'provider', 'git'];
-const NAMES = { classic: 'Classic', columns: 'Two columns', toolbar: 'Toolbar', collapsible: 'Collapsible', rail: 'Side rail', merged: 'Merged' };
+const NAMES = { classic: 'Classic', columns: 'Two columns (default)', toolbar: 'Toolbar', collapsible: 'Collapsible', rail: 'Side rail', merged: 'Merged' };
 const DESC = {
   classic: 'Today\'s stack: bar, loop row, briefing row, then one row per section. Nothing hidden, 395 px above the chat.',
   columns: 'Tabs on top, then two columns: apps + discover + understanding on the left, engine + git on the right. Nothing hidden.',
@@ -41,7 +41,7 @@ const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls)
 const sec = (name, label, pop, extra) => el('span', `sec s-${name}${pop ? ' pop' : ''}${extra ? ' ' + extra : ''}`, label || name);
 const row = (cls) => el('div', 'row' + (cls ? ' ' + cls : ''));
 
-let current = 'classic';
+let current = 'columns';
 let narrow = false;
 
 function topRows(phone, folded) {

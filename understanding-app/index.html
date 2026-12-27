@@ -8,7 +8,7 @@
 </head>
 <body>
 <header>
-  <h1>The agent view's header: six run-time layouts, one picker, Classic stays default</h1>
+  <h1>The agent view's header: six run-time layouts, one picker, Two columns is the default</h1>
   <p class="sub">openspec <code>agent-view-compact-header</code> · fleet task e9e24b52 · branch <code>feat/agent-view-compact-header</code> · front end only, no control changed what it does.</p>
   <div class="tabs">
     <button class="on" data-view="try">1 · Try the layouts</button>
@@ -76,10 +76,10 @@
     <tr><td>Side rail</td><td>71</td><td>324 px (+ a 40 px rail beside the screen)</td><td>Apps are letter buttons with tooltips; understanding, git and engine are rail icons with popovers; the chat is 40 px narrower.</td></tr>
     <tr><td>Merged</td><td>71</td><td>324 px</td><td>Apps and discover live in a "Local apps ▾" menu, understanding behind 🧠 ▾, the git block behind the status chip; all on the tab row, one click each.</td></tr>
   </table>
-  <p><b>Recommendation: Merged</b> as the daily layout. It keeps the lane tabs visible and is the biggest gain that hides no first-class control behind a fold (71 px above the chat, 324 px gained); the apps and understanding menus are the same two clicks as before, just grouped. Toolbar is the runner-up if the Operator wants the app tiles visible at all times. Collapsible is the maximum gain but folds the lane tabs. The choice stays with the Operator: Classic is the default, the picker is in the view.</p>
+  <p><b>Recommendation: Merged</b> as the daily layout. It keeps the lane tabs visible and is the biggest gain that hides no first-class control behind a fold (71 px above the chat, 324 px gained); the apps and understanding menus are the same two clicks as before, just grouped. Toolbar is the runner-up if the Operator wants the app tiles visible at all times. Collapsible is the maximum gain but folds the lane tabs. The Operator chose <b>Two columns</b> (2026-12-27): it is now the default for a browser with no stored choice; Classic and the rest stay in the picker.</p>
   <p><b>Not done, said plainly:</b></p>
   <ul>
-    <li>Classic keeps the bar, loop and briefing as three rows (84 px); the compact layouts fold them into one.</li>
+    <li>Classic keeps the bar, loop and briefing as three rows (84 px); the compact layouts, including the default Two columns, fold them into one.</li>
     <li><code>openspec validate --strict</code> not run: the CLI is not installed on this machine.</li>
     <li>Tests are pure-model (node) plus a browser measurement run, not React render tests; the repo has no jsdom.</li>
     <li>The chosen layout is per browser (localStorage); it does not sync between devices.</li>

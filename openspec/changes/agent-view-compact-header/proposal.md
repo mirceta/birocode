@@ -28,8 +28,9 @@ agent view, identical at 1366×768 and 1920×1080:
 
 ## What changes
 
-A **header layout** chosen per browser, with six values. `Classic` is the default and is the
-header exactly as it is today. The other five:
+A **header layout** chosen per browser, with six values. `Classic` is the header exactly as it
+is today. **`Columns` is the default** (the Operator's pick on 2026-12-27 after seeing all six
+measured; the brief had said Classic stays default). The five compact ones:
 
 | layout | arrangement | header px (both sizes) | gained |
 |---|---|---|---|
@@ -55,9 +56,8 @@ horizontally at 1366×768 or in a 1000 px wide window.
 
 ## Recommendation
 
-Merged as the daily layout: the lane tabs stay visible, nothing first-class is behind a fold,
-and the gain is within 8 px of the maximum (71 px above the chat). Toolbar if the app tiles should stay visible at all
-times; Collapsible is the maximum gain but folds the lane tabs. The choice is the Operator's.
+I recommended Merged (71 px, nothing first-class behind a fold). The Operator chose **Columns**
+(232 px, nothing hidden at all) and it is the default; the others stay in the picker.
 
 ## Out of scope / not done
 

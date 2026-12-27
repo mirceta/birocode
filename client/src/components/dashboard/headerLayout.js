@@ -1,13 +1,15 @@
 // The agent view's header layouts (openspec agent-view-compact-header, fleet task e9e24b52):
 // the rows above the chat / the rendered local app — the lane tabs, the local apps, the
 // discover buttons, ask-for-understanding + update-goal, the engine selector and the git
-// block — can be arranged six ways. "classic" is today's vertical stack and stays the
-// default; the other five are the Operator's candidates, switchable at run time from the
-// picker and remembered per browser. Pure: the plan says WHERE every section goes, the JSX
+// block — can be arranged six ways. "classic" is today's vertical stack; "columns" is the
+// default (the Operator's pick, 2026-12-27, after seeing all six measured); every layout is
+// switchable at run time from the picker and remembered per browser. Pure: the plan says WHERE every section goes, the JSX
 // renders each section once from that plan, so a test can prove no layout loses a section.
 
 export const HEADER_LAYOUTS = ['classic', 'columns', 'toolbar', 'collapsible', 'rail', 'merged'];
-export const DEFAULT_HEADER_LAYOUT = 'classic';
+export const DEFAULT_HEADER_LAYOUT = 'columns';
+/** Today's stack, kept as a selectable layout. */
+export const CLASSIC_HEADER_LAYOUT = 'classic';
 export const HEADER_LAYOUT_KEY = 'claudeweb_dock_header_layout';
 export const HEADER_LAYOUT_EVENT = 'claudeweb:header-layout';
 
@@ -117,5 +119,5 @@ export function gitChipText(git) {
 // Every compact layout also folds the three rows above the lanes (the bar, the loop row,
 // the briefing row: 35 + 30 + 19 px) into the one bar row; Classic keeps them as they are.
 export function foldsTopRows(layout) {
-  return isHeaderLayout(layout) && layout !== DEFAULT_HEADER_LAYOUT;
+  return isHeaderLayout(layout) && layout !== CLASSIC_HEADER_LAYOUT;
 }

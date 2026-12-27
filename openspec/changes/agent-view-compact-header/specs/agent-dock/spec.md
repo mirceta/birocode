@@ -4,8 +4,8 @@
 The agent view SHALL offer six header layouts — `classic`, `columns`, `toolbar`, `collapsible`,
 `rail`, `merged` — selectable from a picker placed in the header's first row, remembered per
 browser in `localStorage.claudeweb_dock_header_layout`, applied to every open agent view at
-once, with `classic` (today's header, unchanged) as the default when no value or an unknown
-value is stored. Every layout SHALL render each header section that is present in Classic
+once, with `columns` as the default when no value or an unknown value is stored and `classic`
+(today's header, unchanged) selectable. Every layout SHALL render each header section that is present in Classic
 (lane switcher, local-app tiles, discover, understanding / goal, engine, git), either visible or
 behind at most one click, and SHALL keep every control's behaviour unchanged.
 
@@ -15,7 +15,11 @@ behind at most one click, and SHALL keep every control's behaviour unchanged.
 
 #### Scenario: No stored choice
 - **WHEN** a browser has no stored header layout (or an unknown value)
-- **THEN** the header renders exactly as Classic
+- **THEN** the header renders as Columns
+
+#### Scenario: Classic on request
+- **WHEN** the Operator picks Classic
+- **THEN** the header renders exactly as before this change, three top rows included, and the choice is stored
 
 #### Scenario: Every section reachable in one click
 - **WHEN** a compact layout places a section behind a popover or menu (git chip, ⋯, Local apps ▾, 🧠 ▾, Expand, a rail icon)

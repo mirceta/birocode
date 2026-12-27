@@ -1,5 +1,5 @@
 import HeadPopover from './HeadPopover';
-import { HEADER_LAYOUTS } from './headerLayout';
+import { HEADER_LAYOUTS, DEFAULT_HEADER_LAYOUT } from './headerLayout';
 import { useT } from '../../i18n/LanguageContext';
 
 // The agent view's header-layout picker (openspec agent-view-compact-header): one small ⊞
@@ -29,7 +29,7 @@ export default function HeaderLayoutPicker({ value, onChange }) {
             data-head-layout-option={l}
             onClick={() => onChange(l)}
           >
-            <span className="head-picker__name">{t(`dashboard.headerLayoutName.${l}`)}{l === 'classic' ? ` · ${t('dashboard.headerLayoutDefault')}` : ''}</span>
+            <span className="head-picker__name">{t(`dashboard.headerLayoutName.${l}`)}{l === DEFAULT_HEADER_LAYOUT ? ` · ${t('dashboard.headerLayoutDefault')}` : ''}</span>
             <span className="head-picker__desc">{t(`dashboard.headerLayoutDesc.${l}`)}</span>
           </button>
         ))}

@@ -16,4 +16,5 @@
 
 ## 3. Ship
 
-- [ ] 3.1 PR to main with the measurements and screenshots; merge + deploy on the Operator's word (no deploy from this task).
+- [x] 3.1 PR #215 to main with the measurements and screenshots.
+- [x] 3.2 The Operator chose Columns (2026-12-27): made the default; deployed to live on SPACEX1 with `swap.ps1` on the Operator's word (branch contains origin/main; PR still open for the merge).
