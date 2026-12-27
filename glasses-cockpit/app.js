@@ -151,14 +151,16 @@
         let note = esc(st.note);
         if (def.by === 'human' && (st.state === 'waiting' || st.state === 'todo')) note = `<div class="instr">${esc(def.instruction)}</div>${guideHtml(def.guide)}` + (st.note ? `<div class="dim">${esc(st.note)}</div>` : '');
         if (st.state === 'doing') note = `<span class="dim">${SPIN} working for ${ago(st.at)}…</span>`;
+        if (def.warn) note = `<div class="stepwarn${st.state === 'done' ? ' past' : ''}">⚠ ${esc(def.warn)}</div>` + note;
         if (st.shots && st.shots.length) note += `<div class="stepshots">${st.shots.map((f) => `<a href="./api/setup/shot?f=${encodeURIComponent(f)}&t=${encodeURIComponent(st.at || '')}" target="_blank" title="${esc(f.includes('glasses') ? 'what the glasses showed after this step' : 'the page as Chrome drew it')}"><img loading="lazy" src="./api/setup/shot?f=${encodeURIComponent(f)}&t=${encodeURIComponent(st.at || '')}"><span>${f.includes('glasses') ? 'glasses' : f.includes('screen1') ? 'screen 1' : 'screen 2'}</span></a>`).join('')}</div>`;
         if (st.state === 'waiting') note += `<div class="row" style="margin:6px 0 0"><button data-act="setup-done" data-mode="${seq.id}">Done, continue</button>${def.check ? '<span class="dim">checked every few seconds by itself too</span>' : ''}</div>`;
         rowsHtml += `<tr class="${st.state === 'waiting' ? 'hot' : st.state === 'doing' ? 'live' : ''}"><td>${i + 1}</td><td>${who}</td><td>${esc(def.label)}</td><td><span class="pill ${cls}">${st.state === 'doing' ? SPIN + ' ' : ''}${STATE_WORD[st.state] || st.state}</span></td><td>${note}</td></tr>`;
       });
       const proof = (run.state === 'done' || run.state === 'waiting') && run.steps.some((s, i) => seq.steps[i].run === 'capture' && s.state === 'done') ? `<img class="shot" style="max-width:720px;margin-top:8px" src="./api/setup/proof?mode=${seq.id}&t=${run.finishedAt || run.startedAt}" alt="what the glasses show">` : '';
       const startLabel = run.state === 'idle' ? 'Set it up' : run.state === 'running' ? SPIN + ' Running…' : 'Start over';
+      const pose = seq.steps.some((x) => x.warn) ? `<div class="card posecard"><b>⚠ How the glasses must be while it runs</b><div class="poses"><div class="pose ok"><span>🙂👓</span><b>On your head</b>upright, fairly still</div><div class="pose ok"><span>👓</span><b>On the table, as on a face</b>arms open, right way up, lenses forward, not touched</div><div class="pose bad"><span>🙃</span><b>Not like this</b>lens-down, upside down, on their side, folded, or carried around</div></div><div class="dim">Facing the same way is not enough: what matters is which way is UP for the sensor, and that it is still. The steps where it matters carry a ⚠ below.</div></div>` : '';
       const before = seq.before ? `<div class="card before"><b>${esc(seq.before.title)}</b><div class="dim">${esc(seq.before.text)}</div>${guideHtml(seq.before.guide)}</div>` : '';
-      box.innerHTML = `${before}<div class="card ${run.state === 'running' ? 'running' : ''}">
+      box.innerHTML = `${before}${pose}<div class="card ${run.state === 'running' ? 'running' : ''}">
         <div class="row" style="margin:0 0 8px"><span class="pill ${pill}">${done} / ${seq.steps.length}</span><b>${head}</b></div>
         <div class="row" style="margin:0 0 8px">
           <button class="primary" data-act="setup-start" data-mode="${seq.id}" ${run.state === 'running' ? 'disabled' : ''}>${startLabel}</button>
