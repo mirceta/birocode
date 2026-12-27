@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
     final ExecutorService work = Executors.newSingleThreadExecutor();
     final Handler ui = new Handler(Looper.getMainLooper());
     Adb adb; Phone phone; SharedPreferences prefs;
-    LinearLayout checks, log; TextView banner; EditText baseField; boolean busy; boolean sendEnter;
+    LinearLayout checks, log; TextView banner; EditText baseField, awayField; volatile String picked; boolean busy; boolean sendEnter;
 
     int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
     GradientDrawable box(int fill, int stroke, int r) { GradientDrawable g = new GradientDrawable(); g.setColor(fill); g.setCornerRadius(dp(r)); if (stroke != 0) g.setStroke(dp(1), stroke); return g; }
@@ -78,11 +78,15 @@ public class MainActivity extends Activity {
         c4.addView(row(button("🎤  Speak", 0xFF8B5CF6, v -> speak(false)), button("🎤  Speak + Enter", 0xFF6D28D9, v -> speak(true)))); add(root, c4);
 
         LinearLayout c5 = card("HARNESS ADDRESS");
+        c5.addView(text("At home (same Wi-Fi)", 12, MUT, false));
         baseField = new EditText(this); baseField.setText(prefs.getString("base", "http://192.168.1.101:5099")); baseField.setTextColor(TX); baseField.setTextSize(15); baseField.setSingleLine(true); c5.addView(baseField);
-        c5.addView(row(button("Save", 0xFF24303D, v -> { prefs.edit().putString("base", base()).apply(); refresh(); }))); add(root, c5);
+        c5.addView(text("Away (4G): the PC's Tailscale address, e.g. http://100.x.y.z:5099. Used by itself when the home one does not answer.", 12, MUT, false));
+        awayField = new EditText(this); awayField.setText(prefs.getString("away", "")); awayField.setTextColor(TX); awayField.setTextSize(15); awayField.setSingleLine(true); awayField.setHint("http://100.…:5099"); awayField.setHintTextColor(MUT); c5.addView(awayField);
+        c5.addView(row(button("Save", 0xFF24303D, v -> { prefs.edit().putString("base", base()).putString("away", away()).apply(); refresh(); }))); add(root, c5);
 
         ScrollView sv = new ScrollView(this); sv.setBackgroundColor(BG); sv.addView(root); setContentView(sv);
     }
+    String away() { String s = awayField.getText().toString().trim(); while (s.endsWith("/")) s = s.substring(0, s.length() - 1); return s; }
     String base() { String s = baseField.getText().toString().trim(); while (s.endsWith("/")) s = s.substring(0, s.length() - 1); return s; }
 
     @Override protected void onResume() { super.onResume(); refresh(); ui.removeCallbacks(tick); ui.postDelayed(tick, 15000); }
@@ -92,7 +96,7 @@ public class MainActivity extends Activity {
     void check(List<String[]> out, String state, String label, String note) { out.add(new String[] { state, label, note }); }
     /** The checks: read only, nothing is changed. */
     void refresh() {
-        final String base = base();
+        final String home = base(), away = away();
         work.execute(() -> { try {
             List<String[]> c = new ArrayList<>(); String alarm = null;
             String err = adb.connected() ? null : adb.connect();
@@ -104,8 +108,10 @@ public class MainActivity extends Activity {
             if (g == null) check(c, "warn", "Glasses", "not plugged in");
             else if (g.w > 1920) { check(c, "fail", "Glasses", g.w + "×" + g.h + ": 3D or UltraWide is ON"); alarm = "⚠ The glasses are in 3D or UltraWide. That doubles the picture or makes it run away.\nOn the glasses: red button twice → Spatial Screen → UltraWide Mode off, and 3D Mode off."; }
             else check(c, "ok", "Glasses", g.w + "×" + g.h + " (2D)");
-            int code = http(base + "/api/health");
-            check(c, code == 200 ? "ok" : "fail", "Harness reachable", code == 200 ? base : code == 403 ? "refused: this phone's address is not on the harness's guest list (harness → Guests)" : code == 0 ? "no answer from " + base + " (away from home this needs Tailscale)" : "answered " + code);
+            String use = home; int code = http(home + "/api/health");
+            if (code == 0 && !away.isEmpty()) { int c2 = http(away + "/api/health"); if (c2 != 0) { use = away; code = c2; } }
+            picked = use; final String base = use + (use.equals(home) ? "" : "  (away route)");
+            check(c, code == 200 ? "ok" : "fail", "Harness reachable", code == 200 ? base : code == 403 ? "refused: this phone's address is not on the harness's guest list (harness → Guests)" : code == 0 ? "no answer from " + home + (away.isEmpty() ? ". Away from home: Tailscale on the PC and this phone, and the PC's Tailscale address below" : " nor from " + away + ": is Tailscale switched on on this phone?") : "answered " + code);
             boolean sp = phone.spaceOpen(); List<Phone.Disp> ps = phone.panels();
             check(c, sp ? "ok" : "warn", "pocket-xr Space", sp ? "open, " + ps.size() + " window(s)" : "closed" + (ps.isEmpty() ? "" : " (" + ps.size() + " window(s) kept)"));
             show(c, alarm);
@@ -123,7 +129,7 @@ public class MainActivity extends Activity {
 
     interface Job { String run(); }
     void job(String name, Job j) { if (busy) return; busy = true; ui.post(() -> log.removeAllViews()); line("run", name + "…"); work.execute(() -> { String r; android.util.Log.i("GlassesDesk", "job start: " + name); try { r = j.run(); } catch (Throwable e) { android.util.Log.e("GlassesDesk", "job failed", e); r = "!" + e; } android.util.Log.i("GlassesDesk", "job end: " + name + " -> " + r); if (r == null) r = "done"; line(r.startsWith("!") ? "fail" : "ok", r.replace("!", "")); busy = false; }); }
-    void runSetup() { worker("setup", base(), REPO); }
+    void runSetup() { worker("setup", picked != null ? picked : base(), REPO); }
 
     // ---- jobs that put another app in front run outside this app (see Worker): the phone freezes this app while it is covered ----
     static final String WLOG = "/data/local/tmp/glassesdesk.log";
