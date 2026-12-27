@@ -1,7 +1,7 @@
 import ProviderCapabilities from '../chat/ProviderCapabilities';
 import { defaultModelFor } from '../chat/models';
 import { getModelCatalog } from '../chat/modelCatalogStore';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { Fragment, useState, useEffect, useRef, useCallback } from 'react';
 import Chat from '../../pages/Chat';
 import { apiGet, apiPost } from '../../api/client';
 import { useChatFor } from '../../context/ChatContext';
@@ -32,6 +32,9 @@ import DockFlags from './DockFlags';
 import useLocalAppDiscovery from './useLocalAppDiscovery';
 import useAppBuild from './useAppBuild';
 import DiscoverAppsPanel from './DiscoverAppsPanel';
+import HeadPopover from './HeadPopover';
+import HeaderLayoutPicker from './HeaderLayoutPicker';
+import { HEADER_LAYOUT_EVENT, isHeaderLayout, readHeaderLayout, writeHeaderLayout, presentSections, planHeader, summaryParts, gitChipText } from './headerLayout';
 import { findApp } from '../shared/agentLink';
 import { showToast } from '../shared/toast';
 import { useDock } from '../../context/DockContext';
@@ -62,6 +65,21 @@ function writeDockAppView(dockId, view) {
   } catch {
     // Storage full or blocked — the view simply stays session-local.
   }
+}
+
+// Is this dock at least `min` px wide? The toolbar layout shows its secondary sections
+// inline on a wide dock and behind one ⋯ menu on a narrow one (openspec
+// agent-view-compact-header). Defaults to wide until the first measurement.
+function useElementWide(ref, min) {
+  const [wide, setWide] = useState(true);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver((entries) => { const w = entries[0]?.contentRect?.width; if (Number.isFinite(w)) setWide(w >= min); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref, min]);
+  return wide;
 }
 
 // One "phone" in the Agent Dashboard's wall of phones (plans/agent-dashboard.md):
@@ -389,82 +407,50 @@ export default function PinnedAgent({
   const understanding = useAppBuild({ repoId: tab.repoId, base: '/understanding', enabled: canUnderstand, sessionId: tab.sessionId, chatStatus: status, nudge: !isAsk });
   const goal = useAppBuild({ repoId: tab.repoId, base: '/goal', enabled: canGoal, sessionId: tab.sessionId, chatStatus: status, nudge: !isAsk });
 
-  return (
-    <div
-      className={`phone phone--${status}${tab.important ? ' phone--important' : ''}${tab.waiting ? ' phone--waiting' : ''}${tab.stash?.length ? ' phone--queued' : ''}${maximized ? ' phone--chat-max' : ''}${split ? ' phone--split' : ''}`}
-      data-colored={tab.color ? 'true' : undefined}
-      data-recency={recency}
-      style={tab.color ? { '--agent-color': tab.color } : undefined}
-    >
-      <button
-        type="button"
-        className="phone__bar"
-        onClick={() => onMaximize(tab.id)}
-        title={t('dashboard.maximize')}
-      >
-        <span className="phone__dot" />
-        <span className="phone__name">{tab.repoName}</span>
-        {repoPath && <CopyPath path={repoPath} className="phone__path" />}
-        <span className="phone__status">{t(`agents.status.${status}`)}</span>
-        <ImportantStar
-          important={!!tab.important}
-          onToggle={() => onToggleImportant?.(tab.id)}
-          className="phone__important"
-        />
-        <WideToggle
-          wide={!!tab.wide}
-          onToggle={() => onToggleWide?.(tab.id)}
-          className="phone__wide"
-        />
-        <WaitingBadge
-          waiting={!!tab.waiting}
-          onToggle={() => onToggleWaiting?.(tab.id)}
-          className="phone__waiting"
-        />
-      </button>
-      {tab.waiting && (
-        <WaitingOnField
-          value={tab.waitingOn}
-          onCommit={(text) => onSetWaitingOn?.(tab.id, text)}
-          className="phone__waiting-on"
-        />
-      )}
-      {/* This agent's open FLAG: entries (⚑ n + inline dismiss) — attributable
-          on the card itself, not only via the repo name in the global footer.
-          Renders nothing while the repo is flag-free. */}
-      <DockFlags repoId={tab.repoId} />
-      {/* Autopilot loop badge + start/stop control (openspec adopt-autopilot-loops):
-          header-area furniture like the waiting field. Badge state arrives via the
-          Dashboard's poll of the read-only /autopilot/loops projection, so a
-          terminal state (done / escalated + the agent's question) stays visible
-          even while the operator gate is closed. Advanced-gated. */}
-      {canLoop && (
-        <DockLoopControl
-          repoId={tab.repoId}
-          repoName={tab.repoName}
-          sessionId={chat.sessionId || tab.sessionId || null}
-          tabId={tab.id}
-          stash={tab.stash || []}
-          loop={loop}
-          recipes={loopRecipes}
-          drivenBy={loopGoal}
-          onChanged={onLoopChanged}
-          onUsePending={(text) => chat.setDraft(text)}
-        />
-      )}
-      {/* The GLOBAL briefing rules, always in reach beside the loop section
-          (openspec loop-agent-briefing, D5): capture a rule idea the moment it
-          occurs; enabled rules frame every agent's driven sends. */}
-      {canLoop && <BriefingRules />}
-      {onSetDependsOn && dependsCandidates.length > 0 && (
-        <DependsOnPicker
-          value={dependsOn}
-          candidates={dependsCandidates}
-          onChange={(primaryId) => onSetDependsOn(tab.id, primaryId)}
-          className="phone__depends"
-        />
-      )}
-      <div className="phone__lanes" role="tablist" aria-label={t('chat.scopesAria')}>
+
+  // ---- Header layouts (openspec agent-view-compact-header, fleet task e9e24b52) ---------------
+  // The six sections above the chat — lanes, apps, discover, understanding, engine, git — are
+  // rendered ONCE each from the plan below, in whichever arrangement the Operator picked
+  // (per browser, "classic" = today's stack by default). Each section keeps exactly its
+  // controls and handlers; only its place changes. The one shared click for an app tab:
+  const pickAppTab = (id) => {
+    setShowFiles(false);
+    setShowConsole(false);
+    setShowOpenspec(false);
+    setShowTools(false);
+    setShowSubagents(false);
+    setOpenAppId((cur) => (cur === id ? null : id));
+  };
+  const [headerLayout, setHeaderLayout] = useState(() => readHeaderLayout());
+  useEffect(() => {
+    const on = (e) => setHeaderLayout(isHeaderLayout(e?.detail) ? e.detail : readHeaderLayout());
+    window.addEventListener(HEADER_LAYOUT_EVENT, on);
+    return () => window.removeEventListener(HEADER_LAYOUT_EVENT, on);
+  }, []);
+  const changeHeaderLayout = (l) => {
+    const v = writeHeaderLayout(l);
+    setHeaderLayout(v);
+    try { window.dispatchEvent(new CustomEvent(HEADER_LAYOUT_EVENT, { detail: v })); } catch { /* no CustomEvent */ }
+  };
+  const [headExpanded, setHeadExpanded] = useState(false);
+  const phoneRef = useRef(null);
+  const phoneWide = useElementWide(phoneRef, 1100);
+  const headSections = presentSections({
+    hasApps: apps.length > 0,
+    canDiscover: canDiscover && chatShowing,
+    hasUnderstanding: (canUnderstand || canGoal) && chatShowing,
+    showProvider: showProvider && chatShowing,
+    hasGit: !!git && chatShowing,
+  });
+  const headPlan = planHeader(headerLayout, headSections);
+  const headHas = (s) => headSections.includes(s);
+  const picker = <HeaderLayoutPicker value={headPlan.layout} onChange={changeHeaderLayout} />;
+  const laneLabel = showFiles ? t('files.tab') : showConsole ? t('console.tab') : showOpenspec ? t('openspec.tab') : showTools ? t('tools.tab') : showSubagents ? t('subagents.tab') : isAsk ? t('chat.tabAsk') : t('chat.laneBuilder');
+  const gitChip = git ? gitChipText({ branch: git.branch, ahead: git.ahead, behind: git.behind, dirty: !!(git.files && git.files.length) }) : '';
+
+  const sectionLanes = (opts = {}) => (
+    <>
+      <div className={`phone__lanes${opts.bare ? ' phone__lanes--bare' : ''}`} role="tablist" aria-label={t('chat.scopesAria')} data-head-section={opts.inner ? undefined : 'lanes'}>
         <button
           type="button"
           role="tab"
@@ -601,13 +587,14 @@ export default function PinnedAgent({
             )}
           </button>
         )}
+      {opts.tail && <span className="phone__lanes-tail">{opts.tail}</span>}
       </div>
-      {/* Local-app switcher (plans/dock-multi-local-app.md): one button per local
-          app the repo defines (incl. the always-on Understanding app), mirroring the
-          Local tab. The active app renders in phone__screen; clicking it again — or
-          picking another — toggles back to chat / switches. */}
+    </>
+  );
+  const sectionApps = (opts = {}) => (
+    <>
       {apps.length > 0 && (
-        <div className="phone__apps" role="tablist" aria-label={t('dashboard.localApps')}>
+        <div className={`phone__apps${opts.bare ? ' phone__apps--bare' : ''}`} role="tablist" aria-label={t('dashboard.localApps')} data-head-section={opts.inner ? undefined : 'apps'}>
           {apps.map((a) => (
             <button
               key={a.id}
@@ -615,14 +602,7 @@ export default function PinnedAgent({
               role="tab"
               aria-selected={a.id === openAppId}
               className={`phone__app${a.id === openAppId ? ' phone__app--on' : ''}`}
-              onClick={() => {
-                setShowFiles(false);
-                setShowConsole(false);
-                setShowOpenspec(false);
-                setShowTools(false);
-            setShowSubagents(false);
-                setOpenAppId((cur) => (cur === a.id ? null : a.id));
-              }}
+              onClick={() => pickAppTab(a.id)}
               title={appTooltip(a)}
               data-set-by={a.updatedBy || undefined}
             >
@@ -647,12 +627,12 @@ export default function PinnedAgent({
           )}
         </div>
       )}
-      {/* Discover local apps (openspec discover-apps-panel): the dock's ONLY two
-          affordances — run a scan, open the panel. Findings, cache state, and all
-          per-row actions live in the DiscoverAppsPanel overlay below. Chat-context
-          furniture like the git block; hidden while Files / a local app is open. */}
+    </>
+  );
+  const sectionDiscover = (opts = {}) => (
+    <>
       {canDiscover && !showFiles && (!openApp || split) && !showConsole && !showOpenspec && !showTools && !showSubagents && (
-        <div className="phone__discover">
+        <div className={`phone__discover${opts.bare ? ' phone__discover--bare' : ''}`} data-head-section={opts.inner ? undefined : 'discover'}>
           <div className="phone__discover-buttons">
             <button
               type="button"
@@ -674,13 +654,12 @@ export default function PinnedAgent({
           </div>
         </div>
       )}
-      {/* Ask for understanding (openspec add-ask-for-understanding): the second
-          agentic button — fork the conversation → build the Understanding app.
-          Sibling of Discover; reuses the .phone__discover furniture styling. Hidden
-          while Files / a local app / the Console is open; disabled until the builder
-          lane has a conversation. */}
+    </>
+  );
+  const sectionUnderstanding = (opts = {}) => (
+    <>
       {(canUnderstand || canGoal) && !showFiles && (!openApp || split) && !showConsole && !showOpenspec && !showTools && !showSubagents && (
-        <div className="phone__discover phone__understanding">
+        <div className={`phone__discover phone__understanding${opts.bare ? ' phone__discover--bare' : ''}`} data-head-section={opts.inner ? undefined : 'understanding'}>
           {/* ONE row: 🧠 Ask for understanding + its Auto, then 🎯 Update goal + its
               Auto right next to it (openspec goal-app). Each button+Auto is a pair
               that wraps together on a narrow dock. */}
@@ -767,24 +746,25 @@ export default function PinnedAgent({
           )}
         </div>
       )}
-      {/* Engine selector (openspec provider-agnostic-runner): which CLI runs
-          this dock's turns — claude (default) or codex. Per-repo, server-
-          persisted; takes effect on the next turn. */}
+    </>
+  );
+  const sectionProvider = (opts = {}) => (
+    <>
       {showProvider && !showFiles && (!openApp || split) && !showConsole && !showOpenspec && !showTools && !showSubagents && (
-        <><div className="phone__provider" title={t('dashboard.providerHint')} data-provider={provider}>
+        <div className={`phone__providerwrap${opts.bare ? ' phone__providerwrap--bare' : ''}`} data-head-section={opts.inner ? undefined : 'provider'}><div className="phone__provider" title={t('dashboard.providerHint')} data-provider={provider}>
           <span className="phone__provider-label">{t('dashboard.provider')}</span>
           <select className="phone__provider-select" value={provider} onChange={(e) => changeProvider(e.target.value)}>
             <option value="claude">claude</option>
             <option value="codex">codex</option>
           </select>
-        </div><ProviderCapabilities provider={provider} onChooseClaude={() => changeProvider('claude')} /></>
+        </div>{!opts.bare && <ProviderCapabilities provider={provider} onChooseClaude={() => changeProvider('claude')} />}</div>
       )}
-      {/* The git block is chat-context furniture; hide it while the Files tab OR
-          a local app is open so that surface gets the full dock height (not just
-          the strip below git) — plans/agent-dock-files-tab.md (Files) and
-          plans/dock-local-app-full-height.md (local app). */}
+    </>
+  );
+  const sectionGit = (opts = {}) => (
+    <>
       {git && !showFiles && (!openApp || split) && !showConsole && !showOpenspec && !showTools && !showSubagents && (
-        <div className="phone__git">
+        <div className="phone__git" data-head-section={opts.inner ? undefined : 'git'}>
           <div className="phone__git-top">
             <GitStatusSummary status={git} compact />
             {/* Whose branch is this — and hand it to the arch / take it back / pin
@@ -861,12 +841,243 @@ export default function PinnedAgent({
           )}
         </div>
       )}
-      {/* Two stable panes (openspec dock-app-split-view, design D2): phone__main
-          always exists and always holds the Chat as its LAST child, so toggling
-          split only adds/removes the sibling phone__side — the chat subtree keeps
-          its position and never remounts (the keep-composer contract). The app
-          frame renders in main (cover) or side (split) with the SAME frameKey, so
-          the keep-alive host keeps one iframe and just tracks the moved slot. */}
+    </>
+  );
+  const sectionOf = { lanes: sectionLanes, apps: sectionApps, discover: sectionDiscover, understanding: sectionUnderstanding, provider: sectionProvider, git: sectionGit };
+  const renderSection = (name, opts) => <Fragment key={name}>{sectionOf[name](opts)}</Fragment>;
+  const gitPopover = (extra = {}) => (
+    <HeadPopover className="phone__gitchip" label={gitChip} title={`${t('dashboard.headGit')} — ${gitChip}`} align="right" data-head-section="git" {...extra}>
+      {sectionGit({ inner: true })}
+    </HeadPopover>
+  );
+  const renderHead = () => {
+    const L = headPlan.layout;
+    if (L === 'columns') {
+      return (
+        <div className="phone__head phone__head--columns">
+          {sectionLanes({ tail: picker })}
+          {(headPlan.slots.left.length > 0 || headPlan.slots.right.length > 0) && (
+            <div className="phone__head-cols" data-head-row="columns">
+              <div className="phone__head-col">{headPlan.slots.left.map((s) => renderSection(s))}</div>
+              <div className="phone__head-col">{headPlan.slots.right.map((s) => renderSection(s))}</div>
+            </div>
+          )}
+        </div>
+      );
+    }
+    if (L === 'toolbar') {
+      const menu = headPlan.slots.barMenu;
+      return (
+        <div className="phone__head phone__head--toolbar">
+          <div className="phone__toolbar" data-head-row="toolbar">
+            {sectionLanes({ bare: true })}
+            {headHas('apps') && <span className="phone__toolbar-sep" aria-hidden="true" />}
+            {headHas('apps') && sectionApps({ bare: true })}
+            {headHas('git') && gitPopover()}
+            {menu.length > 0 && (phoneWide
+              ? menu.map((s) => renderSection(s, { bare: true }))
+              : (
+                <HeadPopover className="phone__more" label="⋯" title={t('dashboard.headMore')} align="right" data-head-menu data-head-sections={menu.join(' ')}>
+                  {menu.map((s) => renderSection(s))}
+                </HeadPopover>
+              ))}
+            {picker}
+          </div>
+        </div>
+      );
+    }
+    if (L === 'collapsible') {
+      const parts = summaryParts({ laneLabel, appCount: apps.length, openAppName: openApp?.name, git: git ? { branch: git.branch, ahead: git.ahead, behind: git.behind, dirty: !!(git.files && git.files.length) } : null, provider: showProvider ? provider : '' });
+      return (
+        <div className="phone__head phone__head--collapsible">
+          <div className="phone__summary" data-head-row="summary" data-head-sections={headExpanded ? undefined : headPlan.slots.collapsed.join(' ')}>
+            <button
+              type="button"
+              className="phone__summary-btn"
+              aria-expanded={headExpanded}
+              title={headExpanded ? t('dashboard.headCollapse') : t('dashboard.headExpand')}
+              onClick={() => setHeadExpanded((v) => !v)}
+              data-head-expand
+            >
+              <span className="phone__summary-caret" aria-hidden="true">{headExpanded ? '▾' : '▸'}</span>
+              {parts.map((x, i) => <span key={i} className="phone__summary-part">{x}</span>)}
+            </button>
+            {picker}
+          </div>
+          {headExpanded && headPlan.slots.collapsed.map((s) => renderSection(s))}
+        </div>
+      );
+    }
+    if (L === 'rail') {
+      return <div className="phone__head phone__head--rail">{sectionLanes({ tail: picker })}</div>;
+    }
+    if (L === 'merged') {
+      const tail = (
+        <>
+          {headHas('apps') && (
+            <HeadPopover className="phone__lanes-dd" label={openApp ? `▣ ${openApp.name}` : `${t('dashboard.localApps')} ▾`} title={t('dashboard.localApps')} data-head-section="apps" data-head-sections={headHas('discover') ? 'discover' : undefined}>
+              {sectionApps({ inner: true })}
+              {headHas('discover') && sectionDiscover({ inner: true })}
+            </HeadPopover>
+          )}
+          {!headHas('apps') && headHas('discover') && (
+            <HeadPopover className="phone__lanes-dd" label={`${t('dashboard.localApps')} ▾`} title={t('dashboard.localApps')} data-head-section="discover">
+              {sectionDiscover({ inner: true })}
+            </HeadPopover>
+          )}
+          {headHas('understanding') && (
+            <HeadPopover className="phone__lanes-dd" label="🧠 ▾" title={t('dashboard.headUnderstanding')} data-head-section="understanding">
+              {sectionUnderstanding({ inner: true })}
+            </HeadPopover>
+          )}
+          {headHas('provider') && sectionProvider({ bare: true })}
+          {headHas('git') && gitPopover()}
+          {picker}
+        </>
+      );
+      return <div className="phone__head phone__head--merged">{sectionLanes({ tail })}</div>;
+    }
+    return (
+      <div className="phone__head phone__head--classic">
+        {headPlan.slots.top.map((s) => (s === 'lanes' ? <Fragment key={s}>{sectionLanes({ tail: picker })}</Fragment> : renderSection(s)))}
+      </div>
+    );
+  };
+  const abbrev = (name) => {
+    const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+    return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || '?').slice(0, 2)).toUpperCase();
+  };
+  const renderRail = () => (
+    <div className="phone__rail" data-head-row="rail" role="toolbar" aria-orientation="vertical" aria-label={t('dashboard.headerRail')}>
+      {headHas('apps') && (
+        <div className="phone__rail-group" role="tablist" aria-label={t('dashboard.localApps')} data-head-section="apps">
+          {apps.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              role="tab"
+              aria-selected={a.id === openAppId}
+              className={`phone__rail-btn${a.id === openAppId ? ' phone__rail-btn--on' : ''}`}
+              title={`${a.name}${a.kind === 'repo' ? ` :${a.port}` : ''}`}
+              aria-label={a.name}
+              data-set-by={a.updatedBy || undefined}
+              onClick={() => pickAppTab(a.id)}
+            >
+              {abbrev(a.name)}
+            </button>
+          ))}
+          {canSplit && openApp && (
+            <button type="button" className={`phone__rail-btn${split ? ' phone__rail-btn--on' : ''}`} aria-pressed={split} aria-label={t('dashboard.splitToggle')} title={split ? t('dashboard.splitExitHint') : t('dashboard.splitHint')} onClick={() => setSplitApp((v) => !v)}>◫</button>
+          )}
+        </div>
+      )}
+      {headHas('discover') && (
+        <div className="phone__rail-group" data-head-section="discover">
+          <button type="button" className="phone__rail-btn" onClick={disc.discover} disabled={disc.discovering} title={t('dashboard.discoverHint')} aria-label={t('dashboard.discoverLocalApps')}>{disc.discovering ? '…' : '🛰️'}</button>
+          <button type="button" className="phone__rail-btn" onClick={() => setShowDiscoverPanel(true)} title={t('dashboard.discoverPanelOpenHint')} aria-label={t('dashboard.discoverPanelOpen')}>📋</button>
+        </div>
+      )}
+      {headHas('understanding') && (
+        <HeadPopover className="phone__rail-pop" side="right" label="🧠" title={t('dashboard.headUnderstanding')} data-head-section="understanding">
+          {sectionUnderstanding({ inner: true })}
+        </HeadPopover>
+      )}
+      {headHas('provider') && (
+        <HeadPopover className="phone__rail-pop" side="right" label={provider === 'codex' ? 'CX' : 'CL'} title={`${t('dashboard.provider')}: ${provider}`} data-head-section="provider">
+          {sectionProvider({ inner: true })}
+        </HeadPopover>
+      )}
+      {headHas('git') && (
+        <HeadPopover className="phone__rail-pop" side="right" label="⎇" badge={Number.isFinite(git?.ahead) && Number.isFinite(git?.behind) ? `${git.ahead}↑${git.behind}↓` : null} title={`${t('dashboard.headGit')} — ${gitChip}`} data-head-section="git">
+          {sectionGit({ inner: true })}
+        </HeadPopover>
+      )}
+    </div>
+  );
+
+
+  return (
+    <div
+      ref={phoneRef}
+      data-head-layout={headPlan.layout}
+      className={`phone phone--${status}${tab.important ? ' phone--important' : ''}${tab.waiting ? ' phone--waiting' : ''}${tab.stash?.length ? ' phone--queued' : ''}${maximized ? ' phone--chat-max' : ''}${split ? ' phone--split' : ''}`}
+      data-colored={tab.color ? 'true' : undefined}
+      data-recency={recency}
+      style={tab.color ? { '--agent-color': tab.color } : undefined}
+    >
+      <button
+        type="button"
+        className="phone__bar"
+        onClick={() => onMaximize(tab.id)}
+        title={t('dashboard.maximize')}
+      >
+        <span className="phone__dot" />
+        <span className="phone__name">{tab.repoName}</span>
+        {repoPath && <CopyPath path={repoPath} className="phone__path" />}
+        <span className="phone__status">{t(`agents.status.${status}`)}</span>
+        <ImportantStar
+          important={!!tab.important}
+          onToggle={() => onToggleImportant?.(tab.id)}
+          className="phone__important"
+        />
+        <WideToggle
+          wide={!!tab.wide}
+          onToggle={() => onToggleWide?.(tab.id)}
+          className="phone__wide"
+        />
+        <WaitingBadge
+          waiting={!!tab.waiting}
+          onToggle={() => onToggleWaiting?.(tab.id)}
+          className="phone__waiting"
+        />
+      </button>
+      {tab.waiting && (
+        <WaitingOnField
+          value={tab.waitingOn}
+          onCommit={(text) => onSetWaitingOn?.(tab.id, text)}
+          className="phone__waiting-on"
+        />
+      )}
+      {/* This agent's open FLAG: entries (⚑ n + inline dismiss) — attributable
+          on the card itself, not only via the repo name in the global footer.
+          Renders nothing while the repo is flag-free. */}
+      <DockFlags repoId={tab.repoId} />
+      {/* Autopilot loop badge + start/stop control (openspec adopt-autopilot-loops):
+          header-area furniture like the waiting field. Badge state arrives via the
+          Dashboard's poll of the read-only /autopilot/loops projection, so a
+          terminal state (done / escalated + the agent's question) stays visible
+          even while the operator gate is closed. Advanced-gated. */}
+      {canLoop && (
+        <DockLoopControl
+          repoId={tab.repoId}
+          repoName={tab.repoName}
+          sessionId={chat.sessionId || tab.sessionId || null}
+          tabId={tab.id}
+          stash={tab.stash || []}
+          loop={loop}
+          recipes={loopRecipes}
+          drivenBy={loopGoal}
+          onChanged={onLoopChanged}
+          onUsePending={(text) => chat.setDraft(text)}
+        />
+      )}
+      {/* The GLOBAL briefing rules, always in reach beside the loop section
+          (openspec loop-agent-briefing, D5): capture a rule idea the moment it
+          occurs; enabled rules frame every agent's driven sends. */}
+      {canLoop && <BriefingRules />}
+      {onSetDependsOn && dependsCandidates.length > 0 && (
+        <DependsOnPicker
+          value={dependsOn}
+          candidates={dependsCandidates}
+          onChange={(primaryId) => onSetDependsOn(tab.id, primaryId)}
+          className="phone__depends"
+        />
+      )}
+      {renderHead()}
+      {/* The body row (openspec agent-view-compact-header): the rail layout's narrow vertical
+          toolbar beside the screen; every other layout renders the screen alone in it. */}
+      <div className="phone__body">
+        {headPlan.layout === 'rail' && !maximized && renderRail()}
       <div
         ref={screenRef}
         className={`phone__screen${split ? ' phone__screen--split' : ''}${dividerDrag ? ' phone__screen--dragging' : ''}`}
@@ -954,6 +1165,7 @@ export default function PinnedAgent({
             />
           </div>
         )}
+      </div>
       </div>
       {/* Discover Local Apps panel (openspec discover-apps-panel): a dock-contained
           overlay (the .phone is position:relative), so the repo context stays
