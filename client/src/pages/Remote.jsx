@@ -88,6 +88,20 @@ function RemotePanel({ t }) {
   const [fleet, setFleet] = useState(null);           // GET /api/arch/fleet/status (machines + agents)
   const [peerDock, setPeerDock] = useState([]);       // the relayed dock of the target's peer (session ids)
   const [repos, setRepos] = useState([]); // for the opened repo's local apps (the Apps row)
+  // The three slides (openspec remote-slides): 0 agents · 1 dashboards (the saved view presets) · 2 controls.
+  const [slide, setSlide] = useState(0);
+  const slidesRef = useRef(null);
+  const goSlide = useCallback((i) => { const el = slidesRef.current; if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' }); setSlide(i); }, []);
+  const onSlideScroll = (e) => { const el = e.currentTarget; if (el.clientWidth) setSlide(Math.round(el.scrollLeft / el.clientWidth)); };
+  const [presets, setPresets] = useState([]);   // GET /api/settings/view-presets: the Management App's saved views
+  const [presetOn, setPresetOn] = useState('');
+  useEffect(() => {
+    let stop = false;
+    const poll = () => apiGet('/settings/view-presets').then((r) => { if (!stop) setPresets(Array.isArray(r?.presets) ? r.presets.filter((x) => x && x.id && x.name) : []); }).catch(() => {});
+    poll();
+    const id = setInterval(poll, 30000);
+    return () => { stop = true; clearInterval(id); };
+  }, []);
   useEffect(() => { apiGet('/repos').then((r) => setRepos(Array.isArray(r) ? r : [])).catch(() => {}); }, []);
   // { kind: 'agent', sourceId, machine, tabId, repoId, name, sessionId } | { kind: 'arch' }
   const [target, setTarget] = useState(null);
@@ -184,6 +198,7 @@ function RemotePanel({ t }) {
     if (!group.reachable) { setNotice(t('remote.machineDark').replace('{machine}', group.machine)); return; }
     setTarget({ kind: 'agent', sourceId: group.sourceId, machine: group.machine, tabId: a.tabId, repoId: a.repoId, name: a.name, sessionId: a.sessionId });
     setAnswered(''); setPeekOpen(false); setNotice('');
+    goSlide(2);
     cmd('open-agent', group.sourceId === 'self' ? { repoId: a.repoId } : { repoId: a.repoId, sourceId: group.sourceId }).then((r) => {
       if (!r?.ok) return;
       // The screen is where the agent lives now (a navigate takes a moment; the screens poll confirms).
@@ -191,8 +206,14 @@ function RemotePanel({ t }) {
       if (r.note && /login page/.test(r.note)) setNotice(t('remote.hopNoCredential').replace('{machine}', group.machine));
     });
   };
+  const tapPreset = async (p) => {
+    setPresetOn(p.id);
+    if (screenOnRef.current !== 'self') { await cmd('navigate', {}); setScreenOn('self'); screenOnRef.current = 'self'; }
+    cmd('open-view', { view: 'status', preset: p.id });
+  };
   const tapView = async (view) => {
-    if (view === 'arch') { setTarget({ kind: 'arch' }); setAnswered(''); setPeekOpen(false); }
+    setPresetOn('');
+    if (view === 'arch') { setTarget({ kind: 'arch' }); setAnswered(''); setPeekOpen(false); goSlide(2); }
     // The views are this harness's: a screen that shows a peer comes home first, then opens the view —
     // the returning listener catches the command up from its own seq.
     if (screenOnRef.current !== 'self') { await cmd('navigate', {}); setScreenOn('self'); screenOnRef.current = 'self'; }
@@ -250,7 +271,7 @@ function RemotePanel({ t }) {
   const onAgent = (a) => target?.kind === 'agent' && target.sourceId === a.sourceId && (a.sourceId === 'self' ? target.tabId === a.tabId : target.repoId === a.repoId);
 
   return (
-    <div className="remote">
+    <div className="remote remote--slides">
       <header className="remote__head">
         <div className="remote__title">📺 {t('remote.title')}</div>
         <div className={`remote__showing${showing ? '' : ' remote__showing--none'}`}>
@@ -258,6 +279,54 @@ function RemotePanel({ t }) {
         </div>
       </header>
 
+      <nav className="remote__tabs" aria-label={t('remote.slides')}>
+        {['agents', 'dashboards', 'controls'].map((k, i) => (
+          <button key={k} type="button" className={`remote__tab${slide === i ? ' is-on' : ''}`} onClick={() => goSlide(i)} data-slide-tab={k}>{t(`remote.slide.${k}`)}</button>
+        ))}
+      </nav>
+
+      <div className="remote__slides" ref={slidesRef} onScroll={onSlideScroll}>
+        <section className="remote__slide" data-slide="agents">
+      {/* The agents, grouped by machine (openspec remote-fleet-agents): this harness first, then each peer. */}
+      {groups.map((g) => (
+        <section key={g.sourceId} className={`remote__machine${g.reachable ? '' : ' is-dark'}${screenOn === g.sourceId ? ' is-screen' : ''}`} data-source={g.sourceId}>
+          {(groups.length > 1 || g.machine) && (
+            <h2 className="remote__machinehead">
+              <span className="remote__machinename">{g.self ? (g.machine || t('remote.thisHarness')) : g.machine}</span>
+              {g.self && <small className="remote__machinetag">{t('remote.thisHarness')}</small>}
+              {!g.reachable && <small className="remote__machinetag remote__machinetag--dark">{t('remote.dark')}</small>}
+              {screenOn === g.sourceId && screenOn !== 'self' && <small className="remote__machinetag remote__machinetag--screen">📺</small>}
+            </h2>
+          )}
+          <ul className="remote__agents">
+            {g.agents.map((a) => (
+              <li key={a.key}>
+                <button type="button" className={`remote__agent${onAgent(a) ? ' is-on' : ''}`} onClick={() => tapAgent(g, a)} disabled={!g.reachable} data-source={a.sourceId} data-repo={a.repoId}>
+                  <i className="remote__dot" style={{ background: a.color || (g.self ? '#999' : '#b7a98f') }} />
+                  <b>{a.name}</b>
+                  {a.badge && <small className={`remote__badge remote__badge--${a.badge}`}>{t(`remote.badge.${a.badge}`)}</small>}
+                </button>
+              </li>
+            ))}
+            {!g.agents.length && <li className="remote__empty">{g.self ? t('remote.noAgents') : t('remote.noPeerAgents')}</li>}
+          </ul>
+        </section>
+      ))}
+        </section>
+
+        <section className="remote__slide" data-slide="dashboards">
+          <h2 className="remote__slidehead">{t('remote.presets')}</h2>
+          <ul className="remote__agents">
+            {presets.map((p) => (
+              <li key={p.id}>
+                <button type="button" className={`remote__agent remote__preset${presetOn === p.id ? ' is-on' : ''}`} onClick={() => tapPreset(p)} data-preset={p.id}>
+                  <span className="remote__preseticon">📌</span><b>{p.name}</b>
+                </button>
+              </li>
+            ))}
+            {!presets.length && <li className="remote__empty">{t('remote.noPresets')}</li>}
+          </ul>
+          <h2 className="remote__slidehead">{t('remote.otherViews')}</h2>
       <div className="remote__views">
         {REMOTE_VIEWS.map((v) => (
           <button key={v} type="button" className={`remote__chip${target?.kind === 'arch' && v === 'arch' ? ' is-on' : ''}`} onClick={() => tapView(v)}>
@@ -265,7 +334,10 @@ function RemotePanel({ t }) {
           </button>
         ))}
       </div>
+        </section>
 
+        <section className="remote__slide" data-slide="controls">
+          {!target && <div className="remote__empty remote__empty--big">{t('remote.pickFirst')}</div>}
       {target && (
         <section className="remote__target">
           <div className="remote__targethead">
@@ -330,32 +402,8 @@ function RemotePanel({ t }) {
           )}
         </section>
       )}
-
-      {/* The agents, grouped by machine (openspec remote-fleet-agents): this harness first, then each peer. */}
-      {groups.map((g) => (
-        <section key={g.sourceId} className={`remote__machine${g.reachable ? '' : ' is-dark'}${screenOn === g.sourceId ? ' is-screen' : ''}`} data-source={g.sourceId}>
-          {(groups.length > 1 || g.machine) && (
-            <h2 className="remote__machinehead">
-              <span className="remote__machinename">{g.self ? (g.machine || t('remote.thisHarness')) : g.machine}</span>
-              {g.self && <small className="remote__machinetag">{t('remote.thisHarness')}</small>}
-              {!g.reachable && <small className="remote__machinetag remote__machinetag--dark">{t('remote.dark')}</small>}
-              {screenOn === g.sourceId && screenOn !== 'self' && <small className="remote__machinetag remote__machinetag--screen">📺</small>}
-            </h2>
-          )}
-          <ul className="remote__agents">
-            {g.agents.map((a) => (
-              <li key={a.key}>
-                <button type="button" className={`remote__agent${onAgent(a) ? ' is-on' : ''}`} onClick={() => tapAgent(g, a)} disabled={!g.reachable} data-source={a.sourceId} data-repo={a.repoId}>
-                  <i className="remote__dot" style={{ background: a.color || (g.self ? '#999' : '#b7a98f') }} />
-                  <b>{a.name}</b>
-                  {a.badge && <small className={`remote__badge remote__badge--${a.badge}`}>{t(`remote.badge.${a.badge}`)}</small>}
-                </button>
-              </li>
-            ))}
-            {!g.agents.length && <li className="remote__empty">{g.self ? t('remote.noAgents') : t('remote.noPeerAgents')}</li>}
-          </ul>
         </section>
-      ))}
+      </div>
 
       <div className="remote__ctl">
         <button type="button" className="remote__btn" onClick={() => cmd('scroll', { dir: 'up' })} aria-label={t('remote.pageUp')}>▲</button>
