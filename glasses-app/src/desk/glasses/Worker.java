@@ -42,6 +42,7 @@ public final class Worker {
         out("run", "Starting…");
         try {
             if ("setup".equals(job) && a.length >= 3) p.setup(a[1], a[2], Worker::out);
+            else if ("onescreen".equals(job) && a.length >= 2) p.oneScreen(a[1], Worker::out);
             else {
                 String r;
                 if ("settings".equals(job)) { out("run", "pocket-xr's settings: its own 3D off, level recentre…"); r = p.fixSettings(); }

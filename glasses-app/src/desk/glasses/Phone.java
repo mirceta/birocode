@@ -152,7 +152,8 @@ public final class Phone {
     }
     /** Text size inside every pocket-xr window: the windows' density stepped by delta dpi (more = bigger text, less page). */
     public String zoom(int delta, int onlyDisplay) {
-        List<Disp> ps = panels(); if (ps.isEmpty()) return "!no pocket-xr window is open";
+        List<Disp> ps = panels();
+        if (ps.isEmpty()) { int h = hdmiId(); if (h < 0) return "!no window is open in the glasses"; Disp d = new Disp(); d.name = "Glasses"; d.id = h; ps.add(d); }   // one-screen mode: the glasses' own display
         StringBuilder sb = new StringBuilder();
         for (Disp p : ps) {
             if (onlyDisplay >= 0 && p.id != onlyDisplay) continue;
@@ -170,6 +171,35 @@ public final class Phone {
         else sh("input" + on + " text '" + text.replace("'", "").replace(" ", "%s") + "'");
         if (enter) { pause(300); sh("input" + on + " keyevent 66"); }
         return d >= 0 ? "sent to the window on display " + d : "sent to the phone's own screen (no pocket-xr window is open)";
+    }
+
+    /** The glasses as Android sees them: an ordinary second display. -1 when not plugged in. */
+    public int hdmiId() { Matcher m = Pattern.compile("DisplayInfo\\{\"HDMI screen\", displayId (\\d+)").matcher(sh("dumpsys display | grep -E 'DisplayInfo\\{\"HDMI screen'")); return m.find() ? Integer.parseInt(m.group(1)) : -1; }
+
+    /**
+     * One screen, the glasses' own way: no pocket-xr, no Space. Chrome is opened straight on the glasses' display with the
+     * harness as a listening screen, so the glasses' built-in Anchor / Follow (their own chip) holds the picture and the
+     * phone stays free for the Remote tab.
+     */
+    public boolean oneScreen(String base, Log log) {
+        Disp g = glasses();
+        if (g == null) { log.line("fail", "The glasses are not plugged in. Plug them in and press again."); return false; }
+        if (g.w > 1920) { log.line("fail", "The glasses are in 3D or UltraWide (" + g.w + "×" + g.h + "). On the glasses: red button twice → Spatial Screen → UltraWide Mode off, and 3D Mode off."); return false; }
+        log.line("ok", "Glasses plugged in: " + g.w + "×" + g.h);
+        log.line("run", "Closing pocket-xr's Space (the two screens) and Chrome…");
+        sh("am force-stop " + PXR + "; pkill -f '^" + HELPER + "'; am force-stop " + CHROME + "; sleep 3");
+        int id = hdmiId(); if (id < 0) { log.line("fail", "The phone lists no display for the glasses."); return false; }
+        log.line("ok", "pocket-xr closed; the glasses are display " + id);
+        String url = base + "/studio?screen=glasses";
+        String r = sh("am start --display " + id + " -a android.intent.action.VIEW -d '" + url + "' -p " + CHROME + " 2>&1; sleep 5");
+        String on = sh("dumpsys activity activities | grep -E 'Display #|ActivityRecord\\{' | awk '/Display #/{d=$2} /" + CHROME + "/{print d}' | head -1");
+        if (!on.contains("#" + id)) { log.line("fail", "Chrome did not open on the glasses (it is on " + (on.isEmpty() ? "no display" : "display " + on) + "). " + r.replace('\n', ' ')); return false; }
+        // Chrome brings its old tabs back and may leave another one in front (seen 27 Dec: the dashboard), and the sign-in
+        // cookie is not sent on a page opened from outside Chrome: so the address is typed into the tab that is in front
+        sh("input -d " + id + " keycombination 113 40; sleep 1; input -d " + id + " text '" + url + "'; sleep 1; input -d " + id + " keyevent 66; sleep 3");
+        log.line("ok", "The harness (agents) is open on the glasses, listening to the Remote tab");
+        log.line("info", "Done. On the glasses: red button once switches Anchor (stays in place) / Follow (moves with your head). Drive it from the Remote tab.");
+        return true;
     }
 
     /** The whole set-up, the PC cockpit's Harness desk sequence on the phone. Stops at the first step that fails. */

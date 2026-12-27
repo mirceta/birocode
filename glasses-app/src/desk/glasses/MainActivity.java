@@ -96,19 +96,32 @@ public class MainActivity extends Activity {
         web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true); web.getSettings().setMediaPlaybackRequiresUserGesture(false);
         android.webkit.CookieManager.getInstance().setAcceptCookie(true);
         web.setWebViewClient(new android.webkit.WebViewClient() { @Override public void onPageFinished(android.webkit.WebView v, String u) { android.webkit.CookieManager.getInstance().flush(); } });
-        tabRemote = button("📱  Remote", 0xFF24303D, v -> tab(true)); tabGlasses = button("🕶  Glasses", 0xFF24303D, v -> tab(false));
-        LinearLayout tabs = row(tabRemote, tabGlasses); tabs.setPadding(dp(8), dp(34), dp(8), dp(2)); tabs.setBackgroundColor(BG);
-        android.widget.FrameLayout body = new android.widget.FrameLayout(this); body.addView(sv); body.addView(web); deskView = sv;
+        tabRemote = button("📱 Remote", 0xFF24303D, v -> tab(0)); tabOne = button("🖥 One screen", 0xFF24303D, v -> tab(1)); tabGlasses = button("🕶 Two screens", 0xFF24303D, v -> tab(2));
+        for (Button tb : new Button[] { tabRemote, tabOne, tabGlasses }) tb.setTextSize(13);
+        LinearLayout one = new LinearLayout(this); one.setOrientation(LinearLayout.VERTICAL); one.setPadding(dp(14), dp(6), dp(14), dp(30)); one.setBackgroundColor(BG);
+        one.addView(text("One screen", 26, TX, true));
+        one.addView(text("The harness on one big screen, held by the glasses themselves. No pocket-xr. Drive it from the Remote tab.", 14, MUT, false));
+        LinearLayout o1 = card("SHOW IT");
+        o1.addView(row(button("▶  Show the harness on one screen", 0xFF238636, v -> { log = oneLog; worker("onescreen", picked != null ? picked : base()); })));
+        oneLog = new LinearLayout(this); oneLog.setOrientation(LinearLayout.VERTICAL); o1.addView(oneLog); add(one, o1);
+        LinearLayout o2 = card("TEXT SIZE");
+        o2.addView(row(button("A −   smaller", 0xFF24303D, v -> { log = oneLog; job("Text size", () -> phone.zoom(-20, -1)); }), button("A +   bigger", 0xFF24303D, v -> { log = oneLog; job("Text size", () -> phone.zoom(20, -1)); }))); add(one, o2);
+        LinearLayout o3 = card("ON THE GLASSES");
+        o3.addView(text("Red button once: Anchor (the screen stays in place) / Follow (it moves with your head).\nRocker + / −: brightness.\nRed button twice: the glasses' menu (screen size and distance are there).", 14, TX, false)); add(one, o3);
+        oneView = new ScrollView(this); oneView.setBackgroundColor(BG); oneView.addView(one);
+        LinearLayout tabs = row(tabRemote, tabOne, tabGlasses); tabs.setPadding(dp(8), dp(34), dp(8), dp(2)); tabs.setBackgroundColor(BG);
+        android.widget.FrameLayout body = new android.widget.FrameLayout(this); body.addView(sv); body.addView(oneView); body.addView(web); deskView = sv; deskLog = log;
         LinearLayout all = new LinearLayout(this); all.setOrientation(LinearLayout.VERTICAL); all.setBackgroundColor(BG); all.addView(tabs);
         all.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1)); setContentView(all);
-        tab(prefs.getBoolean("remoteTab", false));
+        tab(prefs.getInt("tab", 2));
     }
-    android.webkit.WebView web; View deskView; Button tabRemote, tabGlasses; String remoteLoaded;
+    android.webkit.WebView web; View deskView; ScrollView oneView; LinearLayout oneLog, deskLog; Button tabRemote, tabOne, tabGlasses; String remoteLoaded;
     /** Remote = the harness's /remote page (it pairs once with the PIN a signed-in harness window shows; this app never sees a password). */
-    void tab(boolean remote) {
-        prefs.edit().putBoolean("remoteTab", remote).apply();
-        web.setVisibility(remote ? View.VISIBLE : View.GONE); deskView.setVisibility(remote ? View.GONE : View.VISIBLE);
-        tabRemote.setBackground(box(remote ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabGlasses.setBackground(box(remote ? 0xFF24303D : 0xFF1F4F7D, 0, 12));
+    void tab(int which) {
+        final boolean remote = which == 0; prefs.edit().putInt("tab", which).apply();
+        web.setVisibility(remote ? View.VISIBLE : View.GONE); oneView.setVisibility(which == 1 ? View.VISIBLE : View.GONE); deskView.setVisibility(which == 2 ? View.VISIBLE : View.GONE);
+        if (!busy) log = which == 1 ? oneLog : deskLog;
+        tabRemote.setBackground(box(remote ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabOne.setBackground(box(which == 1 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabGlasses.setBackground(box(which == 2 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
         if (remote) {
             // no PIN: signed out, the harness's ordinary password page comes first (typed once, the cookie keeps), then the remote
             final String b = picked != null ? picked : base(); String want = b + (signedIn(b) ? "/remote" : "/studio");
