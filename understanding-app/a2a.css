@@ -353,9 +353,19 @@ h2.part{margin:26px 0 0;font-size:18px;padding:8px 12px;border-left:4px solid va
 .sc-saw{background:#12171d;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
 .sc-saw-h{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin-bottom:4px}
 .sc-saw pre{margin:0;white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.4;color:#c8d3df;max-height:220px;overflow:auto}
-/* The Scenarios tab is a picture book: the page opens to twice its width there, and each screenshot (taken at 1280 px) gets a column of at least 620 px, so two sit side by side on a wide screen and one fills the row on a narrow one. */
+/* The Scenarios tab is a picture book: the page opens to twice its width there; one step is on screen at a time (no long scroll), and its screenshots (taken at 1280 px) sit three to a row on a wide screen, at most 760 px each. */
 main:has(#t-cases.on){max-width:2500px}
-.sc-shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(620px,100%),1fr));gap:12px;margin-top:10px}
+.sc-shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(500px,28%)),1fr));gap:12px;margin-top:10px}
+.sc-shot{max-width:760px}
+.sc-strip{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.sc-chip{display:inline-flex;align-items:center;gap:6px;max-width:260px;background:var(--panel);border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:3px 10px 3px 4px;font:inherit;font-size:12.5px;cursor:pointer}
+.sc-chip .sc-who{width:20px;height:20px;font-size:11px}
+.sc-chip b{color:var(--tx)}
+.sc-chip-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-chip.past{opacity:.7}
+.sc-chip.on{background:#17324d;border-color:#2f557c;color:var(--tx)}
+.sc-keys{color:var(--mut);font-size:12px;margin-left:8px}
+.sc-ctl .btn[disabled]{opacity:.4;cursor:default}
 .sc-shot figcaption{font-size:13px}
 .sc-shot{margin:0;background:#12171d;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .sc-shot img{display:block;width:100%;height:auto;cursor:zoom-in;border-bottom:1px solid var(--line)}

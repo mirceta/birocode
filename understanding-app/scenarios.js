@@ -27,7 +27,7 @@
     const okN = cases.filter((c) => c.ok).length;
     const runAt = data.runAt ? new Date(data.runAt) : null;
     let current = sessionStorage.getItem('a2a.case') || order[0]; if (!data.cases[current]) current = order[0];
-    let revealed = Infinity;
+    let cur = 1;   // the step on screen: one at a time, never a long scroll
 
     host.innerHTML =
       `<section class="panel ghead">
@@ -56,14 +56,14 @@
 
     function drawNav() {
       nav.innerHTML = cases.map((c, i) => `<button type="button" data-id="${esc(c.id)}" class="${c.id === current ? 'on' : ''}"><i style="background:${c.ok ? 'var(--op)' : 'var(--bad)'}"></i><b>${i + 1}</b><span>${esc(c.title)}</span></button>`).join('');
-      nav.querySelectorAll('button').forEach((b) => { b.onclick = () => { current = b.dataset.id; sessionStorage.setItem('a2a.case', current); revealed = Infinity; draw(); }; });
+      nav.querySelectorAll('button').forEach((b) => { b.onclick = () => { current = b.dataset.id; sessionStorage.setItem('a2a.case', current); cur = 1; draw(); }; });
     }
 
     function stepHtml(st, idx) {
       const [letter, color] = WHO[st.who] || ['?', 'var(--mut)'];
       const saw = (st.saw || []).map((s) => `<div class="sc-saw"><div class="sc-saw-h">${esc(s.place)}</div><pre>${esc(s.text)}</pre></div>`).join('');
       const shots = (st.shots || []).map((s) => `<figure class="sc-shot"><img src="./cases/${esc(s.file)}" alt="${esc(s.caption)}" loading="lazy" data-cap="${esc(s.caption)}"><figcaption><b>${esc(PLACE[s.place] || s.place)}</b> · ${esc(s.caption)}</figcaption></figure>`).join('');
-      return `<div class="sc-step${idx >= revealed ? ' sc-hid' : ''}" data-n="${st.n}">
+      return `<div class="sc-step" data-n="${st.n}">
         <div class="sc-step-h"><span class="sc-who" style="background:${color}">${letter}</span><b>${st.n}.</b> <span class="sc-whon">${esc(st.who)}</span> <span class="sc-did">${esc(st.did)}</span><span class="sc-at">${st.at != null ? `t+${st.at}s` : ''}</span></div>
         ${saw ? `<div class="sc-saws">${saw}</div>` : ''}
         ${shots ? `<div class="sc-shots">${shots}</div>` : ''}
@@ -73,7 +73,9 @@
     function draw() {
       drawNav();
       const c = data.cases[current]; const steps = c.steps || [];
-      if (revealed === Infinity) revealed = steps.length;
+      cur = Math.min(Math.max(1, cur), Math.max(1, steps.length));
+      const st = steps[cur - 1];
+      const strip = steps.map((x, i) => { const [letter, color] = WHO[x.who] || ['?', 'var(--mut)']; return `<button type="button" class="sc-chip${i + 1 === cur ? ' on' : ''}${i + 1 < cur ? ' past' : ''}" data-go="${i + 1}" title="${esc(x.did)}"><span class="sc-who" style="background:${color}">${letter}</span><b>${i + 1}</b><span class="sc-chip-t">${esc(x.did)}</span></button>`; }).join('');
       const facts = Object.entries(c.facts || {}).filter(([k, v]) => FACT[k] && v != null).map(([k, v]) => `<div class="tile"><b>${esc(sec(v))}</b><span>${esc(FACT[k])}</span></div>`).join('');
       const extra = Object.entries(c.facts || {}).filter(([k]) => !FACT[k] && k !== 'requestId' && k !== 'requestIds').map(([k, v]) => `<div class="tile"><b style="font-size:15px">${esc(Array.isArray(v) ? v.join(' · ') : String(v))}</b><span>${esc(PLAIN[k] || k)}</span></div>`).join('');
       const checks = Object.entries(c.checks || {}).map(([k, v]) => `<li class="${v.ok ? 'ok' : 'bad'}"><span>${v.ok ? '✓' : '✗'}</span> ${esc(k)}${v.detail && !v.ok ? ` <em>— ${esc(v.detail)}</em>` : ''}</li>`).join('');
@@ -84,16 +86,24 @@
            <p class="lead">${esc(c.question)}</p>
            ${facts || extra ? `<div class="tiles sc-facts">${facts}${extra}</div>` : ''}
            ${c.error ? `<div class="sc-err"><b>The run broke here:</b> <pre>${esc(c.error)}</pre></div>` : ''}
-           <div class="controls"><button class="btn pri" id="scnext">Next step</button><button class="btn" id="scall">Show all</button><button class="btn" id="screset">Start over</button><span class="counter">step <b id="sccnt">${Math.min(revealed, steps.length)}</b> / ${steps.length}</span></div>
-           <div class="sc-steps">${steps.map(stepHtml).join('')}</div>
+           <div class="controls sc-ctl"><button class="btn" id="scprev" ${cur <= 1 ? 'disabled' : ''}>◀ Previous</button><button class="btn pri" id="scnext" ${cur >= steps.length ? 'disabled' : ''}>Next step ▶</button><span class="counter">step <b id="sccnt">${cur}</b> / ${steps.length}</span><span class="sc-keys">← → on the keyboard too</span></div>
+           <div class="sc-strip">${strip}</div>
+           <div class="sc-steps">${st ? stepHtml(st, cur - 1) : ''}</div>
            <h3 style="margin-top:14px">What the run checked</h3>
            <ul class="sc-checks">${checks}</ul>
          </section>`;
-      pane.querySelector('#scnext').onclick = () => { revealed = Math.min(revealed + 1, steps.length); draw(); pane.querySelector(`.sc-step[data-n="${revealed}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
-      pane.querySelector('#scall').onclick = () => { revealed = steps.length; draw(); };
-      pane.querySelector('#screset').onclick = () => { revealed = 1; draw(); window.scrollTo(0, 0); };
+      const go = (n) => { cur = Math.min(Math.max(1, n), steps.length); draw(); pane.querySelector('.sc-ctl')?.scrollIntoView({ block: 'nearest' }); };
+      pane.querySelector('#scnext').onclick = () => go(cur + 1);
+      pane.querySelector('#scprev').onclick = () => go(cur - 1);
+      pane.querySelectorAll('.sc-chip').forEach((b) => { b.onclick = () => go(Number(b.dataset.go)); });
       pane.querySelectorAll('.sc-shot img').forEach((img) => { img.onclick = () => { light.querySelector('img').src = img.src; light.querySelector('.sc-light-cap').textContent = img.dataset.cap; light.hidden = false; }; });
     }
     draw();
+    document.addEventListener('keydown', (e) => {
+      if (!host.classList.contains('on') || !light.hidden || e.target.closest('input, textarea, select')) return;
+      const steps = (data.cases[current] || {}).steps || [];
+      if (e.key === 'ArrowRight' && cur < steps.length) { cur++; draw(); }
+      else if (e.key === 'ArrowLeft' && cur > 1) { cur--; draw(); }
+    });
   }
 })();
