@@ -132,7 +132,7 @@
   const ago = (iso) => iso ? Math.max(0, Math.round((Date.now() - new Date(iso)) / 1000)) + ' s' : '';
   // a human step's how-to as a picture of the buttons, a numbered list and a test: never a paragraph
   const guideHtml = (g) => (!g ? '' : `<div class="guide">
-      <div class="gkeys">${g.keys.map((k) => `<div class="gkey"><i style="background:${k[0]}"></i><div><b>${esc(k[1])}</b> <span class="dim">= ${esc(k[2])}</span><div class="dim">${esc(k[3])}</div></div></div>`).join('')}</div>
+      <div class="gkeys"${g.keys.length ? '' : ' hidden'}>${g.keys.map((k) => `<div class="gkey"><i style="background:${k[0]}"></i><div><b>${esc(k[1])}</b> <span class="dim">= ${esc(k[2])}</span><div class="dim">${esc(k[3])}</div></div></div>`).join('')}</div>
       <ol class="gtodo">${g.todo.map((t) => `<li><b>${esc(t[0])}</b><div>${esc(t[1])}</div><div class="dim">${esc(t[2])}</div></li>`).join('')}</ol>
       <div class="gtest"><b>Test</b> ${esc(g.test)}</div></div>`);
   function renderSetup(snap) {
