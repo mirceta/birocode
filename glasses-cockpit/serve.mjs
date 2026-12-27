@@ -40,6 +40,7 @@ const sh = (cmd, o) => adb(['shell', cmd], o).then((r) => (r.ok ? String(r.out).
 // ---- the Harness desk ----------------------------------------------------------------------
 const SELF_REPO = process.env.HARNESS_SELF_REPO || 'c7a98bafdf4d433d990f870a0eda8725';   // the birocode agent's repo: its Management dashboard
 const CDP_PORT = 9333;
+let deskRecentredAt = 0;   // when the Operator's "I have them on" Recentre was pressed in this run (0 = not yet)
 // The desk's own settings: how big the two screens are, and when the Operator last said the glasses' own settings are right.
 const DESK_FILE = join(DATA_DIR, 'desk.json');
 const SIZES = { asis: 0, both: 100, big: 150, full: 200, huge: 250 };   // 0 = the cockpit leaves size and distance alone (set by hand in pocket-xr)   // % of pocket-xr's default window: both in view · bigger · one fills the view · larger than the view
@@ -713,7 +714,7 @@ const setupActions = {
   async harnessAllowed() { const f = await deskFacts(); if (!f.route.kind) return { ok: false, note: f.route.why }; const g = harnessGate(f.gateCode, f.gateBody, f.route.phoneIp); return { ok: g.state === 'ok', note: g.evidence + (g.fix ? ' — ' + g.fix : '') }; },
   /** Start over really starts over: whatever was moved, shrunk, tilted or piled up is thrown away and rebuilt. */
   async freshDesk() {
-    const said = [];
+    const said = []; deskRecentredAt = 0;
     // harness tabs from earlier runs (every run opened two more); other tabs are the Operator's and stay
     const f = await deskFacts({ light: true });
     if (f.route.base) { const t = await cdpTargets(); if (t.ok) { const old = harnessTargets(t.targets, f.route.base); for (const x of old) await httpJson(`http://127.0.0.1:${CDP_PORT}/json/close/${x.id}`, 3000); said.push(`${old.length} old harness tab(s) closed`); } }
@@ -740,6 +741,28 @@ const setupActions = {
     return bad.length ? { ok: false, note: `${head} — ${bad.join(' · ')}` } : { ok: true, note: `${head} · ${said.join(' · ')}` };
   },
   async pxr3dOff() { const r = await pocketxrSteadySettings(); return r.ok ? { ok: true, note: r.out } : { ok: false, note: r.error }; },
+  // ---- the end of the run: you have them on, the cockpit recentres, and looks whether the screens are in front ----
+  /** "Done" on the wear step = the Operator says the glasses are on his head: NOW a Recentre is right. */
+  async recentreWorn() { const r = await trackpadKey('Recentre'); deskRecentredAt = r.ok ? Date.now() : 0; await pause(2500); return r.ok ? { ok: true, note: 'Recentre pressed' } : { ok: false, note: r.error }; },
+  /** Passes only after that Recentre, and only if the glasses' picture is not empty (a black frame is ~19 KB; with a window in view it is 100 KB and more). */
+  async screensInView() {
+    if (!deskRecentredAt) return { ok: false, note: 'put them on, look straight ahead, then press "Done, continue": the cockpit presses Recentre at that moment' };
+    const g = glassesDisplay(parseDisplays(await sh('dumpsys display | grep DisplayDeviceInfo')));
+    if (!g) return { ok: false, note: 'the glasses are not plugged in' };
+    if (g.width > 1920) return { ok: false, note: `the glasses report ${g.width}×${g.height}: their own 3D is on — switch it off on the glasses (red button twice → 3D Mode)` };
+    const r = await adb(['exec-out', 'screencap', '-p', '-d', g.id], { binary: true, timeout: 20000 }); const off = r.ok ? pngOffset(r.out) : -1;
+    const kb = off >= 0 ? Math.round((r.out.length - off) / 1024) : 0;
+    if (kb < 60) { deskRecentredAt = 0; return { ok: false, note: `nothing is in front of the glasses (the picture is empty, ${kb} KB). Look straight ahead and press "Done, continue" again` }; }
+    return { ok: true, note: `the screens are in front of you (picture ${kb} KB, ${g.width}×${g.height})` };
+  },
+  /** After the Space opened: did the glasses stay in 2D? pocket-xr or the glasses themselves can switch to 3D at this moment. */
+  async glassesFlat() {
+    const g = glassesDisplay(parseDisplays(await sh('dumpsys display | grep DisplayDeviceInfo')));
+    if (!g) return { ok: false, note: 'the glasses are not plugged in' };
+    return g.width > 1920 ? { ok: false, note: `the glasses switched to ${g.width}×${g.height}: their 3D is on, each eye would get half the picture. On the glasses: red button twice → 3D Mode → off, then Retry` } : { ok: true, note: `2D, ${g.width}×${g.height}` };
+  },
+  /** Leave the phone the way the Operator needs it: pocket-xr's Menu closed, its trackpad in front. */
+  async tidy() { const nodes = await trackpad(); return uiNode(nodes, 'Recentre') ? { ok: true, note: 'pocket-xr\'s trackpad is on the phone, its Menu closed' } : { ok: false, note: 'pocket-xr\'s trackpad is not in front on the phone' }; },
   async arrange() { const r = await arrangeWindows('Side by side'); return r.ok ? { ok: true, note: r.out } : { ok: false, note: r.error }; },
   // The glasses' own settings cannot be read. The Operator's "Done" is remembered for 12 hours, until the glasses are unplugged
   // or report 3840 wide (their 3D / Ultrawide), so he is not asked on every run.
@@ -822,7 +845,7 @@ const setupActions = {
 };
 /** Pictures after a step of the Harness desk: the glasses display, and each harness page as Chrome draws it. */
 const STEP_DIR = join(DATA_DIR, 'steps');
-const SHOT_FROM = ['size', 'front', 'arrange', 'fresh', 'space', 'chrome1', 'chrome2', 'desktop', 'open1', 'open2', 'login', 'verify', 'recentre'];
+const SHOT_FROM = ['wear', 'flat', 'size', 'front', 'arrange', 'fresh', 'space', 'chrome1', 'chrome2', 'desktop', 'open1', 'open2', 'login', 'verify', 'recentre'];
 async function stepShots(mode, def) {
   if (mode !== 'desk' || !SHOT_FROM.includes(def.id)) return null;
   mkdirSync(STEP_DIR, { recursive: true });
