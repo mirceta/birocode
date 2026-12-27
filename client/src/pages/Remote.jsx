@@ -93,6 +93,24 @@ function RemotePanel({ t }) {
   const slidesRef = useRef(null);
   const goSlide = useCallback((i) => { const el = slidesRef.current; if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' }); setSlide(i); }, []);
   const onSlideScroll = (e) => { const el = e.currentTarget; if (el.clientWidth) setSlide(Math.round(el.scrollLeft / el.clientWidth)); };
+  // Dictation on the Message slide: the Android app (Glasses Desk) offers the phone's own speech recognition through a
+  // bridge, a browser its SpeechRecognition; with neither the button is not shown. What was heard is added to the box.
+  const [listening, setListening] = useState(false);
+  const canDictate = typeof window !== 'undefined' && !!(window.GlassesDesk?.dictate || window.SpeechRecognition || window.webkitSpeechRecognition);
+  useEffect(() => {
+    window.__remoteDictated = (said) => { setListening(false); if (said) setText((cur) => (cur ? `${cur.replace(/\s+$/, '')} ` : '') + said); };
+    return () => { delete window.__remoteDictated; };
+  }, []);
+  const dictate = () => {
+    if (window.GlassesDesk?.dictate) { setListening(true); window.GlassesDesk.dictate(); setTimeout(() => setListening(false), 20000); return; }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return;
+    const r = new SR(); r.lang = navigator.language; r.interimResults = false;
+    r.onresult = (e) => window.__remoteDictated?.(e.results?.[0]?.[0]?.transcript || '');
+    r.onerror = () => setListening(false); r.onend = () => setListening(false);
+    setListening(true);
+    try { r.start(); } catch { setListening(false); }
+  };
   const [presets, setPresets] = useState([]);   // GET /api/settings/view-presets: the Management App's saved views
   const [presetOn, setPresetOn] = useState('');
   useEffect(() => {
@@ -104,7 +122,9 @@ function RemotePanel({ t }) {
   }, []);
   useEffect(() => { apiGet('/repos').then((r) => setRepos(Array.isArray(r) ? r : [])).catch(() => {}); }, []);
   // { kind: 'agent', sourceId, machine, tabId, repoId, name, sessionId } | { kind: 'arch' }
-  const [target, setTarget] = useState(null);
+  // Kept on this device: reopening the remote (the Android app reloads it) lands on the same agent, not on an empty slide.
+  const [target, setTarget] = useState(() => { try { const v = JSON.parse(localStorage.getItem('remote.target') || 'null'); return v && (v.kind === 'arch' || (v.kind === 'agent' && v.repoId)) ? v : null; } catch { return null; } });
+  useEffect(() => { try { if (target) localStorage.setItem('remote.target', JSON.stringify(target)); else localStorage.removeItem('remote.target'); } catch { /* private mode */ } }, [target]);
   const [screenOn, setScreenOnState] = useState(() => { try { return sessionStorage.getItem(SCREEN_ON_KEY) || 'self'; } catch { return 'self'; } });
   // The hop in flight: when the screen was sent to a peer, and whether that peer has shown it since —
   // the home harness keeps the departed tab's heartbeat for 20 s, which must not read as "it is home".
@@ -280,7 +300,7 @@ function RemotePanel({ t }) {
       </header>
 
       <nav className="remote__tabs" aria-label={t('remote.slides')}>
-        {['agents', 'dashboards', 'controls'].map((k, i) => (
+        {['agents', 'dashboards', 'message', 'controls'].map((k, i) => (
           <button key={k} type="button" className={`remote__tab${slide === i ? ' is-on' : ''}`} onClick={() => goSlide(i)} data-slide-tab={k}>{t(`remote.slide.${k}`)}</button>
         ))}
       </nav>
@@ -336,6 +356,55 @@ function RemotePanel({ t }) {
       </div>
         </section>
 
+        <section className="remote__slide" data-slide="message">
+          {!target && <div className="remote__empty remote__empty--big">{t('remote.pickFirst')}</div>}
+          {target && (
+        <div className="remote__msg">
+          <div className="remote__msgto">{t('remote.writeTo').replace('{who}', target.kind === 'agent' && target.sourceId !== 'self' ? `${label} @ ${target.machine}` : label)}</div>
+          {question && (
+            <div className="remote__question">
+              {question.header && <span className="remote__qtag">{question.header}</span>}
+              <div className="remote__qtext">{question.question}</div>
+              {question.options.map((o) => (
+                <button key={o.label} type="button" className="remote__opt" onClick={() => answer(o.label)} disabled={sending}>
+                  <b>{o.label}</b>{o.description && <small>{o.description}</small>}
+                </button>
+              ))}
+            </div>
+          )}
+          <textarea
+            className="remote__compose remote__compose--big"
+            rows={7}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={t('remote.placeholder').replace('{who}', label)}
+            disabled={sending}
+          />
+          <div className="remote__msgrow">
+            {canDictate && (
+              <button type="button" className={`remote__btn remote__mic${listening ? ' is-on' : ''}`} onClick={dictate} data-dictate>🎤 {listening ? t('remote.listening') : t('remote.dictate')}</button>
+            )}
+            <button type="button" className="remote__btn" onClick={() => setText('')} disabled={!text}>✕ {t('remote.clear')}</button>
+          </div>
+          <button type="button" className="remote__btn remote__btn--primary remote__sendbig" onClick={() => send()} disabled={sending || !text.trim()} data-send>
+            {sending ? t('remote.sending') : t('remote.send')}
+          </button>
+          <div className="remote__sendrow">
+            <button type="button" className="remote__btn remote__btn--danger" onClick={stopRun} disabled={!running && target.kind === 'agent'}>{t('remote.stop')}</button>
+            <span className={`remote__state${running ? ' is-running' : ''}`}>{running ? t('remote.running') : t('remote.idle')}</span>
+          </div>
+          {peek && (
+            <div className={`remote__peek${peekOpen ? ' is-open' : ''}`}>
+              <button type="button" className="remote__peektoggle" onClick={() => setPeekOpen((o) => !o)}>
+                {peekOpen ? '▾' : '▸'} {t('remote.peek')}
+              </button>
+              {peekOpen && <div className="remote__peektext">{peek.text.replace(/\*\*|`/g, '')}</div>}
+            </div>
+          )}
+        </div>
+          )}
+        </section>
+
         <section className="remote__slide" data-slide="controls">
           {!target && <div className="remote__empty remote__empty--big">{t('remote.pickFirst')}</div>}
       {target && (
@@ -364,40 +433,6 @@ function RemotePanel({ t }) {
                   ))}
                 </div>
               )}
-            </div>
-          )}
-          {question && (
-            <div className="remote__question">
-              {question.header && <span className="remote__qtag">{question.header}</span>}
-              <div className="remote__qtext">{question.question}</div>
-              {question.options.map((o) => (
-                <button key={o.label} type="button" className="remote__opt" onClick={() => answer(o.label)} disabled={sending}>
-                  <b>{o.label}</b>{o.description && <small>{o.description}</small>}
-                </button>
-              ))}
-            </div>
-          )}
-          <textarea
-            className="remote__compose"
-            rows={3}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={t('remote.placeholder').replace('{who}', label)}
-            disabled={sending}
-          />
-          <div className="remote__sendrow">
-            <button type="button" className="remote__btn remote__btn--primary" onClick={() => send()} disabled={sending || !text.trim()}>
-              {sending ? t('remote.sending') : t('remote.send')}
-            </button>
-            <button type="button" className="remote__btn remote__btn--danger" onClick={stopRun} disabled={!running && target.kind === 'agent'}>{t('remote.stop')}</button>
-            <span className={`remote__state${running ? ' is-running' : ''}`}>{running ? t('remote.running') : t('remote.idle')}</span>
-          </div>
-          {peek && (
-            <div className={`remote__peek${peekOpen ? ' is-open' : ''}`}>
-              <button type="button" className="remote__peektoggle" onClick={() => setPeekOpen((o) => !o)}>
-                {peekOpen ? '▾' : '▸'} {t('remote.peek')}
-              </button>
-              {peekOpen && <div className="remote__peektext">{peek.text.replace(/\*\*|`/g, '')}</div>}
             </div>
           )}
         </section>

@@ -1,5 +1,5 @@
 ## 1. Remote page
-- [x] 1.1 Three slides with scroll-snap and a tab strip; the control bar stays fixed
+- [x] 1.1 Four slides (Agents, Dashboards, Message, Controls) with scroll-snap and a tab strip; the control bar stays fixed
 - [x] 1.2 Dashboards slide lists the saved view presets; default views kept as "Other views"
 - [x] 1.3 Controls slide holds the target card; tapping an agent or the arch moves to it
 - [x] 1.4 Words in en.json and tr.json

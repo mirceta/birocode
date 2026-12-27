@@ -83,3 +83,15 @@
 :where(.remote) button { color: #1d1b17; }
 .remote__tab.is-on, .remote__sofa.is-on { color: #fff; }
 .remote, .remote textarea, .remote input { color-scheme: light; }
+
+/* the Message slide: only writing and sending (openspec remote-slides) */
+.remote__tabs { grid-template-columns: repeat(4, 1fr); }
+.remote__tab { font-size: 13px; padding: 10px 2px; }
+.remote__msg { display: flex; flex-direction: column; gap: 10px; }
+.remote__msgto { font-size: 15px; font-weight: 700; color: #4a4640; }
+.remote__compose--big { min-height: 190px; font-size: 18px; line-height: 1.35; color: #1d1b17; background: #fff; }
+.remote__msgrow { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+.remote__msgrow > :only-child { grid-column: 1 / -1; }
+.remote__mic { min-height: 62px; font-size: 18px; font-weight: 700; border: 2px solid #7c5cbf; background: #f3eefc; color: #4b2d8f; }
+.remote__mic.is-on { background: #7c5cbf; color: #fff; }
+.remote__sendbig { min-height: 84px; font-size: 24px; font-weight: 800; flex: 0 0 auto; }

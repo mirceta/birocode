@@ -95,6 +95,7 @@ public class MainActivity extends Activity {
         web = new android.webkit.WebView(this); web.setBackgroundColor(BG);
         web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true); web.getSettings().setMediaPlaybackRequiresUserGesture(false);
         android.webkit.CookieManager.getInstance().setAcceptCookie(true);
+        web.addJavascriptInterface(new Bridge(), "GlassesDesk");   // the remote page's Dictate button: the phone's own speech recognition
         web.setWebViewClient(new android.webkit.WebViewClient() { @Override public void onPageFinished(android.webkit.WebView v, String u) { android.webkit.CookieManager.getInstance().flush(); } });
         tabRemote = button("📱 Remote", 0xFF24303D, v -> tab(0)); tabMouse = button("🖱 Mouse", 0xFF24303D, v -> tab(3)); tabOne = button("🖥 One", 0xFF24303D, v -> tab(1)); tabGlasses = button("🕶 Two", 0xFF24303D, v -> tab(2));
         mouse = new Mouse(this); mouseView = mouse.build();
@@ -248,6 +249,13 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** What the harness's remote page may ask of this app. */
+    final class Bridge { @android.webkit.JavascriptInterface public void dictate() { ui.post(() -> {
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH); i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        try { startActivityForResult(i, 8); } catch (Exception e) { heard(""); }
+    }); } }
+    void heard(String said) { web.evaluateJavascript("window.__remoteDictated && window.__remoteDictated(" + org.json.JSONObject.quote(said) + ")", null); }
+
     void speak(boolean enter) {
         sendEnter = enter;
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH); i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM); i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak. It goes into the window in the glasses.");
@@ -255,6 +263,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == 8) { ArrayList<String> h = res == RESULT_OK && data != null ? data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) : null; heard(h == null || h.isEmpty() ? "" : h.get(0)); return; }
         if (req != 7 || res != RESULT_OK || data == null) return;
         ArrayList<String> r = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS); if (r == null || r.isEmpty()) return;
         final String said = r.get(0); final boolean enter = sendEnter;
