@@ -91,3 +91,6 @@ details > summary::-webkit-details-marker { display:none; } details > *:not(summ
 .pose.bad { border-color:#dc2626; } .pose span { font-size:26px; display:block; } .pose b { display:block; }
 
 .alarm { border:2px solid #dc2626; background:#fef2f2; color:#7f1d1d; border-radius:10px; padding:10px 14px; margin:8px 0; font-size:14.5px; }
+
+.fixbtn{background:#238636;color:#fff;border:0;border-radius:6px;padding:4px 12px;font-weight:600;cursor:pointer}
+.okc{color:#3fb97a}.failc{color:#d9605a}

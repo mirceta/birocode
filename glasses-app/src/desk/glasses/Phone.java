@@ -50,6 +50,12 @@ public final class Phone {
     static Node starts(List<Node> ns, String prefix) { for (Node n : ns) if (n.label().toLowerCase().startsWith(prefix.toLowerCase())) return n; return null; }
     static boolean onScreen(Node n) { return n.cy() > 300 && n.cy() < 2100; }
 
+    /** This phone's Tailscale address, "" when Tailscale is off. By interface: the mobile network hands out 100.x addresses too. */
+    public String tailscaleIp() {
+        Matcher m = Pattern.compile("inet (100\\.[0-9.]+)").matcher(sh("ip -4 -o addr show | grep -E ' (tun[0-9]+|tailscale[0-9]*) '"));
+        return m.find() ? m.group(1) : "";
+    }
+
     // ---- what is plugged in, what is open ----
     public Disp glasses() {
         Matcher m = Pattern.compile("DisplayDeviceInfo\\{\"HDMI screen\"[^\\n]*?, (\\d+) x (\\d+)").matcher(sh("dumpsys display | grep DisplayDeviceInfo"));

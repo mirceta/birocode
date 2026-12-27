@@ -199,7 +199,8 @@
     sum.innerHTML = `<span class="pill ${d.summary.ready ? (d.summary.warns ? 'warn' : 'ok') : 'fail'}">${d.summary.ready ? 'ready' : 'not yet'}</span> ${esc(d.summary.text)}`;
     $('#deskAt').textContent = 'checked ' + when(d.at);
     const t = $('#deskChecks'); t.querySelectorAll('tr').forEach((r, i) => { if (i > 0) r.remove(); }); let g = '';
-    for (const c of d.checks) { t.insertAdjacentHTML('beforeend', `<tr><td class="dim">${c.group === g ? '' : esc(c.group)}</td><td>${esc(c.label)}</td><td><span class="pill ${c.state === 'skip' ? 'wait' : c.state}">${c.state === 'ok' ? 'pass' : c.state === 'skip' ? 'not needed' : c.state}</span></td><td class="dim">${esc(c.evidence)}</td><td>${esc(c.fix)}</td></tr>`); g = c.group; }
+    for (const c of d.checks) { t.insertAdjacentHTML('beforeend', `<tr><td class="dim">${c.group === g ? '' : esc(c.group)}</td><td>${esc(c.label)}</td><td><span class="pill ${c.state === 'skip' ? 'wait' : c.state}">${c.state === 'ok' ? 'pass' : c.state === 'skip' ? 'not needed' : c.state}</span></td><td class="dim">${esc(c.evidence)}</td><td>${c.fixId ? `<button class="fixbtn" data-fix="${esc(c.fixId)}">Fix</button> ` : ''}${esc(c.fix)}</td></tr>`); g = c.group; }
+    t.querySelectorAll('button[data-fix]').forEach((b) => b.onclick = async () => { b.disabled = true; b.textContent = 'Fixing…'; const r = await post('./api/desk/fix', { id: b.dataset.fix }); b.parentElement.innerHTML = `<b class="${r.ok ? 'okc' : 'failc'}">${esc(r.note || r.error || '')}</b>`; setTimeout(loadDesk, 6000); });
     // the chain: glasses - phone - link - harness, coloured by the checks
     const hop = (ico, name, sub, c) => `<div class="hop ${c}"><div class="ico">${ico}</div><b>${name}</b><span>${esc(sub)}</span></div>`;
     const link = (label, c) => `<div class="lnk ${c}"><i></i><span>${esc(label)}</span></div>`;

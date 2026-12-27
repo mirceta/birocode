@@ -55,7 +55,7 @@ async function deskFacts({ light = false } = {}) {
   const phoneAddrs = parseIp4(ipOut), route = pickRoute({ phoneAddrs, pcAddrs });
   const b = parseBattery(bat);
   const f = { phoneOnline: echo === 'ok', battery: echo === 'ok' ? b.level : null, charging: b.charging, harnessLocal: local.status === 200, route,
-    pcTailscale: pcTailscaleIp(pcAddrs), phoneTailscale: phoneTailscaleIp(phoneAddrs), phoneTailscaleInstalled: pkgs.includes(TAILSCALE_PKG), chrome: pkgs.includes(CHROME), pocketxr: pkgs.includes(POCKETXR.pkg) };
+    pcTailscale: pcTailscaleIp(pcAddrs), phoneTailscale: phoneTailscaleIp(phoneAddrs), phoneTailscaleInstalled: pkgs.includes(TAILSCALE_PKG), pcTailscaleInstalled: existsSync(TAILSCALE_EXE), chrome: pkgs.includes(CHROME), pocketxr: pkgs.includes(POCKETXR.pkg) };
   if (route.kind) {
     // the phone itself asks the harness: this is the request the glasses' Chrome will make
     const out = await sh(`curl -s -m 5 -w "\\n%{http_code}" ${route.base}/api/health`, { timeout: 9000 });
@@ -106,6 +106,30 @@ async function deskPages() {
  * Android way: a VIEW intent to Chrome on that window's display. If no tab shows the page afterwards, the
  * debugging way: a tab that is not yet a desk page is sent there. `swap` opens the OTHER page instead.
  */
+const TAILSCALE_EXE = 'C:\\Program Files\\Tailscale\\tailscale-ipn.exe';
+const runPc = (file, args, timeout) => new Promise((res) => execFile(file, args, { timeout, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (err, out, e2) => res({ ok: !err, out: String(out || ''), err: String(e2 || err?.message || '') })));
+/** The repairs behind the Fix buttons of the preflight table. Installing and switching on; signing in stays the Operator's. */
+async function deskFix(id) {
+  if (id === 'tsPc') {
+    if (!existsSync(TAILSCALE_EXE)) {
+      const r = await runPc('winget', ['install', '--id', 'Tailscale.Tailscale', '-e', '--silent', '--accept-source-agreements', '--accept-package-agreements'], 420000);
+      if (!existsSync(TAILSCALE_EXE)) return { ok: false, error: 'Tailscale did not install: ' + (r.err || r.out).trim().split(/\r?\n/).filter(Boolean).slice(-2).join(' / ') };
+    }
+    execFile('cmd', ['/c', 'start', '', TAILSCALE_EXE], { windowsHide: true }, () => {});
+    return { ok: true, note: 'Tailscale is installed and opened on this PC. Sign in from its tray icon with your account; this row turns green by itself.' };
+  }
+  if (id === 'tsPhone') {
+    const pkgs = await sh('pm list packages ' + TAILSCALE_PKG);
+    if (!pkgs.includes(TAILSCALE_PKG)) { await sh(`input -d 0 keyevent KEYCODE_WAKEUP; am start --display 0 -a android.intent.action.VIEW -d 'market://details?id=${TAILSCALE_PKG}' >/dev/null 2>&1`); return { ok: true, note: 'The Play Store is open on Tailscale on the phone: press Install, open it, sign in with the same account.' }; }
+    await sh(`am broadcast -a ${TAILSCALE_PKG}.CONNECT_VPN -n ${TAILSCALE_PKG}/.IPNReceiver >/dev/null 2>&1; sleep 5`, { timeout: 15000 });
+    const on = phoneTailscaleIp(parseIp4(await sh('ip -4 addr')));
+    if (on) return { ok: true, note: `Tailscale is on: the phone is ${on}` };
+    await sh(`monkey -p ${TAILSCALE_PKG} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1`);
+    return { ok: true, note: 'Tailscale is open on the phone: sign in / switch it on there.' };
+  }
+  return { ok: false, error: 'no repair for ' + id };
+}
+
 async function openHarnessPage(n, { swap = false } = {}) {
   const f = await deskFacts({ light: true }); const urls = deskUrls(f.route.base, SELF_REPO);
   if (!urls) return { ok: false, error: f.route.why };
@@ -885,6 +909,7 @@ createServer(async (req, res) => {
     if (p === '/api/desk/size' && req.method === 'POST') { if (!acts(req, res)) return; const b = await readBody(req); const size = SIZES[String(b.size)]; if (size === undefined) return json(res, 400, { error: 'size: both | big | full | huge' }); const s = saveDesk({ size }); appendLog({ task: 'desk', what: `screen size choice: ${size || 'left as it is'} (applies when the windows are rebuilt: Start over)`, result: 'note' }); return json(res, 200, { ok: true, note: size ? `${size} % — press Start over to rebuild the two screens at this size` : 'the cockpit will leave size and distance alone', settings: s }); }
     if (p === '/api/pocketxr/3doff' && req.method === 'POST') { if (!acts(req, res)) return; const r = await pocketxrSteadySettings(); appendLog({ task: 'desk', what: `pocket-xr's settings: ${r.out || r.error}`, result: r.ok ? 'pass' : 'fail' }); return json(res, 200, r); }
     if (p === '/api/desk/open' && req.method === 'POST') { if (!acts(req, res)) return; const b = await readBody(req); const r = await openHarnessPage(Number(b.screen) || 1, { swap: !!b.swap }); appendLog({ task: 'desk', what: `open harness page on screen ${b.screen}${b.swap ? ' (swapped)' : ''}: ${r.note || r.error}`, result: r.ok ? 'pass' : 'fail' }); return json(res, 200, r); }
+    if (p === '/api/desk/fix' && req.method === 'POST') { if (!acts(req, res)) return; const b = await readBody(req); const r = await deskFix(String(b.id || '')); appendLog({ task: 'desk', what: 'Fix button: ' + b.id, result: r.ok ? 'pass' : 'fail', note: r.note || r.error || '' }); return json(res, 200, r); }
     if (p === '/api/log' && req.method === 'GET') return json(res, 200, readLog());
     if (p === '/api/log' && req.method === 'POST') { if (!acts(req, res)) return; const b = await readBody(req); return json(res, 200, appendLog({ task: String(b.task || ''), what: String(b.what || ''), result: String(b.result || 'note'), note: String(b.note || '') })); }
     if (p === '/api/reconnect' && req.method === 'POST') {

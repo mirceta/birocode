@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
     final ExecutorService work = Executors.newSingleThreadExecutor();
     final Handler ui = new Handler(Looper.getMainLooper());
     Adb adb; Phone phone; SharedPreferences prefs;
-    LinearLayout checks, log; TextView banner; EditText baseField, awayField; volatile String picked; boolean busy; boolean sendEnter;
+    LinearLayout checks, awayChecks, log; TextView banner; EditText baseField, awayField; volatile String picked; boolean busy; boolean sendEnter;
 
     int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
     GradientDrawable box(int fill, int stroke, int r) { GradientDrawable g = new GradientDrawable(); g.setColor(fill); g.setCornerRadius(dp(r)); if (stroke != 0) g.setStroke(dp(1), stroke); return g; }
@@ -77,11 +77,16 @@ public class MainActivity extends Activity {
         c4.addView(text("Click into a text box in the glasses first. What you say is put there.", 13, MUT, false));
         c4.addView(row(button("🎤  Speak", 0xFF8B5CF6, v -> speak(false)), button("🎤  Speak + Enter", 0xFF6D28D9, v -> speak(true)))); add(root, c4);
 
+        LinearLayout c6 = card("READY FOR AWAY FROM HOME (4G)");
+        c6.addView(text("Checked through Tailscale even while you are at home. A row with Fix: press it.", 12, MUT, false));
+        awayChecks = new LinearLayout(this); awayChecks.setOrientation(LinearLayout.VERTICAL); c6.addView(awayChecks);
+        c6.addView(row(button("Check away readiness", 0xFF24303D, v -> refreshAway()))); add(root, c6);
+
         LinearLayout c5 = card("HARNESS ADDRESS");
         c5.addView(text("At home (same Wi-Fi)", 12, MUT, false));
         baseField = new EditText(this); baseField.setText(prefs.getString("base", "http://192.168.1.101:5099")); baseField.setTextColor(TX); baseField.setTextSize(15); baseField.setSingleLine(true); c5.addView(baseField);
         c5.addView(text("Away (4G): the PC's Tailscale address, e.g. http://100.x.y.z:5099. Used by itself when the home one does not answer.", 12, MUT, false));
-        awayField = new EditText(this); awayField.setText(prefs.getString("away", "")); awayField.setTextColor(TX); awayField.setTextSize(15); awayField.setSingleLine(true); awayField.setHint("http://100.…:5099"); awayField.setHintTextColor(MUT); c5.addView(awayField);
+        awayField = new EditText(this); awayField.setText(prefs.getString("away", "http://desktop-poappp3:5099")); awayField.setTextColor(TX); awayField.setTextSize(15); awayField.setSingleLine(true); awayField.setHint("http://100.…:5099"); awayField.setHintTextColor(MUT); c5.addView(awayField);
         c5.addView(row(button("Save", 0xFF24303D, v -> { prefs.edit().putString("base", base()).putString("away", away()).apply(); refresh(); }))); add(root, c5);
 
         ScrollView sv = new ScrollView(this); sv.setBackgroundColor(BG); sv.addView(root); setContentView(sv);
@@ -89,7 +94,7 @@ public class MainActivity extends Activity {
     String away() { String s = awayField.getText().toString().trim(); while (s.endsWith("/")) s = s.substring(0, s.length() - 1); return s; }
     String base() { String s = baseField.getText().toString().trim(); while (s.endsWith("/")) s = s.substring(0, s.length() - 1); return s; }
 
-    @Override protected void onResume() { super.onResume(); refresh(); ui.removeCallbacks(tick); ui.postDelayed(tick, 15000); }
+    @Override protected void onResume() { super.onResume(); refresh(); refreshAway(); ui.removeCallbacks(tick); ui.postDelayed(tick, 15000); }
     @Override protected void onPause() { super.onPause(); ui.removeCallbacks(tick); }
     final Runnable tick = new Runnable() { public void run() { if (!busy) refresh(); ui.postDelayed(this, 15000); } };
 
@@ -117,6 +122,43 @@ public class MainActivity extends Activity {
             show(c, alarm);
         } catch (Throwable e) { android.util.Log.e("GlassesDesk", "checks failed", e); } });
     }
+    // ---- away from home: every row is a check; a row that can be repaired from here carries a Fix button ----
+    void refreshAway() {
+        final String away = away();
+        work.execute(() -> { try {
+            if (!adb.connected() && adb.connect() != null) return;
+            List<String[]> c = new ArrayList<>();
+            boolean inst = phone.sh("pm list packages com.tailscale.ipn").contains("com.tailscale.ipn");
+            String ip = inst ? phone.tailscaleIp() : "";
+            c.add(new String[] { inst ? "ok" : "fail", "Tailscale installed on this phone", inst ? "yes" : "not installed. Fix opens it in the Play Store: install, open, sign in.", inst ? null : "tsInstall" });
+            c.add(new String[] { !ip.isEmpty() ? "ok" : "fail", "Tailscale switched on", !ip.isEmpty() ? "this phone is " + ip : inst ? "off, or not signed in yet" : "needs the row above", inst && ip.isEmpty() ? "tsOn" : null });
+            int code = ip.isEmpty() || away.isEmpty() ? 0 : http(away + "/api/health");
+            c.add(new String[] { code != 0 ? "ok" : "fail", "The PC answers over Tailscale", code != 0 ? away : ip.isEmpty() ? "needs the rows above" : "no answer from " + away + ". On the PC: Tailscale installed, signed in with the same account, switched on (the PC cockpit's Harness desk tab has the Fix).", null });
+            c.add(new String[] { code == 200 ? "ok" : "fail", "The harness lets this phone in", code == 200 ? "yes: you can work from anywhere" : code == 403 ? "refused. On the PC: harness → Guests → add " + ip : code == 0 ? "needs the row above" : "answered " + code, null });
+            ui.post(() -> {
+                awayChecks.removeAllViews();
+                for (String[] x : c) {
+                    TextView t = text(("ok".equals(x[0]) ? "✓  " : "✗  ") + x[1] + "\n     " + x[2], 14, "ok".equals(x[0]) ? OK : BAD, false); t.setPadding(0, dp(3), 0, dp(3));
+                    if (x[3] == null) { awayChecks.addView(t); continue; }
+                    LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL); r.setGravity(Gravity.CENTER_VERTICAL);
+                    r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                    final String fix = x[3]; r.addView(button("Fix", 0xFF238636, v -> fix(fix)), new LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT));
+                    awayChecks.addView(r);
+                }
+            });
+        } catch (Throwable e) { android.util.Log.e("GlassesDesk", "away checks failed", e); } });
+    }
+    void fix(String id) {
+        work.execute(() -> {
+            if ("tsInstall".equals(id)) phone.sh("am start -a android.intent.action.VIEW -d 'market://details?id=com.tailscale.ipn' >/dev/null 2>&1");
+            else if ("tsOn".equals(id)) {
+                phone.sh("am broadcast -a com.tailscale.ipn.CONNECT_VPN -n com.tailscale.ipn/.IPNReceiver >/dev/null 2>&1; sleep 5");
+                if (phone.tailscaleIp().isEmpty()) phone.sh("monkey -p com.tailscale.ipn -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1");   // not signed in, or Android wants the VPN allowed once: that is on its own screen
+            }
+            refreshAway();
+        });
+    }
+
     int http(String u) { try { HttpURLConnection h = (HttpURLConnection) new URL(u).openConnection(); h.setConnectTimeout(3500); h.setReadTimeout(3500); int code = h.getResponseCode(); h.disconnect(); return code; } catch (Exception e) { return 0; } }
     void show(List<String[]> c, String alarm) {
         ui.post(() -> {
