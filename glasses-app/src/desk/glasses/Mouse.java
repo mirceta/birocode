@@ -83,7 +83,7 @@ final class Mouse {
             if (out != null) return;
             if (!a.adb.connected() && a.adb.connect() != null) { say("This app cannot reach the phone's controls: " + a.adb.state); return; }
             int id = a.phone.hdmiId(); if (id < 0) { say("The glasses are not plugged in."); return; }
-            if (!a.phone.panels().isEmpty()) { say("The two-screen Space is open: use pocket-xr's trackpad there (Two screens tab), or press Show on the One screen tab first."); return; }
+            if (!a.phone.panels().isEmpty()) { say("pocket-xr's Space is open in the glasses. Press Show on the One tab (or Fix on the Harness tab) first."); return; }
             display = id;
             Matcher m = Pattern.compile("(\\d+)x(\\d+)").matcher(a.phone.sh("wm size -d " + id)); while (m.find()) { W = Integer.parseInt(m.group(1)); H = Integer.parseInt(m.group(2)); }
             x = Math.min(x, W - 1); y = Math.min(y, H - 1);

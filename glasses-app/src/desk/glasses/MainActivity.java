@@ -107,7 +107,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new android.webkit.WebViewClient() { @Override public void onPageFinished(android.webkit.WebView v, String u) { android.webkit.CookieManager.getInstance().flush(); } });
         tabRemote = button("Remote", 0xFF24303D, v -> tab(0)); tabMouse = button("Mouse", 0xFF24303D, v -> tab(3)); tabOne = button("One", 0xFF24303D, v -> tab(1)); tabHarness = button("Harness", 0xFF24303D, v -> tab(5)); tabGlasses = button("Two", 0xFF24303D, v -> tab(2)); tabAway = button("Away", 0xFF24303D, v -> tab(4));
         mouse = new Mouse(this); mouseView = mouse.build();
-        for (Button tb : new Button[] { tabRemote, tabMouse, tabOne, tabGlasses, tabAway, tabHarness }) { tb.setTextSize(12); tb.setPadding(dp(2), dp(12), dp(2), dp(12)); }
+        for (Button tb : new Button[] { tabRemote, tabMouse, tabOne, tabGlasses, tabAway, tabHarness }) { tb.setTextSize(14); tb.setPadding(dp(2), dp(12), dp(2), dp(12)); }
         LinearLayout one = new LinearLayout(this); one.setOrientation(LinearLayout.VERTICAL); one.setPadding(dp(14), dp(6), dp(14), dp(30)); one.setBackgroundColor(BG);
         one.addView(text("One screen", 26, TX, true));
         one.addView(text("The harness on one big screen, held by the glasses themselves. No pocket-xr. Drive it from the Remote tab.", 14, MUT, false));
@@ -130,7 +130,7 @@ public class MainActivity extends Activity {
         h1.addView(text("Harness answers → this app signed in → the page in the glasses signed in and listening → Mouse connected.", 12, MUT, false));
         harnessLog = new LinearLayout(this); harnessLog.setOrientation(LinearLayout.VERTICAL); h1.addView(harnessLog); add(hr, h1);
         harnessView = new ScrollView(this); harnessView.setBackgroundColor(BG); harnessView.addView(hr);
-        LinearLayout tabs = row(tabRemote, tabMouse, tabHarness, tabOne, tabGlasses, tabAway); tabs.setPadding(dp(8), dp(34), dp(8), dp(2)); tabs.setBackgroundColor(BG);
+        LinearLayout tabs = row(tabRemote, tabMouse, tabHarness, tabOne, tabAway); tabs.setPadding(dp(8), dp(34), dp(8), dp(2)); tabs.setBackgroundColor(BG);
         android.widget.FrameLayout body = new android.widget.FrameLayout(this); body.addView(sv); body.addView(oneView); body.addView(mouseView); body.addView(awayView); body.addView(harnessView); body.addView(web); deskView = sv; deskLog = log;
         LinearLayout all = new LinearLayout(this); all.setOrientation(LinearLayout.VERTICAL); all.setBackgroundColor(BG); all.addView(tabs);
         all.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -147,7 +147,7 @@ public class MainActivity extends Activity {
             return true; } });
         all.addView(swipeBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)));
         setContentView(all);
-        tab(prefs.getInt("tab", 2));
+        tab(prefs.getInt("tab", 0) == 2 ? 0 : prefs.getInt("tab", 0));
     }
     android.webkit.WebView web; View deskView; ScrollView oneView; LinearLayout oneLog, deskLog; Button tabRemote, tabOne, tabGlasses, tabMouse, tabAway, tabHarness; ScrollView harnessView; LinearLayout harnessLog; ScrollView awayView; LinearLayout awayLog; TextView swipeBar; int cur; String remoteLoaded; Mouse mouse; View mouseView;
     /** Remote = the harness's /remote page (it pairs once with the PIN a signed-in harness window shows; this app never sees a password). */
@@ -312,7 +312,7 @@ public class MainActivity extends Activity {
                 } catch (Throwable e) { android.util.Log.e("GlassesDesk", "open on glasses", e); line("fail", "Android refused to open Chrome on the glasses: " + e.getMessage()); } });
                 boolean ok = listening(base, 12);
                 line(ok ? "ok" : "fail", ok ? "The page in the glasses is listening to the Remote" : "Chrome was sent to the glasses but the page is not listening. Look at it in the glasses, then press this button again.");
-                line("warn", "The Mouse, text size and Two screens are off until the phone has been on the PC's cable once: a phone restart shuts the door they use. The Remote works without it.");
+                line("warn", "The Mouse is off until the phone has been on the PC's cable once: a phone restart shuts the door it uses. The Remote works without it (its A− / A+ change the text size).");
                 line("info", ok ? "Connected. What you press on the Remote happens in the glasses." : "Not complete: see the red line above.");
                 return;
             }
