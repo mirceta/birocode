@@ -44,8 +44,13 @@ final class Mouse {
         status = a.text("Open this tab with the glasses showing one screen.", 13, MainActivity.MUT, false); status.setPadding(a.dp(2), 0, 0, a.dp(6));
         status.setOnLongClickListener(v -> { forceTouch = !forceTouch; touch = false; io.execute(() -> { try { if (sock != null) sock.close(); } catch (Exception ignored) { } out = null; ensure(); }); return true; }); root.addView(status);   // long press: rehearse the after-a-phone-restart mode
         Pad pad = new Pad(a); pad.setBackground(a.box(MainActivity.PANEL, MainActivity.LINE, 16));
-        root.addView(pad, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-        TextView hint = a.text("Drag = move   ·   tap = click   ·   two fingers = scroll", 12, MainActivity.MUT, false); hint.setGravity(Gravity.CENTER); hint.setPadding(0, a.dp(4), 0, a.dp(2)); root.addView(hint);
+        // a scroll strip to the right of the pad: one finger up or down there scrolls the page under the pointer
+        ScrollStrip strip = new ScrollStrip(a); strip.setBackground(a.box(0xFF1B2533, MainActivity.LINE, 16));
+        LinearLayout pads = new LinearLayout(a); pads.setOrientation(LinearLayout.HORIZONTAL);
+        pads.addView(pad, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 5));
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1); sl.setMargins(a.dp(6), 0, 0, 0); pads.addView(strip, sl);
+        root.addView(pads, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        TextView hint = a.text("Drag = move   ·   tap = click   ·   right strip = scroll", 12, MainActivity.MUT, false); hint.setGravity(Gravity.CENTER); hint.setPadding(0, a.dp(4), 0, a.dp(2)); root.addView(hint);
         final android.widget.Button hold = a.button("Hold (drag)", 0xFF24303D, null);
         hold.setOnClickListener(v -> { held = !held; send((held ? "d " : "u ") + pos()); hold.setText(held ? "Release" : "Hold (drag)"); hold.setBackground(a.box(held ? 0xFF8B3A3A : 0xFF24303D, 0, 12)); });
         root.addView(a.row(a.button("Click", 0xFF1F4F7D, v -> send("c " + pos())), hold, a.button("Right click", 0xFF24303D, v -> send("r " + pos()))));
@@ -167,6 +172,26 @@ final class Mouse {
         Arrow(Context c) { super(c); fill.setColor(0xFFFFFFFF); edge.setColor(0xFF000000); edge.setStyle(Paint.Style.STROKE); edge.setStrokeWidth(2.5f);
             p.moveTo(1, 1); p.lineTo(1, 26); p.lineTo(8, 20); p.lineTo(13, 31); p.lineTo(17, 29); p.lineTo(12, 18); p.lineTo(21, 18); p.close(); }
         @Override protected void onDraw(Canvas cv) { cv.drawPath(p, fill); cv.drawPath(p, edge); }
+    }
+
+    final class ScrollStrip extends View {
+        float ly, acc; final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
+        ScrollStrip(Context c) { super(c); ink.setColor(0xFF4DA3FF); ink.setStrokeWidth(a.dp(3)); ink.setStrokeCap(Paint.Cap.ROUND); ink.setStyle(Paint.Style.STROKE); }
+        @Override protected void onDraw(Canvas cv) {   // two arrow heads, so the strip reads as "scroll" at a glance
+            float cx = getWidth() / 2f, w = a.dp(9), h = getHeight();
+            cv.drawLine(cx - w, a.dp(30), cx, a.dp(20), ink); cv.drawLine(cx, a.dp(20), cx + w, a.dp(30), ink);
+            cv.drawLine(cx - w, h - a.dp(30), cx, h - a.dp(20), ink); cv.drawLine(cx, h - a.dp(20), cx + w, h - a.dp(30), ink);
+        }
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN: ly = e.getY(); acc = 0; return true;
+                case MotionEvent.ACTION_MOVE:
+                    acc += e.getY() - ly; ly = e.getY();
+                    while (Math.abs(acc) >= 24) { send("s " + pos() + (acc > 0 ? " 1" : " -1")); acc -= Math.signum(acc) * 24; }   // finger down = the page comes down, as on a phone
+                    return true;
+            }
+            return true;
+        }
     }
 
     final class Pad extends View {
