@@ -83,7 +83,26 @@ final class Mouse {
     }
 
     /** Called when the tab is shown: start the helper, connect, put the pointer's picture on the glasses. */
-    void show() { io.execute(this::ensure); }
+    void show() { watch(); io.execute(() -> { if (display >= 0 && a.glassesDisplay() != display) reset(); ensure(); }); }
+    /** The glasses get a new display number at every plug-in (seen 28 Dec: 35, then 36): the pointer must follow, or it
+     *  keeps talking to a screen that is gone. Any display coming or going drops the old link; the next touch makes a new one. */
+    boolean watching;
+    void watch() {
+        if (watching) return; watching = true;
+        a.getSystemService(DisplayManager.class).registerDisplayListener(new DisplayManager.DisplayListener() {
+            public void onDisplayAdded(int id) { io.execute(() -> { reset(); if (a.cur == 3 || a.cur == 8) ensure(); }); }
+            public void onDisplayRemoved(int id) { if (id == display) io.execute(Mouse.this::reset); }
+            public void onDisplayChanged(int id) { }
+        }, a.ui);
+    }
+    void reset() {
+        try { if (sock != null) sock.close(); } catch (Exception ignored) { }
+        sock = null; out = null; touch = false;
+        final View old = cursor; final WindowManager w = wm; cursor = null;
+        if (old != null && w != null) a.ui.post(() -> { try { w.removeView(old); } catch (Exception ignored) { } });
+        if (display >= 0) say("The glasses were plugged again: reconnecting the pointer…");
+        display = -1;
+    }
     /** Touch mode: no hold on the phone (after a restart), the gestures go through the accessibility service. */
     volatile boolean touch, forceTouch; float dragX, dragY; float wheelPx; final Runnable flushWheel = () -> { final float d = Math.max(-600, Math.min(600, wheelPx)); wheelPx = 0; final Touch t = Touch.on; if (t != null && d != 0) t.stroke(display, x, y, x, Math.max(0, Math.min(H - 1, y + d)), 160); };
     static final String TOUCH_ID = "desk.glasses/desk.glasses.Touch";
