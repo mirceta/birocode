@@ -133,6 +133,17 @@ public class MainActivity extends Activity {
         h2.addView(text("This app: build " + myVersionName() + ". A fix made at the PC reaches the phone through the harness: no cable, no one's hold on the phone needed.", 13, MUT, false));
         h2.addView(row(button("Check for a newer app", 0xFF24303D, v -> updateApp())));
         add(hr, h2);
+        // the OpenAI key for the TV tab's hold-to-talk: pasted here by the user, kept in this app only, sent to OpenAI only
+        LinearLayout h3 = card("SPEECH TO TEXT (OpenAI)");
+        final TextView keyState = text("", 13, MUT, false);
+        final Runnable showKey = () -> { boolean has = !prefs.getString("openaiKey", "").isEmpty(); keyState.setText(has ? "✓ A key is saved. Hold-to-talk on the TV tab uses OpenAI." : "No key saved: hold-to-talk uses the phone's own recogniser."); keyState.setTextColor(has ? OK : MUT); };
+        showKey.run(); h3.addView(keyState);
+        final EditText keyBox = new EditText(this); keyBox.setHint("Paste the key here (sk-…)"); keyBox.setHintTextColor(MUT); keyBox.setTextColor(TX); keyBox.setTextSize(15); keyBox.setSingleLine(true);
+        keyBox.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD); h3.addView(keyBox);
+        h3.addView(row(button("Save key", 0xFF238636, v -> { String k = keyBox.getText().toString().trim(); if (k.isEmpty()) return; prefs.edit().putString("openaiKey", k).apply(); keyBox.setText(""); showKey.run(); }),
+            button("Paste + save", 0xFF1F4F7D, v -> { android.content.ClipData cd = ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).getPrimaryClip(); String k = cd != null && cd.getItemCount() > 0 && cd.getItemAt(0).getText() != null ? cd.getItemAt(0).getText().toString().trim() : ""; if (k.isEmpty()) { keyState.setText("The clipboard is empty: copy the key first."); return; } prefs.edit().putString("openaiKey", k).apply(); showKey.run(); }),
+            button("Remove", 0xFF24303D, v -> { prefs.edit().remove("openaiKey").apply(); showKey.run(); })));
+        add(hr, h3);
         harnessView = new ScrollView(this); harnessView.setBackgroundColor(BG); harnessView.addView(hr);
         // the Display tab: does the harness in the glasses look like it does on the desktop; one button puts it right
         LinearLayout dr = new LinearLayout(this); dr.setOrientation(LinearLayout.VERTICAL); dr.setPadding(dp(14), dp(6), dp(14), dp(30)); dr.setBackgroundColor(BG);
