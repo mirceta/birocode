@@ -13,6 +13,7 @@
 // where the screen is (`screenOn`) and posts every command to the harness it is paired with, which
 // enqueues it where the screen listens. This same page, opened by the big screen with ?pin=&then=,
 // redeems the PIN and continues to `then` — that is how the projector logs itself in on a peer.
+import RemoteChat from './RemoteChat';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiPost } from '../api/client';
 import { useT } from '../i18n/LanguageContext';
@@ -78,6 +79,9 @@ export default function Remote({ unlocked, onUnlock }) {
   useEffect(() => { if (unlocked && hop?.then) window.location.replace(hop.then); }, [unlocked, hop]);
   if (!unlocked) return <PairScreen onUnlock={onUnlock} hop={hop} />;
   if (hop?.then) return <div className="remote remote--pair"><p className="remote__lead">{t('remote.hopping')}</p></div>;
+  // /remote?chat=<repoId>: only the conversation with that one agent (the Android app's Claude tab)
+  const chatRepo = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('chat');
+  if (chatRepo) return <RemoteChat repoId={chatRepo} t={t} />;
   return <RemotePanel t={t} />;
 }
 

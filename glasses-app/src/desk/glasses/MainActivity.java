@@ -112,7 +112,7 @@ public class MainActivity extends Activity {
         one.addView(text("One screen", 26, TX, true));
         one.addView(text("The harness on one big screen, held by the glasses themselves. No pocket-xr. Drive it from the Remote tab.", 14, MUT, false));
         LinearLayout o1 = card("SHOW IT");
-        o1.addView(row(button("▶  Show the harness on one screen", 0xFF238636, v -> { log = oneLog; withPin(pin -> worker("onescreen", picked != null ? picked : base(), pin)); })));
+        o1.addView(row(button("▶  Show the harness on one screen", 0xFF238636, v -> { log = oneLog; withPin(pin -> worker("onescreen", addr(), pin)); })));
         oneLog = new LinearLayout(this); oneLog.setOrientation(LinearLayout.VERTICAL); o1.addView(oneLog); add(one, o1);
         LinearLayout o2 = card("TEXT SIZE");
         o2.addView(row(button("A −   smaller", 0xFF24303D, v -> { log = oneLog; job("Text size", () -> phone.zoom(-20, -1)); }), button("A +   bigger", 0xFF24303D, v -> { log = oneLog; job("Text size", () -> phone.zoom(20, -1)); }))); add(one, o2);
@@ -147,11 +147,12 @@ public class MainActivity extends Activity {
         d2.addView(row(sizeBtn[0], sizeBtn[1], sizeBtn[2])); d2.addView(row(sizeBtn[3], sizeBtn[4])); markSize(prefs.getInt("vw", 1920));
         d2.addView(text("Your choice is remembered: the button above brings it back whenever something changed it.", 12, MUT, false)); add(dr, d2);
         displayView = new ScrollView(this); displayView.setBackgroundColor(BG); displayView.addView(dr);
-        // the Claude tab: the conversation with this repo's agent (the one that builds this app), on the phone itself:
-        // the harness's own agent page in a second web view, sharing the Remote tab's sign-in
+        // the Claude tab: only the conversation with this repo's agent (the one that builds this app), on the phone
+        // itself: the harness's one-agent chat page (/remote?chat=) in a second web view, sharing the Remote tab's sign-in
         chat = new android.webkit.WebView(this); chat.setBackgroundColor(BG);
         chat.getSettings().setJavaScriptEnabled(true); chat.getSettings().setDomStorageEnabled(true);
         chat.setWebViewClient(new android.webkit.WebViewClient());
+        chat.addJavascriptInterface(new Bridge(), "GlassesDesk");   // its Dictate button
         tabChat = button("Claude", 0xFF24303D, v -> tab(7));
         // two rows: what is used all day on top, the set-up tabs smaller underneath
         for (Button tb : new Button[] { tabRemote, tabMouse, tabChat }) tb.setTextSize(15);
@@ -184,21 +185,23 @@ public class MainActivity extends Activity {
         if (!busy) log = which == 1 ? oneLog : which == 4 ? awayLog : which == 5 ? harnessLog : which == 6 ? displayLog : deskLog;
         tabRemote.setBackground(box(remote ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabOne.setBackground(box(which == 1 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabHarness.setBackground(box(which == 5 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); harnessView.setVisibility(which == 5 ? View.VISIBLE : View.GONE); displayView.setVisibility(which == 6 ? View.VISIBLE : View.GONE); tabDisplay.setBackground(box(which == 6 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
         chat.setVisibility(which == 7 ? View.VISIBLE : View.GONE); tabChat.setBackground(box(which == 7 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
-        if (which == 7) { final String cb = picked != null ? picked : base(); final String want = cb + (signedIn(cb) ? "/studio?agent=" + REPO : "/studio"); if (!want.equals(chatLoaded)) { chatLoaded = want; chat.loadUrl(want); } } tabGlasses.setBackground(box(which == 2 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
+        if (which == 7) { final String cb = addr(); final String want = cb + (signedIn(cb) ? "/remote?chat=" + REPO : "/studio"); if (!want.equals(chatLoaded)) { chatLoaded = want; chat.loadUrl(want); } } tabGlasses.setBackground(box(which == 2 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
         if (remote) {
             // no PIN: signed out, the harness's ordinary password page comes first (typed once, the cookie keeps), then the remote
-            final String b = picked != null ? picked : base(); String want = b + (signedIn(b) ? "/remote" : "/studio");
+            final String b = addr(); String want = b + (signedIn(b) ? "/remote" : "/studio");
             if (!want.equals(remoteLoaded)) { remoteLoaded = want; web.loadUrl(want); }
             ui.removeCallbacks(toRemote); if (!signedIn(b)) ui.postDelayed(toRemote, 1000);
         }
     }
     boolean signedIn(String b) { String c = android.webkit.CookieManager.getInstance().getCookie(b); return c != null && c.contains("claudeweb_session="); }
     final Runnable toRemote = new Runnable() { public void run() {
-        if (web.getVisibility() != View.VISIBLE) return; String b = picked != null ? picked : base();
+        if (web.getVisibility() != View.VISIBLE) return; String b = addr();
         if (signedIn(b)) { android.webkit.CookieManager.getInstance().flush(); remoteLoaded = b + "/remote"; web.loadUrl(remoteLoaded); } else ui.postDelayed(this, 1000);
     } };
     @Override public void onBackPressed() { if (chat.getVisibility() == View.VISIBLE && chat.canGoBack()) chat.goBack(); else if (web.getVisibility() == View.VISIBLE && web.canGoBack()) web.goBack(); else super.onBackPressed(); }
 
+    /** The harness address in use. Before the first check has run: the Tailscale one (it works at home and away; the home Wi-Fi one only at home). */
+    String addr() { return picked != null ? picked : !away().isEmpty() ? away() : base(); }
     String away() { String s = awayField.getText().toString().trim(); while (s.endsWith("/")) s = s.substring(0, s.length() - 1); return s; }
     String base() { String s = baseField.getText().toString().trim(); while (s.endsWith("/")) s = s.substring(0, s.length() - 1); return s; }
 
@@ -225,7 +228,8 @@ public class MainActivity extends Activity {
             // (a browser keeps its sign-in per address). The home address only while Tailscale is not ready.
             String use = away; int code = away.isEmpty() ? 0 : http(away + "/api/health");
             if (code != 200) { int c2 = http(home + "/api/health"); if (c2 == 200 || code == 0) { use = home; code = c2; } }
-            picked = use; final String base = use + (use.equals(home) ? "  (home Wi-Fi only)" : "  (through Tailscale: works anywhere)");
+            final boolean moved = !use.equals(picked); picked = use; if (moved) ui.post(() -> { if (cur == 0 || cur == 7) tab(cur); });   // a web tab opened on the other address follows
+            final String base = use + (use.equals(home) ? "  (home Wi-Fi only)" : "  (through Tailscale: works anywhere)");
             check(c, code == 200 ? "ok" : "fail", "Harness reachable", code == 200 ? base : code == 403 ? "refused: this phone's address is not on the harness's guest list (harness → Guests)" : code == 0 ? "no answer from " + home + (away.isEmpty() ? ". Away from home: Tailscale on the PC and this phone, and the PC's Tailscale address below" : " nor from " + away + ": is Tailscale switched on on this phone?") : "answered " + code);
             boolean sp = phone.spaceOpen(); List<Phone.Disp> ps = phone.panels();
             check(c, sp ? "ok" : "warn", "pocket-xr Space", sp ? "open, " + ps.size() + " window(s)" : "closed" + (ps.isEmpty() ? "" : " (" + ps.size() + " window(s) kept)"));
@@ -528,11 +532,11 @@ public class MainActivity extends Activity {
 
     interface Job { String run(); }
     void job(String name, Job j) { if (busy) return; busy = true; ui.post(() -> log.removeAllViews()); line("run", name + "…"); work.execute(() -> { String r; android.util.Log.i("GlassesDesk", "job start: " + name); try { r = j.run(); } catch (Throwable e) { android.util.Log.e("GlassesDesk", "job failed", e); r = "!" + e; } android.util.Log.i("GlassesDesk", "job end: " + name + " -> " + r); if (r == null) r = "done"; line(r.startsWith("!") ? "fail" : "ok", r.replace("!", "")); busy = false; }); }
-    void runSetup() { withPin(pin -> worker("setup", picked != null ? picked : base(), REPO, pin)); }
+    void runSetup() { withPin(pin -> worker("setup", addr(), REPO, pin)); }
     interface PinUse { void go(String pin); }
     /** Asks the harness, with this app's own sign-in, for a one-time hand-over code, so the glasses' Chrome is signed in
      *  without the password being typed in the glasses. "-" when this app is not signed in: the page then opens plainly. */
-    void withPin(PinUse use) { final String b = picked != null ? picked : base(); work.execute(() -> { final String p = mintPin(b); ui.post(() -> use.go(p)); }); }
+    void withPin(PinUse use) { final String b = addr(); work.execute(() -> { final String p = mintPin(b); ui.post(() -> use.go(p)); }); }
     String mintPin(String b) {
         String pin = "-"; final String cookie = android.webkit.CookieManager.getInstance().getCookie(b);
         try {
@@ -582,7 +586,7 @@ public class MainActivity extends Activity {
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH); i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         try { startActivityForResult(i, 8); } catch (Exception e) { heard(""); }
     }); } }
-    void heard(String said) { web.evaluateJavascript("window.__remoteDictated && window.__remoteDictated(" + org.json.JSONObject.quote(said) + ")", null); }
+    void heard(String said) { (chat.getVisibility() == View.VISIBLE ? chat : web).evaluateJavascript("window.__remoteDictated && window.__remoteDictated(" + org.json.JSONObject.quote(said) + ")", null); }
 
     void speak(boolean enter) {
         sendEnter = enter;
