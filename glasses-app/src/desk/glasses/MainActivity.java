@@ -105,9 +105,9 @@ public class MainActivity extends Activity {
         android.webkit.CookieManager.getInstance().setAcceptCookie(true);
         web.addJavascriptInterface(new Bridge(), "GlassesDesk");   // the remote page's Dictate button: the phone's own speech recognition
         web.setWebViewClient(new android.webkit.WebViewClient() { @Override public void onPageFinished(android.webkit.WebView v, String u) { android.webkit.CookieManager.getInstance().flush(); } });
-        tabRemote = button("Remote", 0xFF24303D, v -> tab(0)); tabMouse = button("Mouse", 0xFF24303D, v -> tab(3)); tabOne = button("One", 0xFF24303D, v -> tab(1)); tabHarness = button("Harness", 0xFF24303D, v -> tab(5)); tabGlasses = button("Two", 0xFF24303D, v -> tab(2)); tabAway = button("Away", 0xFF24303D, v -> tab(4));
+        tabRemote = button("Remote", 0xFF24303D, v -> tab(0)); tabMouse = button("Mouse", 0xFF24303D, v -> tab(3)); tabOne = button("One", 0xFF24303D, v -> tab(1)); tabHarness = button("Harness", 0xFF24303D, v -> tab(5)); tabDisplay = button("Display", 0xFF24303D, v -> tab(6)); tabGlasses = button("Two", 0xFF24303D, v -> tab(2)); tabAway = button("Away", 0xFF24303D, v -> tab(4));
         mouse = new Mouse(this); mouseView = mouse.build();
-        for (Button tb : new Button[] { tabRemote, tabMouse, tabOne, tabGlasses, tabAway, tabHarness }) { tb.setTextSize(14); tb.setPadding(dp(2), dp(12), dp(2), dp(12)); }
+        for (Button tb : new Button[] { tabRemote, tabMouse, tabOne, tabGlasses, tabAway, tabHarness, tabDisplay }) { tb.setTextSize(12); tb.setPadding(dp(2), dp(12), dp(2), dp(12)); }
         LinearLayout one = new LinearLayout(this); one.setOrientation(LinearLayout.VERTICAL); one.setPadding(dp(14), dp(6), dp(14), dp(30)); one.setBackgroundColor(BG);
         one.addView(text("One screen", 26, TX, true));
         one.addView(text("The harness on one big screen, held by the glasses themselves. No pocket-xr. Drive it from the Remote tab.", 14, MUT, false));
@@ -130,8 +130,19 @@ public class MainActivity extends Activity {
         h1.addView(text("Harness answers → this app signed in → the page in the glasses signed in and listening → Mouse connected.", 12, MUT, false));
         harnessLog = new LinearLayout(this); harnessLog.setOrientation(LinearLayout.VERTICAL); h1.addView(harnessLog); add(hr, h1);
         harnessView = new ScrollView(this); harnessView.setBackgroundColor(BG); harnessView.addView(hr);
-        LinearLayout tabs = row(tabRemote, tabMouse, tabHarness, tabOne, tabAway); tabs.setPadding(dp(8), dp(34), dp(8), dp(2)); tabs.setBackgroundColor(BG);
-        android.widget.FrameLayout body = new android.widget.FrameLayout(this); body.addView(sv); body.addView(oneView); body.addView(mouseView); body.addView(awayView); body.addView(harnessView); body.addView(web); deskView = sv; deskLog = log;
+        // the Display tab: does the harness in the glasses look like it does on the desktop; one button puts it right
+        LinearLayout dr = new LinearLayout(this); dr.setOrientation(LinearLayout.VERTICAL); dr.setPadding(dp(14), dp(6), dp(14), dp(30)); dr.setBackgroundColor(BG);
+        dr.addView(text("Display", 26, TX, true));
+        dr.addView(text("The harness in the glasses should look like on the desktop: the same room for the chat and the app, no empty band, no oversized bars. One button measures it and puts it right.", 14, MUT, false));
+        LinearLayout d1 = card("CHECK AND REPAIR");
+        d1.addView(row(button("▶  Make it look like the desktop", 0xFF238636, v -> displayFix(prefs.getInt("vw", 1920)))));
+        displayLog = new LinearLayout(this); displayLog.setOrientation(LinearLayout.VERTICAL); d1.addView(displayLog); add(dr, d1);
+        LinearLayout d2 = card("HOW MUCH FITS");
+        d2.addView(row(button("Bigger text\n1600 wide", 0xFF24303D, v -> displayFix(1600)), button("Desktop\n1920 wide", 0xFF1F4F7D, v -> displayFix(1920)), button("More room\n2240 wide", 0xFF24303D, v -> displayFix(2240))));
+        d2.addView(text("Your choice is remembered: the button above brings it back whenever something changed it.", 12, MUT, false)); add(dr, d2);
+        displayView = new ScrollView(this); displayView.setBackgroundColor(BG); displayView.addView(dr);
+        LinearLayout tabs = row(tabRemote, tabMouse, tabHarness, tabDisplay, tabOne, tabAway); tabs.setPadding(dp(8), dp(34), dp(8), dp(2)); tabs.setBackgroundColor(BG);
+        android.widget.FrameLayout body = new android.widget.FrameLayout(this); body.addView(sv); body.addView(oneView); body.addView(mouseView); body.addView(awayView); body.addView(harnessView); body.addView(displayView); body.addView(web); deskView = sv; deskLog = log;
         LinearLayout all = new LinearLayout(this); all.setOrientation(LinearLayout.VERTICAL); all.setBackgroundColor(BG); all.addView(tabs);
         all.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         // One swiping surface, always in the same place on every tab, big enough to hit without looking:
@@ -149,14 +160,14 @@ public class MainActivity extends Activity {
         setContentView(all);
         tab(prefs.getInt("tab", 0) == 2 ? 0 : prefs.getInt("tab", 0));
     }
-    android.webkit.WebView web; View deskView; ScrollView oneView; LinearLayout oneLog, deskLog; Button tabRemote, tabOne, tabGlasses, tabMouse, tabAway, tabHarness; ScrollView harnessView; LinearLayout harnessLog; ScrollView awayView; LinearLayout awayLog; TextView swipeBar; int cur; String remoteLoaded; Mouse mouse; View mouseView;
+    android.webkit.WebView web; View deskView; ScrollView oneView; LinearLayout oneLog, deskLog; Button tabRemote, tabOne, tabGlasses, tabMouse, tabAway, tabHarness; ScrollView harnessView, displayView; LinearLayout harnessLog, displayLog; Button tabDisplay; ScrollView awayView; LinearLayout awayLog; TextView swipeBar; int cur; String remoteLoaded; Mouse mouse; View mouseView;
     /** Remote = the harness's /remote page (it pairs once with the PIN a signed-in harness window shows; this app never sees a password). */
     void tab(int which) {
         final boolean remote = which == 0; cur = which; prefs.edit().putInt("tab", which).apply();
         swipeBar.setText(which == 0 ? "⌃  swipe up: Mouse\n←  →  swipe sideways: slides" : which == 3 ? "⌃  swipe up: Remote" : "⌃  swipe up: Remote");
         web.setVisibility(remote ? View.VISIBLE : View.GONE); oneView.setVisibility(which == 1 ? View.VISIBLE : View.GONE); deskView.setVisibility(which == 2 ? View.VISIBLE : View.GONE); mouseView.setVisibility(which == 3 ? View.VISIBLE : View.GONE); awayView.setVisibility(which == 4 ? View.VISIBLE : View.GONE); tabAway.setBackground(box(which == 4 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 4) refreshAway(); tabMouse.setBackground(box(which == 3 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 3) mouse.show();
-        if (!busy) log = which == 1 ? oneLog : which == 4 ? awayLog : which == 5 ? harnessLog : deskLog;
-        tabRemote.setBackground(box(remote ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabOne.setBackground(box(which == 1 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabHarness.setBackground(box(which == 5 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); harnessView.setVisibility(which == 5 ? View.VISIBLE : View.GONE); tabGlasses.setBackground(box(which == 2 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
+        if (!busy) log = which == 1 ? oneLog : which == 4 ? awayLog : which == 5 ? harnessLog : which == 6 ? displayLog : deskLog;
+        tabRemote.setBackground(box(remote ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabOne.setBackground(box(which == 1 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabHarness.setBackground(box(which == 5 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); harnessView.setVisibility(which == 5 ? View.VISIBLE : View.GONE); displayView.setVisibility(which == 6 ? View.VISIBLE : View.GONE); tabDisplay.setBackground(box(which == 6 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabGlasses.setBackground(box(which == 2 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
         if (remote) {
             // no PIN: signed out, the harness's ordinary password page comes first (typed once, the cookie keeps), then the remote
             final String b = picked != null ? picked : base(); String want = b + (signedIn(b) ? "/remote" : "/studio");
@@ -329,6 +340,77 @@ public class MainActivity extends Activity {
             handed = true;
             ui.post(() -> { busy = false; keepLog = true; after = () -> verifyScreen(base); withPin(pin -> worker("onescreen", base, pin)); });
         } catch (Throwable e) { android.util.Log.e("GlassesDesk", "harness fix", e); line("fail", String.valueOf(e)); } finally { if (!handed) { busy = false; refresh(); } } });
+    }
+    /** What the page in the glasses says about itself (the #vp= part of its heartbeat): css width, height, pixel ratio, page zoom, desktop site. Null = no page is listening, or it runs an older build. */
+    static final class Vp { int w, h; float dpr, zoom; boolean desktop; String url = ""; }
+    Vp viewport(String base) {
+        try {
+            HttpURLConnection h = (HttpURLConnection) new URL(base + "/api/remote/screens").openConnection(); h.setConnectTimeout(4000); h.setReadTimeout(4000);
+            String c = android.webkit.CookieManager.getInstance().getCookie(base); if (c != null) h.setRequestProperty("Cookie", c);
+            if (h.getResponseCode() != 200) { h.disconnect(); return null; }
+            java.util.Scanner sc = new java.util.Scanner(h.getInputStream(), "UTF-8").useDelimiter("\\A"); String body = sc.hasNext() ? sc.next() : ""; h.disconnect();
+            org.json.JSONArray a = new org.json.JSONArray(body);
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject o = a.getJSONObject(i); if (!"glasses".equals(o.optString("name"))) continue;
+                Vp v = new Vp(); v.url = o.optString("url");
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("#vp=(\\d+)x(\\d+)@([0-9.]+)z([0-9.]+)([dm])").matcher(v.url);
+                if (m.find()) { v.w = Integer.parseInt(m.group(1)); v.h = Integer.parseInt(m.group(2)); v.dpr = Float.parseFloat(m.group(3)); v.zoom = Float.parseFloat(m.group(4)); v.desktop = "d".equals(m.group(5)); }
+                return v;
+            }
+        } catch (Throwable e) { android.util.Log.e("GlassesDesk", "viewport", e); }
+        return null;
+    }
+    boolean command(String base, String type, String args) {
+        try {
+            HttpURLConnection h = (HttpURLConnection) new URL(base + "/api/remote/commands").openConnection(); h.setRequestMethod("POST"); h.setConnectTimeout(4000); h.setReadTimeout(4000);
+            String c = android.webkit.CookieManager.getInstance().getCookie(base); if (c != null) h.setRequestProperty("Cookie", c);
+            h.setRequestProperty("Content-Type", "application/json"); h.setDoOutput(true);
+            h.getOutputStream().write(("{\"type\":\"" + type + "\",\"args\":" + args + ",\"screenOn\":\"self\",\"screen\":\"glasses\"}").getBytes(java.nio.charset.StandardCharsets.UTF_8)); h.getOutputStream().close();
+            int code = h.getResponseCode(); h.disconnect(); return code == 200;
+        } catch (Throwable e) { return false; }
+    }
+    /**
+     * The Display tab's button. The page in the glasses is measured through the harness (its own report), then put right:
+     * the page zoom back to 100 % (a zoomed page leaves an empty band under it), and the glasses' screen scale set so the
+     * page is `target` css pixels wide, as on the desktop. Safe to press again: what is right is left alone.
+     */
+    void displayFix(int target) {
+        if (busy) return; busy = true; log = displayLog; log.removeAllViews(); prefs.edit().putInt("vw", target).apply();
+        work.execute(() -> { try {
+            final String base = picked != null ? picked : away();
+            if (!signedIn(base)) { line("fail", "This app is not signed in to the harness. Press Fix on the Harness tab first."); return; }
+            Vp v = viewport(base);
+            if (v == null) { line("fail", "No page in the glasses is listening. Press Fix on the Harness tab first, then this button."); return; }
+            if (v.w == 0) {   // a page loaded before this check existed: load it again
+                line("run", "The page in the glasses is an older load: loading it again…");
+                command(base, "navigate", "{\"url\":\"" + v.url.split("#")[0].replace("\"", "") + "\"}");
+                for (int i = 0; i < 8 && (v == null || v.w == 0); i++) { Phone.pause(2000); v = viewport(base); }
+                if (v == null || v.w == 0) { line("fail", "The page in the glasses does not report its size. Press Fix on the Harness tab, then this button again."); return; }
+            }
+            line("ok", "The page in the glasses reports: " + v.w + " × " + v.h + " (page zoom " + Math.round(v.zoom * 100) + " %)");
+            if (!v.desktop) line("fail", "Chrome in the glasses is on the mobile site. In the glasses: Chrome's ⋮ menu → Desktop site. Then press this button again.");
+            else line("ok", "Chrome is on the desktop site");
+            if (Math.abs(v.zoom - 1f) > 0.01f) {
+                command(base, "zoom", "{\"dir\":\"reset\"}");
+                for (int i = 0; i < 6 && Math.abs(v.zoom - 1f) > 0.01f; i++) { Phone.pause(1500); Vp n = viewport(base); if (n != null && n.w > 0) v = n; }
+                line(Math.abs(v.zoom - 1f) <= 0.01f ? "ok" : "fail", Math.abs(v.zoom - 1f) <= 0.01f ? "Page zoom put back to 100 % (it was leaving an empty band under the page)" : "The page zoom would not go back to 100 %.");
+            } else line("ok", "Page zoom is 100 %: no empty band");
+            if (Math.abs(v.w - target) <= target * 0.03f) { line("ok", "The page is " + v.w + " wide: as asked (" + target + ")"); line("info", "It looks like the desktop."); return; }
+            if (!adb.connected() && adb.connect() != null) { line("fail", "The page is " + v.w + " wide, not " + target + ". Changing the screen's scale needs this app's hold on the phone, lost since the phone restarted (the PC's cable brings it back)."); return; }
+            final int id = phone.hdmiId(); if (id < 0) { line("fail", "The glasses are not plugged in."); return; }
+            for (int round = 0; round < 3 && Math.abs(v.w - target) > target * 0.03f; round++) {
+                String d = phone.sh("wm density -d " + id); java.util.regex.Matcher o = java.util.regex.Pattern.compile("Override density: (\\d+)").matcher(d), ph = java.util.regex.Pattern.compile("Physical density: (\\d+)").matcher(d);
+                int cur = o.find() ? Integer.parseInt(o.group(1)) : ph.find() ? Integer.parseInt(ph.group(1)) : 160;
+                int next = Math.max(90, Math.min(320, Math.round(cur * (float) v.w / target)));
+                if (next == cur) break;
+                line("run", "Screen scale " + cur + " → " + next + " (the page is " + v.w + " wide, " + target + " wanted)…");
+                phone.sh("wm density " + next + " -d " + id); final int before = v.w;
+                for (int i = 0; i < 8; i++) { Phone.pause(1500); Vp n = viewport(base); if (n != null && n.w > 0 && n.w != before) { v = n; break; } }
+            }
+            boolean ok = Math.abs(v.w - target) <= target * 0.03f;
+            line(ok ? "ok" : "fail", ok ? "The page is now " + v.w + " × " + v.h : "The page is " + v.w + " wide; " + target + " could not be reached.");
+            line("info", ok ? "It looks like the desktop. The scale is kept for this screen; press this button if anything changes it." : "Not complete: see the red line above.");
+        } catch (Throwable e) { android.util.Log.e("GlassesDesk", "display fix", e); line("fail", String.valueOf(e)); } finally { busy = false; } });
     }
     volatile boolean forceNoHold;
     /** The glasses as an ordinary app sees them (no hold on the phone needed): the plugged-in screen's id, or -1. */
