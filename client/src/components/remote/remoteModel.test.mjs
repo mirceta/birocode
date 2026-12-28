@@ -56,8 +56,8 @@ test('openQuestion: the last tool call is an unanswered AskUserQuestion and the 
 });
 
 test('chatBody: lane only when not builder, session when known', () => {
-  assert.deepEqual(chatBody('hi', { lane: 'builder' }), { message: 'hi' });
-  assert.deepEqual(chatBody('hi', { lane: 'ask', sessionId: 's1' }), { message: 'hi', lane: 'ask', sessionId: 's1' });
+  assert.deepEqual(chatBody('hi', { lane: 'builder' }), { message: 'hi', echo: true });
+  assert.deepEqual(chatBody('hi', { lane: 'ask', sessionId: 's1' }), { message: 'hi', echo: true, lane: 'ask', sessionId: 's1' });
 });
 
 test('targetLabel and cleanPin', () => {

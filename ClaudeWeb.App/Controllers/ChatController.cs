@@ -61,7 +61,10 @@ public class ChatController : ControllerBase
     /// conversation that can run concurrently with the builder — see
     /// plans/repo-ask-chat.md). <c>Browser</c> requests Claude-in-Chrome browser
     /// mode for this turn (openspec claude-in-chrome; builder lane only).</summary>
-    public record ChatRequest(string? Message, string? SessionId, string? Model, string? Lane, bool? Browser, string? Provider = null);
+    /// <summary><c>Echo</c>: the sender is not the chat that shows this conversation (the phone remote, the Android
+    /// app's TV tab), so the prompt is also announced on the run's stream as a <c>user</c> event — the same event a loop
+    /// or arch send emits — and every attached chat draws the bubble. A composer send leaves it off: it drew its own.</summary>
+    public record ChatRequest(string? Message, string? SessionId, string? Model, string? Lane, bool? Browser, string? Provider = null, bool? Echo = null);
 
     /// <summary>Only two lanes exist; anything unrecognized falls back to the
     /// builder so a stray value can never spawn an unexpected run mode.</summary>
@@ -190,6 +193,7 @@ public class ChatController : ControllerBase
         // server entry missing on disk) leaves the CLI invocation untouched.
         var mcpConfigJson = _tools.BuildMcpConfigJson(repo.Id, _registry.GetAll().Select(r => r.Path));
 
+        var echo = request?.Echo == true;
         _ = Task.Run(async () =>
         {
             try
@@ -197,6 +201,9 @@ public class ChatController : ControllerBase
                 // Before a browser turn (openspec chrome-readiness-preflight): repair what the
                 // harness can — start Chrome, ask the extension to reconnect — and say up front
                 // what only the Operator can fix. The turn runs either way.
+                // A send from the remote (seen 2026-12-28: a message sent from the phone ran, but the chat on the big
+                // screen never showed it — only the answer): announce the prompt to the attached chats first.
+                if (echo) await session.EmitAsync(new { type = "user", text = message });
                 if (browser)
                 {
                     try

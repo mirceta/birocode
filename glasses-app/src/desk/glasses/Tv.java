@@ -242,7 +242,7 @@ final class Tv {
                 java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(base + ("self".equals(ag[3]) ? "/api/chat" : "/api/remote/relay/" + java.net.URLEncoder.encode(ag[3], "UTF-8") + "/chat")).openConnection();   // another machine's agent is written to through the hub h.setRequestMethod("POST"); h.setConnectTimeout(6000); h.setReadTimeout(8000);
                 String c = android.webkit.CookieManager.getInstance().getCookie(base); if (c != null) h.setRequestProperty("Cookie", c);
                 h.setRequestProperty("Content-Type", "application/json"); h.setRequestProperty("X-Repo-Id", ag[0]); h.setDoOutput(true);
-                org.json.JSONObject j = new org.json.JSONObject().put("message", msg); if (!ag[2].isEmpty()) j.put("sessionId", ag[2]);
+                org.json.JSONObject j = new org.json.JSONObject().put("message", msg).put("echo", true);   // so the chat on the big screen draws the bubble too if (!ag[2].isEmpty()) j.put("sessionId", ag[2]);
                 h.getOutputStream().write(j.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)); h.getOutputStream().close();
                 code = h.getResponseCode(); h.disconnect();   // the answer is the run's stream; the run goes on at the harness without it
             } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv send", e); }

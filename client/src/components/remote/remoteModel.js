@@ -66,7 +66,8 @@ export function openQuestion(toolCalls, messages) {
 
 /** Body for POST /api/chat from the phone: the lane only when not builder, the session when known. */
 export function chatBody(text, { lane, sessionId } = {}) {
-  const body = { message: text };
+  // echo: the phone is not the chat that shows this conversation — the harness announces the prompt to the chats that do
+  const body = { message: text, echo: true };
   if (lane && lane !== 'builder') body.lane = lane;
   if (sessionId) body.sessionId = sessionId;
   return body;
