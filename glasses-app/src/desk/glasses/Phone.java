@@ -176,7 +176,7 @@ public final class Phone {
     /** A one-time hand-over code from the harness (the app mints it with its own sign-in): the glasses' Chrome opens the
      *  harness through it and is signed in without anyone typing the password there. Empty = open the page plainly. */
     public String pin = "";
-    String studio(String base) { return pin.isEmpty() ? base + "/studio?screen=glasses" : base + "/remote?pin=" + pin + "&then=%2Fstudio%3Fscreen%3Dglasses"; }
+    public String studio(String base) { return pin.isEmpty() ? base + "/studio?screen=glasses" : base + "/remote?pin=" + pin + "&then=%2Fstudio%3Fscreen%3Dglasses"; }
 
     /** The glasses as Android sees them: an ordinary second display. -1 when not plugged in. */
     public int hdmiId() { Matcher m = Pattern.compile("DisplayInfo\\{\"HDMI screen\", displayId (\\d+)").matcher(sh("dumpsys display | grep -E 'DisplayInfo\\{\"HDMI screen'")); return m.find() ? Integer.parseInt(m.group(1)) : -1; }
