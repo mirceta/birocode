@@ -125,7 +125,7 @@ final class Tv {
                 for (int i = 0; ms != null && i < ms.length(); i++) {
                     org.json.JSONObject m = ms.getJSONObject(i); String src = m.optString("sourceId");
                     if (m.optBoolean("self") || src.isEmpty() || "self".equals(src) || !m.optBoolean("reachable", true)) continue;
-                    String machine = m.optString("machine", src); org.json.JSONArray as = m.optJSONArray("agents");
+                    String machine = m.optString("machine", src); org.json.JSONArray as = m.optJSONArray("agents"); synchronized (sources) { if (!sources.contains(src)) sources.add(src); }
                     for (int k = 0; as != null && k < as.length(); k++) { org.json.JSONObject x = as.getJSONObject(k); if (!x.optBoolean("docked", true) || !x.optBoolean("exists", true) || x.optString("repoId").isEmpty()) continue; ag.add(new String[] { x.optString("repoId"), x.optString("name", x.optString("repoId")) + "  @ " + machine, "", src }); }
                 }
             } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv fleet", e); }
@@ -135,7 +135,7 @@ final class Tv {
             // where the screen is now, so the first swipe goes to the neighbour of what is showing
             int cur = -1; boolean home = false;
             try { org.json.JSONArray sc = new org.json.JSONArray(a.body(base + "/api/remote/screens", base)); home = sc.length() > 0; for (int i = 0; i < sc.length(); i++) { String act = sc.getJSONObject(i).optString("activeAgent"); for (int k = 0; k < ag.size(); k++) if ("self".equals(ag.get(k)[3]) && (ag.get(k)[0].equals(act) || ag.get(k)[1].equals(act))) cur = k; } } catch (Throwable ignored) { }
-            final int c = cur; if (home) screenOn = "self";
+            final int c = cur; screenOn = locate(base); android.util.Log.i("GlassesDesk", "tv: the screen is on " + screenOn);
             a.ui.post(() -> {
                 agents.clear(); agents.addAll(ag); views.clear(); views.addAll(vw); if (c >= 0) ai = c; loadedAt = System.currentTimeMillis(); if (ai >= 0 && ai < agents.size()) box.setHint("Message " + agents.get(ai)[1] + "…");
                 agentLbl.setText(agents.isEmpty() ? "no agents (is the app signed in? Harness → Fix)" : ai >= 0 ? "⌃\n" + agents.get(ai)[1] + "\n⌄" : "⌃\nagents (" + agents.size() + ")\n⌄");
@@ -168,23 +168,37 @@ final class Tv {
         if (i < 0 || i >= list.size() || i == pendFrom) return;
         final String[] it = list.get(i); final String base = a.addr();
         a.work.execute(() -> {
-            boolean ok;
+            boolean ok; screenOn = locate(base);
             if (isAgents) {
                 final boolean peer = !"self".equals(it[3]);
                 // the command goes to wherever the screen is listening now; the hub turns "another machine's agent" into the hop there
                 ok = a.command(base, "open-agent", peer ? "{\"repoId\":\"" + it[0] + "\",\"sourceId\":\"" + it[3] + "\"}" : "{\"repoId\":\"" + it[0] + "\"}", screenOn);
-                if (ok) screenOn = it[3];
+                if (ok && !it[3].equals(screenOn)) moved(it[3]);
             } else {
                 // the dashboard is this harness's: a screen that is on another machine comes home first
-                if (!"self".equals(screenOn)) { a.command(base, "navigate", "{}", screenOn); screenOn = "self"; }
+                if (!"self".equals(screenOn)) { a.command(base, "navigate", "{}", screenOn); moved("self"); }
                 ok = a.command(base, "open-view", "{\"view\":\"status\",\"preset\":\"" + it[0] + "\"}", "self");
             }
             final boolean sent = ok;
             if (!sent) a.ui.post(() -> (isAgents ? agentLbl : viewLbl).setText(it[1] + "\n(not sent: Harness → Fix)"));
         });
     }
-    /** Where the screen in the glasses is listening: "self" (this harness) or the machine it was sent to. */
-    volatile String screenOn = "self";
+    /** Where the screen in the glasses is listening: "self" (this harness) or the machine it was sent to. Never assumed:
+     *  seen 28 Dec, the screen was on another machine's harness while a freshly installed app took it to be home, and
+     *  every swipe went to a harness nobody was listening on. So it is looked up (the hub's list of listening screens,
+     *  then each machine's through the hub) before a command is sent, unless this app moved it itself a moment ago. */
+    volatile String screenOn = "self"; volatile long movedAt; final List<String> sources = new ArrayList<>();
+    boolean listens(String json) { return json.contains("\"name\":\"glasses\""); }
+    String locate(String base) {
+        if (System.currentTimeMillis() - movedAt < 30000) return screenOn;       // the old harness still lists a screen for 20 s after it left
+        try {
+            if (listens(a.body(base + "/api/remote/screens", base))) return "self";
+            List<String> order = new ArrayList<>(); if (!"self".equals(screenOn)) order.add(screenOn); synchronized (sources) { for (String x : sources) if (!order.contains(x)) order.add(x); }
+            for (String src : order) if (listens(a.body(base + "/api/remote/relay/" + java.net.URLEncoder.encode(src, "UTF-8") + "/remote/screens", base))) return src;
+        } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv locate", e); }
+        return screenOn;
+    }
+    void moved(String to) { screenOn = to; movedAt = System.currentTimeMillis(); }
 
     // ---- the name in the middle of the glasses: a small window this app puts on the glasses' screen (as it does the pointer) ----
     LinearLayout bn; TextView bnKind, bnPrev, bnName, bnNext, bnPos; android.view.WindowManager bwm; int bnDisplay = -1;
