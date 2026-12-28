@@ -365,7 +365,7 @@ final class Tv {
             a.ui.post(() -> {
                 final String[] was = c >= 0 ? ag.get(c) : ai >= 0 && ai < agents.size() ? agents.get(ai) : null;
                 allAgents.clear(); allAgents.addAll(ag); working.clear(); working.addAll(wk); recurring.clear(); recurring.addAll(rc); cards.clear(); cards.putAll(cd); recurTitles.clear(); recurTitles.putAll(rt); rowState.clear(); rowState.putAll(st8); views.clear(); views.addAll(vw); loadedAt = System.currentTimeMillis();
-                applyMode(was);
+                applyMode(was); ensureRows();   // the mode is known only now (after an app start it was not when the tab was shown): the rows page is built here
                 if (allAgents.isEmpty()) agentLbl.setText("no agents (is the app signed in? Harness → Fix)");
                 viewLbl.setText(views.isEmpty() ? "no saved dashboard views" : vi >= 0 ? "⌃\n" + views.get(vi)[1] + "\n⌄" : "⌃\ndashboard views (" + views.size() + ")\n⌄");
             });
@@ -378,6 +378,7 @@ final class Tv {
     final Runnable commit = this::commitNow;
     void step(List<String[]> list, boolean isAgents, int dir) {
         if (list.isEmpty()) { a.work.execute(this::load); return; }
+        if (isAgents) ensureRows();                                              // no page yet for this mode (app restarted, glasses plugged in again): build it now
         if (pending && pendAgents != isAgents) commitNow();                      // the other strip was still waiting: it goes first
         int cur = isAgents ? ai : vi;
         if (!pending) { pending = true; pendAgents = isAgents; pendFrom = cur; }
@@ -385,7 +386,7 @@ final class Tv {
         if (isAgents) ai = i; else vi = i;
         final String[] it = list.get(i);
         (isAgents ? agentLbl : viewLbl).setText("⌃\n" + it[1] + "\n⌄"); if (isAgents) box.setHint("Message " + it[1] + "…");
-        if (isAgents && mode > 0 && pageMode == mode && bw != null && it.length > 5) showRows(it[5]); else banner(list, i, isAgents, i == pendFrom);
+        if (isAgents && mode > 0 && pageMode == mode && bw != null && !pageRows.isEmpty() && it.length > 5) showRows(it[5]); else banner(list, i, isAgents, i == pendFrom);
         a.ui.removeCallbacks(giveUp); a.ui.postDelayed(giveUp, IDLE_MS);
     }
     /** Opens what the choice stands on, now. Back where it started: nothing is opened. */
@@ -489,7 +490,7 @@ final class Tv {
     TextView line(android.content.Context c, float px, int color, boolean bold) { TextView t = new TextView(c); t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px); t.setTextColor(color); t.setGravity(Gravity.CENTER); t.setMaxLines(1); if (bold) t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); t.setPadding(0, Math.round(px / 6), 0, Math.round(px / 6)); return t; }
     // ---- the channel banner in the two Babysitter modes: the dashboard's own rows (its ?banner= page), laid over the glasses.
     // Loaded once per mode and kept hidden; a swipe only tells it which row is picked, so it is instant.
-    android.webkit.WebView bw; android.view.WindowManager bww; int bwDisplay = -1, pageMode = 0; final List<String[]> pageRows = new ArrayList<>();
+    android.webkit.WebView bw; android.view.WindowManager bww; int bwDisplay = -1, pageMode = 0, misses = 0; final List<String[]> pageRows = new ArrayList<>();
     void ensureRows() {
         try {
             final int id = a.glassesDisplay();
@@ -524,8 +525,16 @@ final class Tv {
                         rows.add(new String[] { repo, known != null ? known[1] : x.optString("name", repo) + ("self".equals(src) ? "" : "  @ " + x.optString("machine", src)), known != null ? known[2] : "", src, known != null ? known[4] : "", x.optString("key") });
                     }
                     boolean changed = rows.size() != pageRows.size(); for (int i = 0; !changed && i < rows.size(); i++) changed = !rows.get(i)[5].equals(pageRows.get(i)[5]);
-                    if (changed && !pending) { final String[] was = ai >= 0 && ai < agents.size() ? agents.get(ai) : null; pageRows.clear(); pageRows.addAll(rows); applyMode(was); }
-                }
+                    if (changed && !(pending && !pendAgents)) {
+                        final String[] was = ai >= 0 && ai < agents.size() ? agents.get(ai) : null, from = pending && pendFrom >= 0 && pendFrom < agents.size() ? agents.get(pendFrom) : null;
+                        pageRows.clear(); pageRows.addAll(rows); applyMode(was); android.util.Log.i("GlassesDesk", "tv rows: " + rows.size() + " for mode " + forMode);
+                        if (pending) {   // a choice is waiting (it no longer ends by itself): the list under it becomes the page's rows now, and the page takes over from the large letters
+                            pendFrom = -1; if (from != null) for (int i = 0; i < agents.size(); i++) if (agents.get(i)[0].equals(from[0]) && agents.get(i)[3].equals(from[3])) pendFrom = i;
+                            if (ai >= 0 && agents.get(ai).length > 5) showRows(agents.get(ai)[5]); else cancel();
+                        }
+                    }
+                    misses = 0;
+                } else if (js.isEmpty() && forMode == pageMode && bw == v && ++misses >= 6) { misses = 0; android.util.Log.w("GlassesDesk", "tv rows: the page did not come up, loading it again"); v.reload(); }   // 15 s without the page: it failed to load
             } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv rows read", e); }
             a.ui.postDelayed(this, pageRows.isEmpty() ? 2500 : 20000);
         });
