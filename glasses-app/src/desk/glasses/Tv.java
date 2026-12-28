@@ -171,6 +171,9 @@ final class Tv {
             boolean ok; screenOn = locate(base);
             if (isAgents) {
                 final boolean peer = !"self".equals(it[3]);
+                // one of this harness's own agents while the screen is on another machine: the screen comes home first, then is told the agent
+                // (asked in one step it came home to the dashboard and stayed there, seen 28 Dec). The returning page catches the second command up.
+                if (!peer && !"self".equals(screenOn)) { a.command(base, "navigate", "{}", screenOn); moved("self"); }
                 // the command goes to wherever the screen is listening now; the hub turns "another machine's agent" into the hop there
                 ok = a.command(base, "open-agent", peer ? "{\"repoId\":\"" + it[0] + "\",\"sourceId\":\"" + it[3] + "\"}" : "{\"repoId\":\"" + it[0] + "\"}", screenOn);
                 if (ok && !it[3].equals(screenOn)) moved(it[3]);
