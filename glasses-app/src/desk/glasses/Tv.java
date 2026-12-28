@@ -29,7 +29,12 @@ final class Tv {
     View build() {
         LinearLayout root = new LinearLayout(a); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(a.dp(8), a.dp(4), a.dp(8), a.dp(4)); root.setBackgroundColor(MainActivity.BG);
         Mouse.Pad pad = a.mouse.new Pad(a); pad.setBackground(a.box(MainActivity.PANEL, MainActivity.LINE, 16));
-        root.addView(pad, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        // the same scroll strip as on the Mouse tab, to the right of the pad
+        Mouse.ScrollStrip scroll = a.mouse.new ScrollStrip(a); scroll.setBackground(a.box(0xFF1B2533, MainActivity.LINE, 16));
+        LinearLayout pads = new LinearLayout(a); pads.setOrientation(LinearLayout.HORIZONTAL);
+        pads.addView(pad, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 5));
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1); sl.setMargins(a.dp(6), 0, 0, 0); pads.addView(scroll, sl);
+        root.addView(pads, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         // the two swipe areas side by side under the pad: purple left (dashboard views), green right (agents). Swipe UP = the next one.
         LinearLayout pair = new LinearLayout(a); pair.setOrientation(LinearLayout.HORIZONTAL);
         viewLbl = strip(pair, VIEWS, "dashboard\nviews", d -> step(views, false, d));
