@@ -58,8 +58,12 @@ final class Tv {
         // move for it: only this message bar lifts to sit on top of the keyboard, and drops back when the keyboard goes.
         box.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1); bl.setMargins(a.dp(6), 0, a.dp(6), 0); comp.addView(box, bl);
+        // the flag, as beside the desktop's chat box: the text is kept in that agent's stash instead of being sent, for an idea
+        // that comes while a prompt is still running. From there it is sent later, or a queue loop works through it.
+        android.widget.Button flag = a.button("⚑", 0xFFB7791F, v -> stash()); flag.setTextSize(22);
+        LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(a.dp(54), ViewGroup.LayoutParams.MATCH_PARENT); fl.setMargins(0, 0, a.dp(6), 0); comp.addView(flag, fl);
         sendBtn = a.button("Send", 0xFF238636, v -> send()); sendBtn.setTextSize(17);
-        comp.addView(sendBtn, new LinearLayout.LayoutParams(a.dp(84), ViewGroup.LayoutParams.MATCH_PARENT));
+        comp.addView(sendBtn, new LinearLayout.LayoutParams(a.dp(74), ViewGroup.LayoutParams.MATCH_PARENT));
         bar = comp;
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(124)); cl.setMargins(0, a.dp(6), 0, 0); root.addView(comp, cl);
         return root;
@@ -70,6 +74,24 @@ final class Tv {
     void lift(int px) { if (bar != null) { bar.setTranslationY(-px); bar.setElevation(px > 0 ? a.dp(10) : 0); } }
     /** What was dictated is added to the box, to be read (and corrected) before it is sent. */
     void heard(String said) { if (said == null || said.isEmpty()) return; String cur = box.getText().toString(); box.setText(cur.isEmpty() ? said : cur.replaceAll("\\s+$", "") + " " + said); box.setSelection(box.getText().length()); }
+    void stash() {
+        final String msg = box.getText().toString().trim(); if (msg.isEmpty()) { box.setHint("Nothing to keep: dictate or type first"); return; }
+        if (ai < 0 || ai >= agents.size()) { box.setHint("Swipe the green area to an agent first"); return; }
+        final String[] ag = agents.get(ai); final String base = a.addr();
+        if (!"self".equals(ag[3]) || ag[4].isEmpty()) { box.setHint("⚑ works for this PC's agents only (not " + ag[1] + ")"); return; }
+        a.work.execute(() -> {
+            int code = 0;
+            try {
+                java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(base + "/api/dock/" + java.net.URLEncoder.encode(ag[4], "UTF-8") + "/stash").openConnection(); h.setRequestMethod("POST"); h.setConnectTimeout(6000); h.setReadTimeout(8000);
+                String c = android.webkit.CookieManager.getInstance().getCookie(base); if (c != null) h.setRequestProperty("Cookie", c);
+                h.setRequestProperty("Content-Type", "application/json"); h.setDoOutput(true);
+                h.getOutputStream().write(new org.json.JSONObject().put("text", msg).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)); h.getOutputStream().close();
+                code = h.getResponseCode(); h.disconnect();
+            } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv stash", e); }
+            final int cd = code;
+            a.ui.post(() -> { if (cd >= 200 && cd < 300) { box.setText(""); box.setHint("⚑ Kept for " + ag[1] + " ✓  (in its stash)"); } else box.setHint("Not kept (" + cd + "): Harness → Fix"); });
+        });
+    }
     void send() {
         final String msg = box.getText().toString().trim(); if (msg.isEmpty()) return;
         if (ai < 0 || ai >= agents.size()) { box.setHint("Swipe the green area to an agent first"); return; }
@@ -97,6 +119,7 @@ final class Tv {
     // ---- which agents the green area surfs: a long press on it steps through the modes ----
     static final String[] MODES = { "All agents", "Working tasks", "Recurring tasks" };
     final List<String[]> allAgents = new ArrayList<>(); final java.util.Set<String> working = new java.util.HashSet<>(), recurring = new java.util.HashSet<>(); int mode = -1;
+    final java.util.Map<String, List<String>> cards = new java.util.HashMap<>(), recurTitles = new java.util.HashMap<>(); final java.util.Map<String, String> rowState = new java.util.HashMap<>();
     static String key(String sourceId, String repoId) { return (sourceId == null || sourceId.isEmpty() || "self".equals(sourceId) ? "self" : sourceId) + "|" + repoId; }
     /** Rebuilds the surfed list for the mode; the agent that was showing stays the place in it when it is part of it. */
     void applyMode(String[] was) {
@@ -151,7 +174,7 @@ final class Tv {
             java.util.Map<String, String> names = new java.util.HashMap<>();
             for (int i = 0; i < repos.length(); i++) names.put(repos.getJSONObject(i).optString("id"), repos.getJSONObject(i).optString("name"));
             List<String[]> ag = new ArrayList<>();
-            for (int i = 0; i < dock.length(); i++) { org.json.JSONObject o = dock.getJSONObject(i); String id = o.optString("repoId"); if (id.isEmpty()) continue; String n = o.optString("repoName"); if (n.isEmpty()) n = names.containsKey(id) ? names.get(id) : id; ag.add(new String[] { id, n, o.optString("sessionId"), "self" }); }
+            for (int i = 0; i < dock.length(); i++) { org.json.JSONObject o = dock.getJSONObject(i); String id = o.optString("repoId"); if (id.isEmpty()) continue; String n = o.optString("repoName"); if (n.isEmpty()) n = names.containsKey(id) ? names.get(id) : id; ag.add(new String[] { id, n, o.optString("sessionId"), "self", o.optString("id") }); }
             // the agents of the other machines (through the hub; reachable in the glasses since the hub offers them over Tailscale)
             try {
                 org.json.JSONArray ms = new org.json.JSONObject(a.body(base + "/api/arch/fleet/status", base)).optJSONArray("machines");
@@ -159,7 +182,7 @@ final class Tv {
                     org.json.JSONObject m = ms.getJSONObject(i); String src = m.optString("sourceId");
                     if (m.optBoolean("self") || src.isEmpty() || "self".equals(src) || !m.optBoolean("reachable", true)) continue;
                     String machine = m.optString("machine", src); org.json.JSONArray as = m.optJSONArray("agents"); synchronized (sources) { if (!sources.contains(src)) sources.add(src); }
-                    for (int k = 0; as != null && k < as.length(); k++) { org.json.JSONObject x = as.getJSONObject(k); if (!x.optBoolean("docked", true) || !x.optBoolean("exists", true) || x.optString("repoId").isEmpty()) continue; ag.add(new String[] { x.optString("repoId"), x.optString("name", x.optString("repoId")) + "  @ " + machine, "", src }); }
+                    for (int k = 0; as != null && k < as.length(); k++) { org.json.JSONObject x = as.getJSONObject(k); if (!x.optBoolean("docked", true) || !x.optBoolean("exists", true) || x.optString("repoId").isEmpty()) continue; ag.add(new String[] { x.optString("repoId"), x.optString("name", x.optString("repoId")) + "  @ " + machine, "", src, "" }); }
                 }
             } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv fleet", e); }
             List<String[]> vw = new ArrayList<>();
@@ -167,16 +190,29 @@ final class Tv {
             for (int i = 0; ps != null && i < ps.length(); i++) vw.add(new String[] { ps.getJSONObject(i).optString("id"), ps.getJSONObject(i).optString("name") });
             // which agents the Babysitter shows with work on the board, and which carry a recurring task (the same sources its tab reads)
             final java.util.Set<String> wk = new java.util.HashSet<>(), rc = new java.util.HashSet<>();
+            final java.util.Map<String, List<String>> cd = new java.util.HashMap<>(), rt = new java.util.HashMap<>(); final java.util.Map<String, String> st8 = new java.util.HashMap<>();
             try {
                 org.json.JSONArray nodes = new org.json.JSONObject(a.body(base + "/api/taskgraph", base)).optJSONArray("nodes");
                 for (int i = 0; nodes != null && i < nodes.length(); i++) {
                     org.json.JSONObject n = nodes.getJSONObject(i); String st = n.optString("status", "todo"); if (!(st.equals("doing") || st.equals("committed") || st.equals("pr-opened"))) continue;
                     org.json.JSONArray as = n.optJSONArray("assignees");
-                    if (as != null && as.length() > 0) for (int k = 0; k < as.length(); k++) wk.add(key(as.getJSONObject(k).optString("sourceId"), as.getJSONObject(k).optString("repoId")));
-                    else if (!n.optString("repoId").isEmpty()) wk.add(key(n.optString("sourceId"), n.optString("repoId")));
+                    final String card = (st.equals("doing") ? "DOING" : st.equals("committed") ? "COMMITTED" : "PR OPEN") + "   " + n.optString("title", "(untitled)");
+                    List<String> ks = new ArrayList<>();
+                    if (as != null && as.length() > 0) for (int k = 0; k < as.length(); k++) ks.add(key(as.getJSONObject(k).optString("sourceId"), as.getJSONObject(k).optString("repoId")));
+                    else if (!n.optString("repoId").isEmpty()) ks.add(key(n.optString("sourceId"), n.optString("repoId")));
+                    for (String k2 : ks) { wk.add(k2); if (!cd.containsKey(k2)) cd.put(k2, new ArrayList<>()); cd.get(k2).add(card); }
                 }
                 org.json.JSONArray ts = new org.json.JSONObject(a.body(base + "/api/recurring", base)).optJSONArray("tasks");
-                for (int i = 0; ts != null && i < ts.length(); i++) if (!ts.getJSONObject(i).optString("repoId").isEmpty()) rc.add(key(ts.getJSONObject(i).optString("sourceId"), ts.getJSONObject(i).optString("repoId")));
+                for (int i = 0; ts != null && i < ts.length(); i++) if (!ts.getJSONObject(i).optString("repoId").isEmpty()) { String k2 = key(ts.getJSONObject(i).optString("sourceId"), ts.getJSONObject(i).optString("repoId")); rc.add(k2); if (!rt.containsKey(k2)) rt.put(k2, new ArrayList<>()); rt.get(k2).add("↻   " + ts.getJSONObject(i).optString("title", "(untitled)")); }
+                // the Babysitter's own row per agent: its state, its loop, when it last worked
+                org.json.JSONArray rows = new org.json.JSONObject(a.body(base + "/api/babysitter", base)).optJSONArray("rows"); final long now = System.currentTimeMillis();
+                for (int i = 0; rows != null && i < rows.length(); i++) {
+                    org.json.JSONObject r = rows.getJSONObject(i); if (r.optString("repoId").isEmpty()) continue;
+                    StringBuilder b = new StringBuilder(r.optString("state").toUpperCase());
+                    org.json.JSONObject lp = r.optJSONObject("loop"); if (lp != null && !lp.optString("kind").isEmpty()) b.append("   ·   ").append(lp.optString("kind")).append(" loop ").append(lp.optString("status")).append(lp.optInt("max") > 0 ? " " + lp.optInt("done") + "/" + lp.optInt("max") : "");
+                    long lt = r.optLong("lastTurnAt"); if (lt > 0) { long m = Math.max(0, (now - lt) / 60000); b.append("   ·   last turn ").append(m < 60 ? m + " min" : m < 2880 ? (m / 60) + " h" : (m / 1440) + " d").append(" ago"); }
+                    st8.put(key(r.optString("sourceId"), r.optString("repoId")), b.toString());
+                }
             } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv modes", e); }
             // where the screen is now, so the first swipe goes to the neighbour of what is showing
             int cur = -1; boolean home = false;
@@ -184,7 +220,7 @@ final class Tv {
             final int c = cur; screenOn = locate(base); android.util.Log.i("GlassesDesk", "tv: the screen is on " + screenOn);
             a.ui.post(() -> {
                 final String[] was = c >= 0 ? ag.get(c) : ai >= 0 && ai < agents.size() ? agents.get(ai) : null;
-                allAgents.clear(); allAgents.addAll(ag); working.clear(); working.addAll(wk); recurring.clear(); recurring.addAll(rc); views.clear(); views.addAll(vw); loadedAt = System.currentTimeMillis();
+                allAgents.clear(); allAgents.addAll(ag); working.clear(); working.addAll(wk); recurring.clear(); recurring.addAll(rc); cards.clear(); cards.putAll(cd); recurTitles.clear(); recurTitles.putAll(rt); rowState.clear(); rowState.putAll(st8); views.clear(); views.addAll(vw); loadedAt = System.currentTimeMillis();
                 applyMode(was);
                 if (allAgents.isEmpty()) agentLbl.setText("no agents (is the app signed in? Harness → Fix)");
                 viewLbl.setText(views.isEmpty() ? "no saved dashboard views" : vi >= 0 ? "⌃\n" + views.get(vi)[1] + "\n⌄" : "⌃\ndashboard views (" + views.size() + ")\n⌄");
@@ -254,7 +290,7 @@ final class Tv {
     void moved(String to) { screenOn = to; movedAt = System.currentTimeMillis(); }
 
     // ---- the name in the middle of the glasses: a small window this app puts on the glasses' screen (as it does the pointer) ----
-    LinearLayout bn; TextView bnKind, bnPrev, bnName, bnNext, bnPos; android.view.WindowManager bwm; int bnDisplay = -1;
+    LinearLayout bn; TextView bnKind, bnPrev, bnName, bnNext, bnPos, bnInfo; android.view.WindowManager bwm; int bnDisplay = -1;
     void banner(List<String[]> list, int i, boolean isAgents, boolean back) {
         try {
             final int id = a.glassesDisplay(); if (id < 0) return;
@@ -268,7 +304,8 @@ final class Tv {
                 bnKind = line(c, H / 34, 0xFFFFFFFF, true); bnPrev = line(c, H / 26, 0xFF9AA7B8, false); bnName = line(c, H / 11, 0xFFFFFFFF, true); bnNext = line(c, H / 26, 0xFF9AA7B8, false); bnPos = line(c, H / 34, 0xFFCDD6E0, false);
                 // a fixed, wide box: a window sized to its first (empty) text stayed that narrow and cut every name to its first letters
                 final int boxW = Math.round(d.getMode().getPhysicalWidth() * 0.72f);
-                for (TextView t : new TextView[] { bnKind, bnPrev, bnName, bnNext, bnPos }) bn.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                bnInfo = line(c, H / 30, 0xFFE6EBF1, false); bnInfo.setMaxLines(7); bnInfo.setEllipsize(android.text.TextUtils.TruncateAt.END); bnInfo.setLineSpacing(H / 110, 1f);
+                for (TextView t : new TextView[] { bnKind, bnPrev, bnName, bnInfo, bnNext, bnPos }) bn.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 bnName.setMaxLines(2); bnName.setAutoSizeTextTypeUniformWithConfiguration(Math.round(H / 24), Math.round(H / 11), 2, android.util.TypedValue.COMPLEX_UNIT_PX);
                 for (TextView t : new TextView[] { bnPrev, bnNext }) t.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(boxW, ViewGroup.LayoutParams.WRAP_CONTENT, type,
@@ -280,6 +317,17 @@ final class Tv {
             android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(); bg.setColor(0xF0121820); bg.setCornerRadius(36); bg.setStroke(6, col); bn.setBackground(bg);
             bnKind.setText(isAgents ? "AGENT" : "DASHBOARD VIEW"); bnKind.setTextColor(col | 0xFF000000);
             bnPrev.setText(n > 1 ? list.get(((i - 1) % n + n) % n)[1] : ""); bnName.setText(list.get(i)[1]); bnNext.setText(n > 1 ? list.get((i + 1) % n)[1] : "");
+            // in the two Babysitter modes: the agent's row as the Babysitter tab has it (state, loop, last turn) and its cards or recurring tasks
+            String info = "";
+            if (isAgents && mode > 0 && list.get(i).length > 3) {
+                String k = key(list.get(i)[3], list.get(i)[0]); StringBuilder b = new StringBuilder();
+                if (rowState.containsKey(k)) b.append(rowState.get(k));
+                List<String> more = mode == 1 ? cards.get(k) : recurTitles.get(k);
+                if (more != null) for (int q = 0; q < more.size() && q < 5; q++) b.append(b.length() > 0 ? "\n" : "").append(more.get(q));
+                if (more != null && more.size() > 5) b.append("\n… and ").append(more.size() - 5).append(" more");
+                info = b.toString();
+            }
+            bnInfo.setText(info); bnInfo.setVisibility(info.isEmpty() ? View.GONE : View.VISIBLE);
             bnPos.setText((i + 1) + " of " + n + (back ? "   ·   where you are: nothing changes" : "   ·   opens in 2 s"));
         } catch (Throwable e) { android.util.Log.e("GlassesDesk", "banner", e); }
     }
