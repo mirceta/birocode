@@ -147,8 +147,17 @@ public class MainActivity extends Activity {
         d2.addView(row(sizeBtn[0], sizeBtn[1], sizeBtn[2])); d2.addView(row(sizeBtn[3], sizeBtn[4])); markSize(prefs.getInt("vw", 1920));
         d2.addView(text("Your choice is remembered: the button above brings it back whenever something changed it.", 12, MUT, false)); add(dr, d2);
         displayView = new ScrollView(this); displayView.setBackgroundColor(BG); displayView.addView(dr);
-        LinearLayout tabs = row(tabRemote, tabMouse, tabHarness, tabDisplay, tabOne, tabAway); tabs.setPadding(dp(8), dp(34), dp(8), dp(2)); tabs.setBackgroundColor(BG);
-        android.widget.FrameLayout body = new android.widget.FrameLayout(this); body.addView(sv); body.addView(oneView); body.addView(mouseView); body.addView(awayView); body.addView(harnessView); body.addView(displayView); body.addView(web); deskView = sv; deskLog = log;
+        // the Claude tab: the conversation with this repo's agent (the one that builds this app), on the phone itself:
+        // the harness's own agent page in a second web view, sharing the Remote tab's sign-in
+        chat = new android.webkit.WebView(this); chat.setBackgroundColor(BG);
+        chat.getSettings().setJavaScriptEnabled(true); chat.getSettings().setDomStorageEnabled(true);
+        chat.setWebViewClient(new android.webkit.WebViewClient());
+        tabChat = button("Claude", 0xFF24303D, v -> tab(7));
+        // two rows: what is used all day on top, the set-up tabs smaller underneath
+        for (Button tb : new Button[] { tabRemote, tabMouse, tabChat }) tb.setTextSize(15);
+        LinearLayout tabs = new LinearLayout(this); tabs.setOrientation(LinearLayout.VERTICAL);
+        tabs.addView(row(tabRemote, tabMouse, tabChat)); tabs.addView(row(tabHarness, tabDisplay, tabOne, tabAway)); tabs.setPadding(dp(8), dp(34), dp(8), dp(2)); tabs.setBackgroundColor(BG);
+        android.widget.FrameLayout body = new android.widget.FrameLayout(this); body.addView(sv); body.addView(oneView); body.addView(mouseView); body.addView(awayView); body.addView(harnessView); body.addView(displayView); body.addView(chat); body.addView(web); deskView = sv; deskLog = log;
         LinearLayout all = new LinearLayout(this); all.setOrientation(LinearLayout.VERTICAL); all.setBackgroundColor(BG); all.addView(tabs);
         all.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         // One swiping surface, always in the same place on every tab, big enough to hit without looking:
@@ -166,14 +175,16 @@ public class MainActivity extends Activity {
         setContentView(all);
         tab(prefs.getInt("tab", 0) == 2 ? 0 : prefs.getInt("tab", 0));
     }
-    android.webkit.WebView web; View deskView; ScrollView oneView; LinearLayout oneLog, deskLog; Button tabRemote, tabOne, tabGlasses, tabMouse, tabAway, tabHarness; ScrollView harnessView, displayView; LinearLayout harnessLog, displayLog; Button tabDisplay; ScrollView awayView; LinearLayout awayLog; TextView swipeBar; int cur; String remoteLoaded; Mouse mouse; View mouseView;
+    android.webkit.WebView web; View deskView; ScrollView oneView; LinearLayout oneLog, deskLog; Button tabRemote, tabOne, tabGlasses, tabMouse, tabAway, tabHarness; ScrollView harnessView, displayView; LinearLayout harnessLog, displayLog; Button tabDisplay, tabChat; android.webkit.WebView chat; String chatLoaded; ScrollView awayView; LinearLayout awayLog; TextView swipeBar; int cur; String remoteLoaded; Mouse mouse; View mouseView;
     /** Remote = the harness's /remote page (it pairs once with the PIN a signed-in harness window shows; this app never sees a password). */
     void tab(int which) {
         final boolean remote = which == 0; cur = which; prefs.edit().putInt("tab", which).apply();
         swipeBar.setText(which == 0 ? "⌃  swipe up: Mouse\n←  →  swipe sideways: slides" : which == 3 ? "⌃  swipe up: Remote" : "⌃  swipe up: Remote");
         web.setVisibility(remote ? View.VISIBLE : View.GONE); oneView.setVisibility(which == 1 ? View.VISIBLE : View.GONE); deskView.setVisibility(which == 2 ? View.VISIBLE : View.GONE); mouseView.setVisibility(which == 3 ? View.VISIBLE : View.GONE); awayView.setVisibility(which == 4 ? View.VISIBLE : View.GONE); tabAway.setBackground(box(which == 4 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 4) refreshAway(); tabMouse.setBackground(box(which == 3 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 3) mouse.show();
         if (!busy) log = which == 1 ? oneLog : which == 4 ? awayLog : which == 5 ? harnessLog : which == 6 ? displayLog : deskLog;
-        tabRemote.setBackground(box(remote ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabOne.setBackground(box(which == 1 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabHarness.setBackground(box(which == 5 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); harnessView.setVisibility(which == 5 ? View.VISIBLE : View.GONE); displayView.setVisibility(which == 6 ? View.VISIBLE : View.GONE); tabDisplay.setBackground(box(which == 6 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabGlasses.setBackground(box(which == 2 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
+        tabRemote.setBackground(box(remote ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabOne.setBackground(box(which == 1 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabHarness.setBackground(box(which == 5 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); harnessView.setVisibility(which == 5 ? View.VISIBLE : View.GONE); displayView.setVisibility(which == 6 ? View.VISIBLE : View.GONE); tabDisplay.setBackground(box(which == 6 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
+        chat.setVisibility(which == 7 ? View.VISIBLE : View.GONE); tabChat.setBackground(box(which == 7 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
+        if (which == 7) { final String cb = picked != null ? picked : base(); final String want = cb + (signedIn(cb) ? "/studio?agent=" + REPO : "/studio"); if (!want.equals(chatLoaded)) { chatLoaded = want; chat.loadUrl(want); } } tabGlasses.setBackground(box(which == 2 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
         if (remote) {
             // no PIN: signed out, the harness's ordinary password page comes first (typed once, the cookie keeps), then the remote
             final String b = picked != null ? picked : base(); String want = b + (signedIn(b) ? "/remote" : "/studio");
@@ -186,7 +197,7 @@ public class MainActivity extends Activity {
         if (web.getVisibility() != View.VISIBLE) return; String b = picked != null ? picked : base();
         if (signedIn(b)) { android.webkit.CookieManager.getInstance().flush(); remoteLoaded = b + "/remote"; web.loadUrl(remoteLoaded); } else ui.postDelayed(this, 1000);
     } };
-    @Override public void onBackPressed() { if (web.getVisibility() == View.VISIBLE && web.canGoBack()) web.goBack(); else super.onBackPressed(); }
+    @Override public void onBackPressed() { if (chat.getVisibility() == View.VISIBLE && chat.canGoBack()) chat.goBack(); else if (web.getVisibility() == View.VISIBLE && web.canGoBack()) web.goBack(); else super.onBackPressed(); }
 
     String away() { String s = awayField.getText().toString().trim(); while (s.endsWith("/")) s = s.substring(0, s.length() - 1); return s; }
     String base() { String s = baseField.getText().toString().trim(); while (s.endsWith("/")) s = s.substring(0, s.length() - 1); return s; }
