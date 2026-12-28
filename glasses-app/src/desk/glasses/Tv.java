@@ -48,17 +48,20 @@ final class Tv {
         android.widget.Button mic = a.button("🎤", 0xFF6D28D9, v -> a.tvDictate()); mic.setTextSize(24);
         comp.addView(mic, new LinearLayout.LayoutParams(a.dp(64), ViewGroup.LayoutParams.MATCH_PARENT));
         box = new android.widget.EditText(a); box.setHint("Message the agent…"); box.setHintTextColor(MainActivity.MUT); box.setTextColor(MainActivity.TX); box.setTextSize(16); box.setMaxLines(4); box.setGravity(Gravity.TOP | Gravity.START); box.setBackground(null);
-        // a tap puts the cursor in the box but does not call the keyboard up, and the layout never moves for a keyboard on this tab. A long press empties the box.
-        box.setShowSoftInputOnFocus(false); box.setFocusable(true); box.setFocusableInTouchMode(true); box.setCursorVisible(true); box.setLongClickable(true);   // focus and a cursor stay: a dictation app (Wispr Flow) types where the cursor is
-        box.setOnLongClickListener(v -> { box.setText(""); return true; });
+        // a tap calls the keyboard up (a dictation app such as Wispr Flow shows its button only with it), but the layout does not
+        // move for it: only this message bar lifts to sit on top of the keyboard, and drops back when the keyboard goes.
         box.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1); bl.setMargins(a.dp(6), 0, a.dp(6), 0); comp.addView(box, bl);
         sendBtn = a.button("Send", 0xFF238636, v -> send()); sendBtn.setTextSize(17);
         comp.addView(sendBtn, new LinearLayout.LayoutParams(a.dp(84), ViewGroup.LayoutParams.MATCH_PARENT));
+        bar = comp;
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(124)); cl.setMargins(0, a.dp(6), 0, 0); root.addView(comp, cl);
         return root;
     }
     android.widget.EditText box; android.widget.Button sendBtn;
+    LinearLayout bar;
+    /** The message bar rides on top of the keyboard while it is up; nothing else on the tab moves. */
+    void lift(int px) { if (bar != null) { bar.setTranslationY(-px); bar.setElevation(px > 0 ? a.dp(10) : 0); } }
     /** What was dictated is added to the box, to be read (and corrected) before it is sent. */
     void heard(String said) { if (said == null || said.isEmpty()) return; String cur = box.getText().toString(); box.setText(cur.isEmpty() ? said : cur.replaceAll("\\s+$", "") + " " + said); box.setSelection(box.getText().length()); }
     void send() {
