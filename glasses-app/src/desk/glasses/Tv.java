@@ -71,7 +71,7 @@ final class Tv {
         a.work.execute(() -> {
             int code = 0;
             try {
-                java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(base + "/api/chat").openConnection(); h.setRequestMethod("POST"); h.setConnectTimeout(6000); h.setReadTimeout(8000);
+                java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(base + ("self".equals(ag[3]) ? "/api/chat" : "/api/remote/relay/" + java.net.URLEncoder.encode(ag[3], "UTF-8") + "/chat")).openConnection();   // another machine's agent is written to through the hub h.setRequestMethod("POST"); h.setConnectTimeout(6000); h.setReadTimeout(8000);
                 String c = android.webkit.CookieManager.getInstance().getCookie(base); if (c != null) h.setRequestProperty("Cookie", c);
                 h.setRequestProperty("Content-Type", "application/json"); h.setRequestProperty("X-Repo-Id", ag[0]); h.setDoOutput(true);
                 org.json.JSONObject j = new org.json.JSONObject().put("message", msg); if (!ag[2].isEmpty()) j.put("sessionId", ag[2]);
@@ -88,7 +88,7 @@ final class Tv {
     }
     interface Swipe { void go(int dir); }
     void goHome() {
-        int k = -1; for (int i = 0; i < agents.size(); i++) if (MainActivity.REPO.equals(agents.get(i)[0])) k = i;
+        int k = -1; for (int i = 0; i < agents.size(); i++) if (MainActivity.REPO.equals(agents.get(i)[0]) && "self".equals(agents.get(i)[3])) k = i;
         if (k < 0) { agentLbl.setText("⌃\nClaude Web\n⌄"); a.work.execute(() -> { load(); a.command(a.addr(), "open-agent", "{\"repoId\":\"" + MainActivity.REPO + "\"}"); }); return; }
         if (pending) { pending = false; a.ui.removeCallbacks(commit); hideBanner(); }
         ai = k - 1; step(agents, true, 1); commitNow();   // straight there: nothing to choose, so no waiting
@@ -118,14 +118,24 @@ final class Tv {
             java.util.Map<String, String> names = new java.util.HashMap<>();
             for (int i = 0; i < repos.length(); i++) names.put(repos.getJSONObject(i).optString("id"), repos.getJSONObject(i).optString("name"));
             List<String[]> ag = new ArrayList<>();
-            for (int i = 0; i < dock.length(); i++) { org.json.JSONObject o = dock.getJSONObject(i); String id = o.optString("repoId"); if (id.isEmpty()) continue; String n = o.optString("repoName"); if (n.isEmpty()) n = names.containsKey(id) ? names.get(id) : id; ag.add(new String[] { id, n, o.optString("sessionId") }); }
+            for (int i = 0; i < dock.length(); i++) { org.json.JSONObject o = dock.getJSONObject(i); String id = o.optString("repoId"); if (id.isEmpty()) continue; String n = o.optString("repoName"); if (n.isEmpty()) n = names.containsKey(id) ? names.get(id) : id; ag.add(new String[] { id, n, o.optString("sessionId"), "self" }); }
+            // the agents of the other machines (through the hub; reachable in the glasses since the hub offers them over Tailscale)
+            try {
+                org.json.JSONArray ms = new org.json.JSONObject(a.body(base + "/api/arch/fleet/status", base)).optJSONArray("machines");
+                for (int i = 0; ms != null && i < ms.length(); i++) {
+                    org.json.JSONObject m = ms.getJSONObject(i); String src = m.optString("sourceId");
+                    if (m.optBoolean("self") || src.isEmpty() || "self".equals(src) || !m.optBoolean("reachable", true)) continue;
+                    String machine = m.optString("machine", src); org.json.JSONArray as = m.optJSONArray("agents");
+                    for (int k = 0; as != null && k < as.length(); k++) { org.json.JSONObject x = as.getJSONObject(k); if (!x.optBoolean("docked", true) || !x.optBoolean("exists", true) || x.optString("repoId").isEmpty()) continue; ag.add(new String[] { x.optString("repoId"), x.optString("name", x.optString("repoId")) + "  @ " + machine, "", src }); }
+                }
+            } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv fleet", e); }
             List<String[]> vw = new ArrayList<>();
             org.json.JSONArray ps = new org.json.JSONObject(a.body(base + "/api/settings/view-presets", base)).optJSONArray("presets");
             for (int i = 0; ps != null && i < ps.length(); i++) vw.add(new String[] { ps.getJSONObject(i).optString("id"), ps.getJSONObject(i).optString("name") });
             // where the screen is now, so the first swipe goes to the neighbour of what is showing
-            int cur = -1;
-            try { org.json.JSONArray sc = new org.json.JSONArray(a.body(base + "/api/remote/screens", base)); for (int i = 0; i < sc.length(); i++) { String act = sc.getJSONObject(i).optString("activeAgent"); for (int k = 0; k < ag.size(); k++) if (ag.get(k)[0].equals(act) || ag.get(k)[1].equals(act)) cur = k; } } catch (Throwable ignored) { }
-            final int c = cur;
+            int cur = -1; boolean home = false;
+            try { org.json.JSONArray sc = new org.json.JSONArray(a.body(base + "/api/remote/screens", base)); home = sc.length() > 0; for (int i = 0; i < sc.length(); i++) { String act = sc.getJSONObject(i).optString("activeAgent"); for (int k = 0; k < ag.size(); k++) if ("self".equals(ag.get(k)[3]) && (ag.get(k)[0].equals(act) || ag.get(k)[1].equals(act))) cur = k; } } catch (Throwable ignored) { }
+            final int c = cur; if (home) screenOn = "self";
             a.ui.post(() -> {
                 agents.clear(); agents.addAll(ag); views.clear(); views.addAll(vw); if (c >= 0) ai = c; loadedAt = System.currentTimeMillis(); if (ai >= 0 && ai < agents.size()) box.setHint("Message " + agents.get(ai)[1] + "…");
                 agentLbl.setText(agents.isEmpty() ? "no agents (is the app signed in? Harness → Fix)" : ai >= 0 ? "⌃\n" + agents.get(ai)[1] + "\n⌄" : "⌃\nagents (" + agents.size() + ")\n⌄");
@@ -158,10 +168,23 @@ final class Tv {
         if (i < 0 || i >= list.size() || i == pendFrom) return;
         final String[] it = list.get(i); final String base = a.addr();
         a.work.execute(() -> {
-            boolean ok = isAgents ? a.command(base, "open-agent", "{\"repoId\":\"" + it[0] + "\"}") : a.command(base, "open-view", "{\"view\":\"status\",\"preset\":\"" + it[0] + "\"}");
-            if (!ok) a.ui.post(() -> (isAgents ? agentLbl : viewLbl).setText(it[1] + "\n(not sent: Harness → Fix)"));
+            boolean ok;
+            if (isAgents) {
+                final boolean peer = !"self".equals(it[3]);
+                // the command goes to wherever the screen is listening now; the hub turns "another machine's agent" into the hop there
+                ok = a.command(base, "open-agent", peer ? "{\"repoId\":\"" + it[0] + "\",\"sourceId\":\"" + it[3] + "\"}" : "{\"repoId\":\"" + it[0] + "\"}", screenOn);
+                if (ok) screenOn = it[3];
+            } else {
+                // the dashboard is this harness's: a screen that is on another machine comes home first
+                if (!"self".equals(screenOn)) { a.command(base, "navigate", "{}", screenOn); screenOn = "self"; }
+                ok = a.command(base, "open-view", "{\"view\":\"status\",\"preset\":\"" + it[0] + "\"}", "self");
+            }
+            final boolean sent = ok;
+            if (!sent) a.ui.post(() -> (isAgents ? agentLbl : viewLbl).setText(it[1] + "\n(not sent: Harness → Fix)"));
         });
     }
+    /** Where the screen in the glasses is listening: "self" (this harness) or the machine it was sent to. */
+    volatile String screenOn = "self";
 
     // ---- the name in the middle of the glasses: a small window this app puts on the glasses' screen (as it does the pointer) ----
     LinearLayout bn; TextView bnKind, bnPrev, bnName, bnNext, bnPos; android.view.WindowManager bwm; int bnDisplay = -1;

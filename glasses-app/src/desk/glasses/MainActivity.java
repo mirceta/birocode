@@ -402,12 +402,13 @@ public class MainActivity extends Activity {
         } catch (Throwable e) { android.util.Log.e("GlassesDesk", "viewport", e); }
         return null;
     }
-    boolean command(String base, String type, String args) {
+    boolean command(String base, String type, String args) { return command(base, type, args, "self"); }
+    boolean command(String base, String type, String args, String screenOn) {
         try {
             HttpURLConnection h = (HttpURLConnection) new URL(base + "/api/remote/commands").openConnection(); h.setRequestMethod("POST"); h.setConnectTimeout(4000); h.setReadTimeout(4000);
             String c = android.webkit.CookieManager.getInstance().getCookie(base); if (c != null) h.setRequestProperty("Cookie", c);
             h.setRequestProperty("Content-Type", "application/json"); h.setDoOutput(true);
-            h.getOutputStream().write(("{\"type\":\"" + type + "\",\"args\":" + args + ",\"screenOn\":\"self\",\"screen\":\"glasses\"}").getBytes(java.nio.charset.StandardCharsets.UTF_8)); h.getOutputStream().close();
+            h.getOutputStream().write(("{\"type\":\"" + type + "\",\"args\":" + args + ",\"screenOn\":\"" + screenOn + "\",\"screen\":\"glasses\"}").getBytes(java.nio.charset.StandardCharsets.UTF_8)); h.getOutputStream().close();
             int code = h.getResponseCode(); h.disconnect(); return code == 200;
         } catch (Throwable e) { return false; }
     }
