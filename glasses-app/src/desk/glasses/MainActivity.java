@@ -502,6 +502,32 @@ public class MainActivity extends Activity {
             if (d.getDisplayId() != android.view.Display.DEFAULT_DISPLAY && String.valueOf(d.getName()).contains("HDMI")) return d.getDisplayId();
         return -1;
     }
+    /**
+     * The TV tab's Reset: whatever state the page in the glasses is in, Chrome there is closed and the harness is opened
+     * again on this harness, signed in. With this app's hold on the phone it is the full restart (the One-screen job);
+     * without it (after a phone restart) the page is opened afresh over the broken one.
+     */
+    void resetScreen() {
+        if (busy) { tv.note("Busy: wait a moment, then Reset again"); return; }
+        tv.note("Resetting the screen in the glasses…"); log = harnessLog; log.removeAllViews();
+        work.execute(() -> {
+            final String base = addr();
+            if (!signedIn(base)) { tv.note("Not signed in: Harness → Fix"); return; }
+            final Runnable verify = () -> work.execute(() -> { boolean ok = listening(base, 10); tv.moved("self"); tv.note(ok ? "Screen reset ✓  (back on this PC's harness)" : "Reset done, but the page is not listening: Harness → Fix"); if (ok) mouse.show(); });
+            if (adb.connected() || adb.connect() == null) {
+                if (phone.glasses() == null) { tv.note("The glasses are not plugged in"); return; }
+                ui.post(() -> { after = verify; withPin(pin -> worker("onescreen", base, pin)); });
+                return;
+            }
+            final int id = glassesDisplay(); if (id < 0) { tv.note("The glasses are not plugged in"); return; }
+            final String pin = mintPin(base); phone.pin = pin.length() == 6 ? pin : ""; final String url = phone.studio(base);
+            ui.post(() -> { try {
+                Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).setPackage(Phone.CHROME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+                startActivity(i, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(id).toBundle());
+            } catch (Throwable e) { tv.note("Android refused to open Chrome on the glasses"); } });
+            verify.run();
+        });
+    }
     void finishHarness(boolean ok) {
         if (ok && adb.connected() && phone.panels().isEmpty() && phone.hdmiId() >= 0) { mouse.show(); line("ok", "Mouse: its pointer is connected to the glasses"); }
         line("info", ok ? "Connected. What you press on the Remote happens in the glasses." : "Not complete: see the red line above.");
