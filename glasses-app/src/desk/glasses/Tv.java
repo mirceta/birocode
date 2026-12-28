@@ -98,12 +98,16 @@ final class Tv {
     void listen() {
         try {
             if (sr == null) {
-                sr = android.speech.SpeechRecognizer.createSpeechRecognizer(a);
+                // Google's speech service by name: the phone's default on this Honor is the on-device one, which has no language
+                // pack for the phone's locale (en-SI) and fails at once (seen 28 Dec: "Failed to get language pack ... error 12")
+                android.content.ComponentName g = new android.content.ComponentName("com.google.android.tts", "com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService");
+                boolean has = false; try { a.getPackageManager().getServiceInfo(g, 0); has = true; } catch (Exception ignored) { }
+                sr = has ? android.speech.SpeechRecognizer.createSpeechRecognizer(a, g) : android.speech.SpeechRecognizer.createSpeechRecognizer(a);
                 sr.setRecognitionListener(new android.speech.RecognitionListener() {
                     String first(android.os.Bundle b) { java.util.ArrayList<String> r = b == null ? null : b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION); return r == null || r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim(); }
                     public void onPartialResults(android.os.Bundle b) { String p = first(b); if (!settled && !p.isEmpty()) msgBanner(holding ? "LISTENING" : "ONE MOMENT", holding ? "Speak…" : "…", (said.length() > 0 ? said + " " : "") + p, holding ? "release the button when you are done" : ""); }
                     public void onResults(android.os.Bundle b) { String t = first(b); if (!t.isEmpty()) { if (said.length() > 0) said.append(' '); said.append(t); } if (holding) listen(); else settle(); }   // a pause ends one stretch: while the button is held the next one starts
-                    public void onError(int err) { if (holding) a.ui.postDelayed(() -> { if (holding) listen(); }, 300); else settle(); }
+                    public void onError(int err) { android.util.Log.i("GlassesDesk", "tv: recogniser error " + err); if (holding) a.ui.postDelayed(() -> { if (holding) listen(); }, 300); else settle(); }
                     public void onReadyForSpeech(android.os.Bundle b) { } public void onBeginningOfSpeech() { } public void onRmsChanged(float v) { } public void onBufferReceived(byte[] b) { } public void onEndOfSpeech() { } public void onEvent(int t, android.os.Bundle b) { }
                 });
             }
