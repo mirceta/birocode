@@ -166,7 +166,7 @@ public class MainActivity extends Activity {
         all.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         // One swiping surface, always in the same place on every tab, big enough to hit without looking:
         // up = Remote <-> Mouse (from One / Two: to the Remote); sideways = the Remote's previous / next slide.
-        swipeBar = text("", 12, BLUE, true); swipeBar.setGravity(Gravity.CENTER); swipeBar.setBackground(box(PANEL, LINE, 0));
+        swipeBar = text("", 14, BLUE, true); swipeBar.setGravity(Gravity.CENTER); swipeBar.setBackground(box(PANEL, LINE, 0));
         swipeBar.setOnTouchListener(new View.OnTouchListener() { float x0, y0; public boolean onTouch(View v, android.view.MotionEvent e) {
             if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) { x0 = e.getRawX(); y0 = e.getRawY(); }
             else if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
@@ -175,7 +175,7 @@ public class MainActivity extends Activity {
                 else if (Math.abs(dx) > dp(36) && Math.abs(dx) > Math.abs(dy)) { if (cur != 0) tab(0); else web.evaluateJavascript("window.__remoteSlide && window.__remoteSlide(" + (dx < 0 ? 1 : -1) + ")", null); }
             }
             return true; } });
-        all.addView(swipeBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(75)));
+        all.addView(swipeBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)));
         setContentView(all);
         tab(prefs.getInt("tab", 0) == 2 ? 0 : prefs.getInt("tab", 0));
     }
