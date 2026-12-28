@@ -51,7 +51,13 @@ final class Tv {
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(52)); hl.setMargins(a.dp(3), a.dp(6), a.dp(3), 0); root.addView(two, hl);
         // where the app's swipe bar sits on the other tabs: on this one, write to the agent that is showing. Dictate or type, then Send.
         LinearLayout comp = new LinearLayout(a); comp.setOrientation(LinearLayout.HORIZONTAL); comp.setGravity(Gravity.CENTER_VERTICAL); comp.setBackground(a.box(MainActivity.PANEL, MainActivity.LINE, 14)); comp.setPadding(a.dp(6), a.dp(4), a.dp(6), a.dp(4));
-        android.widget.Button mic = a.button("🎤", 0xFF6D28D9, v -> a.tvDictate()); mic.setTextSize(24);
+        // the microphone: HOLD it and talk, release, and what was said stands in the middle of the glasses; then a swipe on
+        // this bar decides (right = send, left = cancel, up = keep in the stash). Nothing here needs the eyes on the phone.
+        android.widget.Button mic = a.button("🎤", 0xFF6D28D9, null); mic.setTextSize(24);
+        mic.setOnTouchListener((v, e) -> {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { v.setBackground(a.box(0xFFD9365A, 0, 12)); talkStart(); }
+            else if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) { v.setBackground(a.box(0xFF6D28D9, 0, 12)); talkEnd(); }
+            return true; });
         comp.addView(mic, new LinearLayout.LayoutParams(a.dp(64), ViewGroup.LayoutParams.MATCH_PARENT));
         box = new android.widget.EditText(a); box.setHint("Message the agent…"); box.setHintTextColor(MainActivity.MUT); box.setTextColor(MainActivity.TX); box.setTextSize(16); box.setMaxLines(4); box.setGravity(Gravity.TOP | Gravity.START); box.setBackground(null);
         // a tap calls the keyboard up (a dictation app such as Wispr Flow shows its button only with it), but the layout does not
@@ -60,15 +66,80 @@ final class Tv {
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1); bl.setMargins(a.dp(6), 0, a.dp(6), 0); comp.addView(box, bl);
         // the flag, as beside the desktop's chat box: the text is kept in that agent's stash instead of being sent, for an idea
         // that comes while a prompt is still running. From there it is sent later, or a queue loop works through it.
-        android.widget.Button flag = a.button("⚑", 0xFFB7791F, v -> stash()); flag.setTextSize(22);
+        flag = a.button("⚑", 0xFFB7791F, v -> stash()); flag.setTextSize(22);
         LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(a.dp(54), ViewGroup.LayoutParams.MATCH_PARENT); fl.setMargins(0, 0, a.dp(6), 0); comp.addView(flag, fl);
         sendBtn = a.button("Send", 0xFF238636, v -> send()); sendBtn.setTextSize(17);
         comp.addView(sendBtn, new LinearLayout.LayoutParams(a.dp(74), ViewGroup.LayoutParams.MATCH_PARENT));
+        // while a spoken message waits for its decision, the box and its buttons give way to one wide swipe area
+        swipePad = a.text("", 15, 0xFFFFFFFF, true); swipePad.setGravity(Gravity.CENTER); swipePad.setMaxLines(3); swipePad.setBackground(a.box(0xFF3B2A6E, 0xFF8B5CF6, 12)); swipePad.setVisibility(View.GONE);
+        swipePad.setOnTouchListener(new View.OnTouchListener() { float x0, y0; public boolean onTouch(View v, MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { x0 = e.getRawX(); y0 = e.getRawY(); }
+            else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
+                float dx = e.getRawX() - x0, dy = e.getRawY() - y0;
+                if (dx > a.dp(40) && Math.abs(dx) > Math.abs(dy)) decide(1); else if (dx < -a.dp(40) && Math.abs(dx) > Math.abs(dy)) decide(-1); else if (dy < -a.dp(40)) decide(0);
+            }
+            return true; } });
+        LinearLayout.LayoutParams pl2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1); pl2.setMargins(a.dp(6), 0, 0, 0); comp.addView(swipePad, pl2);
         bar = comp;
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(124)); cl.setMargins(0, a.dp(6), 0, 0); root.addView(comp, cl);
         return root;
     }
-    android.widget.EditText box; android.widget.Button sendBtn;
+    android.widget.EditText box; android.widget.Button sendBtn, flag; TextView swipePad;
+
+    // ---- hold to talk: the phone's own recogniser, no dialog. (The engine is one method, listen(): another one can take its place.) ----
+    android.speech.SpeechRecognizer sr; boolean holding, settled; final StringBuilder said = new StringBuilder(); String draft;
+    String who() { return ai >= 0 && ai < agents.size() ? agents.get(ai)[1] : "the agent"; }
+    void talkStart() {
+        if (a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) { a.requestPermissions(new String[] { android.Manifest.permission.RECORD_AUDIO }, 11); note("Allow the microphone, then hold the button again"); return; }
+        holding = true; settled = false; said.setLength(0); draft = null;
+        msgBanner("LISTENING", "Speak…", "", "release the button when you are done");
+        listen();
+    }
+    void listen() {
+        try {
+            if (sr == null) {
+                sr = android.speech.SpeechRecognizer.createSpeechRecognizer(a);
+                sr.setRecognitionListener(new android.speech.RecognitionListener() {
+                    String first(android.os.Bundle b) { java.util.ArrayList<String> r = b == null ? null : b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION); return r == null || r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim(); }
+                    public void onPartialResults(android.os.Bundle b) { String p = first(b); if (!settled && !p.isEmpty()) msgBanner(holding ? "LISTENING" : "ONE MOMENT", holding ? "Speak…" : "…", (said.length() > 0 ? said + " " : "") + p, holding ? "release the button when you are done" : ""); }
+                    public void onResults(android.os.Bundle b) { String t = first(b); if (!t.isEmpty()) { if (said.length() > 0) said.append(' '); said.append(t); } if (holding) listen(); else settle(); }   // a pause ends one stretch: while the button is held the next one starts
+                    public void onError(int err) { if (holding) a.ui.postDelayed(() -> { if (holding) listen(); }, 300); else settle(); }
+                    public void onReadyForSpeech(android.os.Bundle b) { } public void onBeginningOfSpeech() { } public void onRmsChanged(float v) { } public void onBufferReceived(byte[] b) { } public void onEndOfSpeech() { } public void onEvent(int t, android.os.Bundle b) { }
+                });
+            }
+            android.content.Intent i = new android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM); i.putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true); i.putExtra(android.speech.RecognizerIntent.EXTRA_CALLING_PACKAGE, a.getPackageName());
+            sr.startListening(i);
+        } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv listen", e); holding = false; msgBanner("NO MICROPHONE", "Speech is not available", String.valueOf(e.getMessage()), ""); a.ui.postDelayed(hide, 2500); }
+    }
+    void talkEnd() {
+        if (!holding) return; holding = false;
+        try { if (sr != null) sr.stopListening(); } catch (Throwable ignored) { }
+        a.ui.postDelayed(this::settle, 3500);      // should the recogniser never answer
+    }
+    /** The talking is over: what was heard waits, shown in the glasses, for the swipe that decides. */
+    void settle() {
+        if (settled || holding) return; settled = true;
+        draft = said.toString().trim();
+        if (draft.isEmpty()) { draft = null; padOff(); msgBanner("NOTHING HEARD", "Hold the button and speak", "", ""); a.ui.removeCallbacks(hide); a.ui.postDelayed(hide, 2200); return; }
+        swipePad.setText("→ send     ← cancel     ↑ keep ⚑"); swipePad.setVisibility(View.VISIBLE); box.setVisibility(View.GONE); flag.setVisibility(View.GONE); sendBtn.setVisibility(View.GONE);
+        msgBanner("MESSAGE TO " + who().toUpperCase(), "Send?", draft, "swipe right: send   ·   left: cancel   ·   up: keep ⚑   ·   hold the mic: say it again");
+    }
+    void padOff() { swipePad.setVisibility(View.GONE); box.setVisibility(View.VISIBLE); flag.setVisibility(View.VISIBLE); sendBtn.setVisibility(View.VISIBLE); }
+    /** 1 = send, -1 = cancel, 0 = keep in the agent's stash. */
+    void decide(int what) {
+        final String d = draft; draft = null; padOff(); if (d == null) return;
+        if (what < 0) { msgBanner("CANCELLED", "Not sent", "", ""); }
+        else { box.setText(d); if (what > 0) { send(); msgBanner("SENT", "To " + who(), d, ""); } else { stash(); msgBanner("KEPT ⚑", "In " + who() + "'s stash", d, ""); } }
+        a.ui.removeCallbacks(hide); a.ui.postDelayed(hide, 1800);
+    }
+    /** The channel banner used as a message board: a heading, one large line, a block of text, a hint. */
+    void msgBanner(String kind, String name, String info, String pos) {
+        List<String[]> one = new ArrayList<>(); one.add(new String[] { "", name }); banner(one, 0, true, false);
+        if (bn == null) return;
+        bnKind.setText(kind); bnPrev.setText(""); bnNext.setText(""); bnInfo.setText(info); bnInfo.setVisibility(info.isEmpty() ? View.GONE : View.VISIBLE); bnPos.setText(pos);
+        a.ui.removeCallbacks(hide);
+    }
     LinearLayout bar;
     /** The message bar rides on top of the keyboard while it is up; nothing else on the tab moves. */
     void lift(int px) { if (bar != null) { bar.setTranslationY(-px); bar.setElevation(px > 0 ? a.dp(10) : 0); } }

@@ -239,7 +239,7 @@ public class MainActivity extends Activity {
             String err = adb.connected() ? null : adb.connect();
             if (err != null) { check(c, "fail", "This app can reach the phone's controls", err); show(c, null); return; }
             check(c, "ok", "This app can reach the phone's controls", "connected");
-            if (!granted) { granted = true; adb.sh("pm grant desk.glasses android.permission.POST_NOTIFICATIONS; appops set desk.glasses REQUEST_INSTALL_PACKAGES allow", 8000); }
+            if (!granted) { granted = true; adb.sh("pm grant desk.glasses android.permission.RECORD_AUDIO; pm grant desk.glasses android.permission.POST_NOTIFICATIONS; appops set desk.glasses REQUEST_INSTALL_PACKAGES allow", 8000); }
             int bat = phone.battery(); check(c, bat < 20 ? "fail" : bat < 40 ? "warn" : "ok", "Battery", bat + " %" + (bat < 40 ? " — the glasses draw from the phone" : ""));
             Phone.Disp g = phone.glasses();
             if (g == null) check(c, "warn", "Glasses", "not plugged in");
