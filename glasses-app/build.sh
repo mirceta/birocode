@@ -5,7 +5,8 @@ cd "$(dirname "$0")"
 SDK="${ANDROID_SDK_ROOT:-$LOCALAPPDATA/Android/Sdk}"; BT="$SDK/build-tools/34.0.0"; JAR="$SDK/platforms/android-34/android.jar"
 JDK="${JAVA17_HOME:-/c/Program Files/Java/jdk-17}"
 rm -rf build; mkdir -p build/classes build/dex
-"$BT/aapt2" link -o build/base.apk --manifest AndroidManifest.xml -I "$JAR" --min-sdk-version 26 --target-sdk-version 33
+"$BT/aapt2" compile --dir res -o build/res.zip
+"$BT/aapt2" link -o build/base.apk --manifest AndroidManifest.xml -I "$JAR" build/res.zip --min-sdk-version 26 --target-sdk-version 33
 "$JDK/bin/javac" -encoding UTF-8 -Xlint:-options -source 11 -target 11 -cp "$JAR" -d build/classes $(find src -name '*.java')
 "$BT/d8.bat" --min-api 26 --lib "$JAR" --output build/dex $(find build/classes -name '*.class') 2>&1 | grep -v "^Warning" || true
 cp build/base.apk build/unsigned.apk; (cd build/dex && "$JDK/bin/jar" uf ../unsigned.apk classes.dex)

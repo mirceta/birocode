@@ -41,7 +41,8 @@ final class Mouse {
     View build() {
         LinearLayout root = new LinearLayout(a); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(a.dp(12), a.dp(4), a.dp(12), a.dp(14)); root.setBackgroundColor(MainActivity.BG);
 
-        status = a.text("Open this tab with the glasses showing one screen.", 13, MainActivity.MUT, false); status.setPadding(a.dp(2), 0, 0, a.dp(6)); root.addView(status);
+        status = a.text("Open this tab with the glasses showing one screen.", 13, MainActivity.MUT, false); status.setPadding(a.dp(2), 0, 0, a.dp(6));
+        status.setOnLongClickListener(v -> { forceTouch = !forceTouch; touch = false; io.execute(() -> { try { if (sock != null) sock.close(); } catch (Exception ignored) { } out = null; ensure(); }); return true; }); root.addView(status);   // long press: rehearse the after-a-phone-restart mode
         Pad pad = new Pad(a); pad.setBackground(a.box(MainActivity.PANEL, MainActivity.LINE, 16));
         root.addView(pad, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         TextView hint = a.text("Drag = move   ·   tap = click   ·   two fingers = scroll", 12, MainActivity.MUT, false); hint.setGravity(Gravity.CENTER); hint.setPadding(0, a.dp(4), 0, a.dp(2)); root.addView(hint);
@@ -78,10 +79,29 @@ final class Mouse {
 
     /** Called when the tab is shown: start the helper, connect, put the pointer's picture on the glasses. */
     void show() { io.execute(this::ensure); }
+    /** Touch mode: no hold on the phone (after a restart), the gestures go through the accessibility service. */
+    volatile boolean touch, forceTouch; float dragX, dragY; float wheelPx; final Runnable flushWheel = () -> { final float d = Math.max(-600, Math.min(600, wheelPx)); wheelPx = 0; final Touch t = Touch.on; if (t != null && d != 0) t.stroke(display, x, y, x, Math.max(0, Math.min(H - 1, y + d)), 160); };
+    static final String TOUCH_ID = "desk.glasses/desk.glasses.Touch";
     void ensure() {
         try {
-            if (out != null) return;
-            if (!a.adb.connected() && a.adb.connect() != null) { say("This app cannot reach the phone's controls: " + a.adb.state); return; }
+            if (out != null || touch) return;
+            final boolean hold = !forceTouch && (a.adb.connected() || a.adb.connect() == null);
+            if (!hold) {
+                if (Touch.on == null) {
+                    say("The Mouse needs one switch after a phone restart: Settings → Accessibility → Glasses Desk mouse → on. That screen is opening.");
+                    a.ui.post(() -> { try { a.startActivity(new android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception ignored) { } }); return;
+                }
+                int id = a.glassesDisplay(); if (id < 0) { say("The glasses are not plugged in."); return; }
+                display = id;
+                Display d = a.getSystemService(DisplayManager.class).getDisplay(id); if (d != null) { W = d.getMode().getPhysicalWidth(); H = d.getMode().getPhysicalHeight(); }
+                x = Math.min(x, W - 1); y = Math.min(y, H - 1); touch = true;
+                a.ui.post(this::overlay);
+                say("Pointer on the glasses, touch mode (" + W + "×" + H + "): tap, hold-drag, scroll. Typing and Back need the PC's cable once.");
+                return;
+            }
+            // while this app has its hold on the phone, it also arms the touch service, so the Mouse survives the next restart
+            String acc = a.adb.sh("settings get secure enabled_accessibility_services", 8000).trim();
+            if (!acc.contains(TOUCH_ID)) a.adb.sh("settings put secure enabled_accessibility_services '" + (acc.isEmpty() || acc.equals("null") ? "" : acc + ":") + TOUCH_ID + "'; settings put secure accessibility_enabled 1", 8000);
             int id = a.phone.hdmiId(); if (id < 0) { say("The glasses are not plugged in."); return; }
             if (!a.phone.panels().isEmpty()) { say("pocket-xr's Space is open in the glasses. Press Show on the One tab (or Fix on the Harness tab) first."); return; }
             display = id;
@@ -100,19 +120,35 @@ final class Mouse {
     }
     void send(String line) {
         io.execute(() -> {
+            if (out == null && !touch) ensure();
+            if (touch) { gesture(line); return; }
             try { if (out == null) ensure(); if (out == null) return; out.write((line + "\n").getBytes(StandardCharsets.US_ASCII)); out.flush(); }
             catch (Exception e) { out = null; try { sock.close(); } catch (Exception ignored) { } }
         });
+    }
+
+    /** The same one-line events the pointer helper takes, done as finger gestures (there is no hover in touch mode). */
+    void gesture(String line) {
+        final Touch t = Touch.on; if (t == null) { touch = false; say("The touch service was switched off: Settings → Accessibility → Glasses Desk mouse."); return; }
+        String[] p = line.split(" "); if (p.length < 3) return; float px = Float.parseFloat(p[1]), py = Float.parseFloat(p[2]);
+        switch (p[0]) {
+            case "c": t.stroke(display, px, py, px, py, 60); break;
+            case "r": t.stroke(display, px, py, px, py, 750); break;
+            case "d": dragX = px; dragY = py; break;
+            case "u": t.stroke(display, dragX, dragY, px, py, 450); break;
+            case "s": wheelPx += (p.length > 3 ? Float.parseFloat(p[3]) : 1f) * 70f; a.ui.removeCallbacks(flushWheel); a.ui.postDelayed(flushWheel, 110); break;
+        }
     }
 
     void overlay() {
         try {
             if (cursor != null) { try { wm.removeView(cursor); } catch (Exception ignored) { } cursor = null; }
             Display d = a.getSystemService(DisplayManager.class).getDisplay(display); if (d == null) { say("Android gives this app no handle on the glasses' display."); return; }
-            Context c = a.createDisplayContext(d); if (Build.VERSION.SDK_INT >= 30) c = c.createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null);
+            final int type = touch && Touch.on != null ? WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY : WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+            Context c = (touch && Touch.on != null ? (Context) Touch.on : a).createDisplayContext(d); if (Build.VERSION.SDK_INT >= 30) c = c.createWindowContext(type, null);
             wm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
             cursor = new Arrow(c);
-            lp = new WindowManager.LayoutParams(34, 34, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            lp = new WindowManager.LayoutParams(34, 34, type,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.TOP | Gravity.LEFT; place();
             wm.addView(cursor, lp);
