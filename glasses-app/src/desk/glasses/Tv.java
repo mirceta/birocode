@@ -125,7 +125,8 @@ final class Tv {
     void applyMode(String[] was) {
         if (mode < 0) mode = a.prefs.getInt("tvMode", 0);
         agents.clear();
-        for (String[] x : allAgents) if (mode == 0 || (mode == 1 ? working : recurring).contains(key(x[3], x[0]))) agents.add(x);
+        if (mode > 0 && pageMode == mode && !pageRows.isEmpty()) agents.addAll(pageRows);   // exactly the rows the banner shows, in its order
+        else for (String[] x : allAgents) if (mode == 0 || (mode == 1 ? working : recurring).contains(key(x[3], x[0]))) agents.add(x);
         ai = -1; if (was != null) for (int i = 0; i < agents.size(); i++) if (agents.get(i)[0].equals(was[0]) && agents.get(i)[3].equals(was[3])) ai = i;
         agentLbl.setText(ai >= 0 ? "⌃\n" + agents.get(ai)[1] + "\n⌄" : "⌃\n" + MODES[mode] + " (" + agents.size() + ")\n⌄");
         if (ai >= 0) box.setHint("Message " + agents.get(ai)[1] + "…");
@@ -140,6 +141,7 @@ final class Tv {
         banner(ms, mode, true, false);
         if (bn != null) { bnKind.setText("AGENT CHANNELS: WHICH AGENTS"); bnPos.setText(agents.size() + (agents.size() == 1 ? " agent" : " agents") + (agents.isEmpty() ? "   ·   none right now" : "")); }
         a.ui.removeCallbacks(hide); a.ui.postDelayed(hide, 2500);
+        final android.webkit.WebView keep = bw; if (keep != null) keep.setAlpha(0f); ensureRows();   // the rows page for the new mode loads behind the announcement
     }
     final Runnable hide = () -> { if (!this.pending) hideBanner(); };
     void goHome() {
@@ -165,7 +167,7 @@ final class Tv {
     }
 
     /** Called when the tab is shown: the pointer, and the two lists (kept for a minute). */
-    void show() { a.mouse.show(); if (System.currentTimeMillis() - loadedAt > 60000) a.work.execute(this::load); }
+    void show() { a.mouse.show(); a.ui.post(this::ensureRows); if (System.currentTimeMillis() - loadedAt > 60000) a.work.execute(this::load); }
     void load() {
         try {
             final String base = a.addr();
@@ -241,7 +243,7 @@ final class Tv {
         if (isAgents) ai = i; else vi = i;
         final String[] it = list.get(i);
         (isAgents ? agentLbl : viewLbl).setText("⌃\n" + it[1] + "\n⌄"); if (isAgents) box.setHint("Message " + it[1] + "…");
-        banner(list, i, isAgents, i == pendFrom);
+        if (isAgents && mode > 0 && pageMode == mode && bw != null && it.length > 5) showRows(it[5]); else banner(list, i, isAgents, i == pendFrom);
         a.ui.removeCallbacks(commit); a.ui.postDelayed(commit, WAIT_MS);
     }
     /** Opens what the choice stands on, now. Back where it started: nothing is opened. */
@@ -294,7 +296,7 @@ final class Tv {
     void banner(List<String[]> list, int i, boolean isAgents, boolean back) {
         try {
             final int id = a.glassesDisplay(); if (id < 0) return;
-            if (bn != null && id != bnDisplay) hideBanner();
+            if (bn != null && id != bnDisplay) hideText();
             if (bn == null) {
                 android.view.Display d = a.getSystemService(android.hardware.display.DisplayManager.class).getDisplay(id); if (d == null) return;
                 final boolean acc = Touch.on != null; final int type = acc ? android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY : android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
@@ -332,5 +334,50 @@ final class Tv {
         } catch (Throwable e) { android.util.Log.e("GlassesDesk", "banner", e); }
     }
     TextView line(android.content.Context c, float px, int color, boolean bold) { TextView t = new TextView(c); t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px); t.setTextColor(color); t.setGravity(Gravity.CENTER); t.setMaxLines(1); if (bold) t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); t.setPadding(0, Math.round(px / 6), 0, Math.round(px / 6)); return t; }
-    void hideBanner() { final View v = bn; final android.view.WindowManager w = bwm; bn = null; if (v != null && w != null) try { w.removeView(v); } catch (Exception ignored) { } }
+    // ---- the channel banner in the two Babysitter modes: the dashboard's own rows (its ?banner= page), laid over the glasses.
+    // Loaded once per mode and kept hidden; a swipe only tells it which row is picked, so it is instant.
+    android.webkit.WebView bw; android.view.WindowManager bww; int bwDisplay = -1, pageMode = 0; final List<String[]> pageRows = new ArrayList<>();
+    void ensureRows() {
+        try {
+            final int id = a.glassesDisplay();
+            if (mode <= 0 || id < 0) { dropRows(); return; }
+            if (bw != null && id == bwDisplay && pageMode == mode) return;
+            dropRows();
+            android.view.Display d = a.getSystemService(android.hardware.display.DisplayManager.class).getDisplay(id); if (d == null) return;
+            final boolean acc = Touch.on != null; final int type = acc ? android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY : android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+            android.content.Context c = (acc ? (android.content.Context) Touch.on : a).createDisplayContext(d); if (android.os.Build.VERSION.SDK_INT >= 30) c = c.createWindowContext(type, null);
+            bw = new android.webkit.WebView(c); bw.setBackgroundColor(0); bw.getSettings().setJavaScriptEnabled(true); bw.getSettings().setDomStorageEnabled(true); bw.setAlpha(0f);
+            bw.setWebViewClient(new android.webkit.WebViewClient());
+            android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(Math.round(d.getMode().getPhysicalWidth() * 0.9f), Math.round(d.getMode().getPhysicalHeight() * 0.74f), type,
+                android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | android.view.WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, android.graphics.PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.CENTER;
+            bww = (android.view.WindowManager) c.getSystemService(android.content.Context.WINDOW_SERVICE); bww.addView(bw, lp); bwDisplay = id; pageMode = mode; pageRows.clear();
+            bw.loadUrl(a.addr() + "/api/localview/" + MainActivity.REPO + "/app/events-feed/manage/index.html?tab=babysitter&banner=" + (mode == 1 ? "working" : "recurring"));
+            a.ui.removeCallbacks(readRows); a.ui.postDelayed(readRows, 2500);
+        } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv rows", e); dropRows(); }
+    }
+    void dropRows() { final android.webkit.WebView v = bw; final android.view.WindowManager w = bww; bw = null; pageRows.clear(); a.ui.removeCallbacks(readRows); if (v != null && w != null) try { w.removeView(v); v.destroy(); } catch (Exception ignored) { } }
+    /** Asks the page which rows it shows (and again from time to time: the Babysitter's list moves). */
+    final Runnable readRows = new Runnable() { public void run() {
+        final android.webkit.WebView v = bw; if (v == null) return; final int forMode = pageMode;
+        v.evaluateJavascript("window.__bannerKeys ? window.__bannerKeys() : ''", r -> {
+            try {
+                Object o = new org.json.JSONTokener(r == null ? "\"\"" : r).nextValue(); String js = o instanceof String ? (String) o : "";
+                if (!js.isEmpty() && forMode == pageMode && bw == v) {
+                    org.json.JSONArray arr = new org.json.JSONArray(js); List<String[]> rows = new ArrayList<>();
+                    for (int i = 0; i < arr.length(); i++) {
+                        org.json.JSONObject x = arr.getJSONObject(i); String src = x.optString("sourceId"); if (src.isEmpty()) src = "self"; String repo = x.optString("repoId");
+                        String[] known = null; for (String[] g : allAgents) if (g[0].equals(repo) && g[3].equals(src)) known = g;
+                        rows.add(new String[] { repo, known != null ? known[1] : x.optString("name", repo) + ("self".equals(src) ? "" : "  @ " + x.optString("machine", src)), known != null ? known[2] : "", src, known != null ? known[4] : "", x.optString("key") });
+                    }
+                    boolean changed = rows.size() != pageRows.size(); for (int i = 0; !changed && i < rows.size(); i++) changed = !rows.get(i)[5].equals(pageRows.get(i)[5]);
+                    if (changed && !pending) { final String[] was = ai >= 0 && ai < agents.size() ? agents.get(ai) : null; pageRows.clear(); pageRows.addAll(rows); applyMode(was); }
+                }
+            } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv rows read", e); }
+            a.ui.postDelayed(this, pageRows.isEmpty() ? 2500 : 20000);
+        });
+    } };
+    void showRows(String key) { final android.webkit.WebView v = bw; if (v == null) return; hideText(); v.evaluateJavascript("window.__bannerSelect && window.__bannerSelect(" + org.json.JSONObject.quote(key) + ")", null); v.setAlpha(1f); }
+    void hideBanner() { hideText(); final android.webkit.WebView v = bw; if (v != null) v.setAlpha(0f); }
+    void hideText() { final View v = bn; final android.view.WindowManager w = bwm; bn = null; if (v != null && w != null) try { w.removeView(v); } catch (Exception ignored) { } }
 }

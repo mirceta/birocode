@@ -427,6 +427,8 @@ export default function ManageApp() {
         : <iframe className="mg__events" title={t('manage.events')} src="../index.html" />
   );
 
+  // ?banner=…: nothing of the dashboard but the Babysitter's rows (the channel banner the Android app shows in the glasses)
+  if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('banner')) return <BabysitterTab />;
   return (
     <div className={`mg${panes ? ' mg--panes' : ''}${dragging ? ' mg--dragging' : ''}`}>
       <header className="mg__head">

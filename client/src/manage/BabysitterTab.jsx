@@ -21,7 +21,7 @@ const REC_MIN = 140;        // the recurring section never shrinks below this (t
 const REC_BOTTOM_GAP = 12;
 const clampSplit = (n) => Math.max(100, Math.min(3000, Math.round(n || SPLIT_DEFAULT)));
 
-function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark, recurring, history }) {
+function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark, recurring, history, picked = false, listRecurring = false }) {
   const guard = recurring.length > 0;
   const guardWords = guard ? `This agent looks after ${recurring.length === 1 ? 'a recurring task' : `${recurring.length} recurring tasks`}: ${recurring.join(', ')}. Think twice before giving it feature work.` : '';
   const [tone, word, meaning] = stateOf(r.state);
@@ -29,9 +29,10 @@ function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark, re
   const asleep = isAsleep(r.state) && r.since;
   return (
     <>
-      <tr className={`bs__row${open ? ' bs__row--open' : ''}${guard ? ' bs__row--recurring' : ''}${cards.length ? ' bs__row--carded' : ' bs__row--nocards'}`} onClick={onToggle} data-bs-row={r.state} data-bs-recurring={recurring.length} title={guard ? guardWords : undefined}>
+      <tr className={`bs__row${open ? ' bs__row--open' : ''}${guard ? ' bs__row--recurring' : ''}${cards.length ? ' bs__row--carded' : ' bs__row--nocards'}${picked ? ' bs__row--picked' : ''}`} onClick={onToggle} data-bs-row={r.state} data-bs-key={rowKey(r)} data-bs-recurring={recurring.length} title={guard ? guardWords : undefined}>
         <td className="bs__cards" data-bs-cards={cards.length}>
-          {cards.length === 0 && <small>none</small>}
+          {listRecurring && recurring.map((title, i) => <span key={`rc${i}`} className="bs__rec">↻ {title}</span>)}
+          {cards.length === 0 && !(listRecurring && recurring.length) && <small>none</small>}
           {cards.slice(0, open ? cards.length : 3).map((c) => (
             <span key={c.id} className={`bs__card bs__card--${c.status}`} title={`${c.ref} · ${c.column}${c.boss ? ' · boss leg' : ''}${c.needsHuman ? ' · needs a human' : ''}\n${c.title}`}>
               <i>{c.column}</i>{c.boss ? '★ ' : ''}{c.needsHuman ? '🆘 ' : ''}{c.title}
@@ -89,6 +90,8 @@ export default function BabysitterTab() {
   const [open, setOpen] = useState(null);
   const [now, setNow] = useState(Date.now());
   const [showIdle, setShowIdle] = useState(false);
+  const banner = useMemo(() => { try { return new URLSearchParams(window.location.search).get('banner'); } catch { return null; } }, []);
+  const [picked, setPicked] = useState(null);
 
   const load = useCallback(() => apiGet('/babysitter').then((d) => { setData(d); setError(null); }).catch((e) => setError(e?.message || 'could not load')), []);
   // The fleet snapshot: addresses for open-in-a-tab, and each agent's LIVE state for the same dot the
@@ -215,7 +218,36 @@ export default function BabysitterTab() {
   const s = useMemo(() => summary(agentRows(report?.rows), now), [report, now]);
   const offMachines = (report?.machines || []).filter((m) => m.status !== 'ok');
 
+  // The channel banner (openspec remote-slides; the Android app Glasses Desk puts this page over the screen in the glasses while
+  // the user surfs agents): `?banner=working|recurring` draws ONLY the rows — the agents with an open card, or the ones
+  // that look after a recurring task — 50 % larger, and the app says which row is picked. `__bannerKeys()` hands the app
+  // the rows in the order shown, so what is surfed and what is seen are the same list.
+  const bannerRows = banner ? all.filter((r) => (banner === 'recurring' ? recurringOf(recurringMap, r).length > 0 : cardsOf(cardMap, r).length > 0)) : null;
+  useEffect(() => {
+    if (!banner) return undefined;
+    window.__bannerKeys = () => JSON.stringify((bannerRows || []).map((r) => ({ key: rowKey(r), sourceId: r.sourceId, repoId: r.repoId, name: r.name, machine: r.machine })));
+    window.__bannerSelect = (k) => setPicked(k || null);
+    return () => { delete window.__bannerKeys; delete window.__bannerSelect; };
+  });
+  useEffect(() => {
+    if (!banner || !picked) return;
+    const el = [...document.querySelectorAll('[data-bs-key]')].find((x) => x.getAttribute('data-bs-key') === picked);
+    el?.scrollIntoView({ block: 'center' });
+  }, [banner, picked, bannerRows?.length]);
+
   if (!data && !error) return <div className="bs bs--empty">loading…</div>;
+  if (banner) return (
+    <div className="bs bs--banner" data-babysitter-banner={banner}>
+      <div className="bs__bannerhead">{banner === 'recurring' ? 'Agents with a recurring task' : 'Agents with work on the board'} · {bannerRows.length}</div>
+      <table className="bs__table">
+        <thead><tr><th>{banner === 'recurring' ? 'Recurring tasks · cards' : 'Kanban cards'}</th><th>Agent · state</th><th>Going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th></tr></thead>
+        <tbody>
+          {bannerRows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={false} onToggle={() => {}} onOpenAgent={() => {}} cards={cardsOf(cardMap, r)} live={liveByKey[rowKey(r)] || null} color={colorOf(r)} mark={markOf(r)} recurring={recurringOf(recurringMap, r)} history={null} picked={picked === rowKey(r)} listRecurring={banner === 'recurring'} />)}
+          {bannerRows.length === 0 && <tr><td colSpan={6} className="bs__dim">No agents in this list right now.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+  );
   return (
     <div className="bs" data-babysitter>
       <div className="bs__bar-top">
