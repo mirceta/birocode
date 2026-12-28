@@ -90,7 +90,8 @@ final class Tv {
     void goHome() {
         int k = -1; for (int i = 0; i < agents.size(); i++) if (MainActivity.REPO.equals(agents.get(i)[0])) k = i;
         if (k < 0) { agentLbl.setText("⌃\nClaude Web\n⌄"); a.work.execute(() -> { load(); a.command(a.addr(), "open-agent", "{\"repoId\":\"" + MainActivity.REPO + "\"}"); }); return; }
-        ai = k - 1; step(agents, true, 1);   // the same act as swiping onto it
+        if (pending) { pending = false; a.ui.removeCallbacks(commit); hideBanner(); }
+        ai = k - 1; step(agents, true, 1); commitNow();   // straight there: nothing to choose, so no waiting
     }
     TextView strip(LinearLayout root, int color, String label, Swipe s) {
         final TextView t = a.text("⌃\n" + label + "\n⌄", 16, 0xFFFFFFFF, true); t.setGravity(Gravity.CENTER); t.setMaxLines(6); t.setPadding(a.dp(6), 0, a.dp(6), 0); t.setBackground(a.box(color, 0, 16));
@@ -99,7 +100,8 @@ final class Tv {
             else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
                 float dy = e.getY() - y0;
                 if (Math.abs(dy) > a.dp(28)) s.go(dy < 0 ? 1 : -1);                         // swipe up = the next one, down = the one before
-                else s.go(e.getY() < v.getHeight() / 2f ? 1 : -1);                           // a tap: upper half next, lower half previous
+                else if (pending) commitNow();                                               // a tap while a choice is waiting: open it now
+                else s.go(e.getY() < v.getHeight() / 2f ? 1 : -1);                           // otherwise a tap steps: upper half next, lower half previous
             }
             return true; } });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1); lp.setMargins(a.dp(3), 0, a.dp(3), 0); root.addView(t, lp);
@@ -131,16 +133,62 @@ final class Tv {
             });
         } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv load", e); a.ui.post(() -> agentLbl.setText("could not read the harness: Harness → Fix")); }
     }
+    // ---- swipe first, open later: a swipe only moves the choice and names it in the middle of the glasses; after two
+    // quiet seconds that one is opened. Seven swipes and a pause land on the seventh; the six in between are never loaded.
+    static final int WAIT_MS = 2000;
+    boolean pending, pendAgents; int pendFrom;
+    final Runnable commit = this::commitNow;
     void step(List<String[]> list, boolean isAgents, int dir) {
         if (list.isEmpty()) { a.work.execute(this::load); return; }
-        int i = isAgents ? ai : vi; i = i < 0 ? (dir > 0 ? 0 : list.size() - 1) : ((i + dir) % list.size() + list.size()) % list.size();
+        if (pending && pendAgents != isAgents) commitNow();                      // the other strip was still waiting: it goes first
+        int cur = isAgents ? ai : vi;
+        if (!pending) { pending = true; pendAgents = isAgents; pendFrom = cur; }
+        int i = cur < 0 ? (dir > 0 ? 0 : list.size() - 1) : ((cur + dir) % list.size() + list.size()) % list.size();
         if (isAgents) ai = i; else vi = i;
         final String[] it = list.get(i);
         (isAgents ? agentLbl : viewLbl).setText("⌃\n" + it[1] + "\n⌄"); if (isAgents) box.setHint("Message " + it[1] + "…");
-        final String base = a.addr();
+        banner(list, i, isAgents, i == pendFrom);
+        a.ui.removeCallbacks(commit); a.ui.postDelayed(commit, WAIT_MS);
+    }
+    /** Opens what the choice stands on, now. Back where it started: nothing is opened. */
+    void commitNow() {
+        a.ui.removeCallbacks(commit); hideBanner();
+        if (!pending) return; pending = false;
+        final boolean isAgents = pendAgents; final List<String[]> list = isAgents ? agents : views; final int i = isAgents ? ai : vi;
+        if (i < 0 || i >= list.size() || i == pendFrom) return;
+        final String[] it = list.get(i); final String base = a.addr();
         a.work.execute(() -> {
             boolean ok = isAgents ? a.command(base, "open-agent", "{\"repoId\":\"" + it[0] + "\"}") : a.command(base, "open-view", "{\"view\":\"status\",\"preset\":\"" + it[0] + "\"}");
             if (!ok) a.ui.post(() -> (isAgents ? agentLbl : viewLbl).setText(it[1] + "\n(not sent: Harness → Fix)"));
         });
     }
+
+    // ---- the name in the middle of the glasses: a small window this app puts on the glasses' screen (as it does the pointer) ----
+    LinearLayout bn; TextView bnKind, bnPrev, bnName, bnNext, bnPos; android.view.WindowManager bwm; int bnDisplay = -1;
+    void banner(List<String[]> list, int i, boolean isAgents, boolean back) {
+        try {
+            final int id = a.glassesDisplay(); if (id < 0) return;
+            if (bn != null && id != bnDisplay) hideBanner();
+            if (bn == null) {
+                android.view.Display d = a.getSystemService(android.hardware.display.DisplayManager.class).getDisplay(id); if (d == null) return;
+                final boolean acc = Touch.on != null; final int type = acc ? android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY : android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+                android.content.Context c = (acc ? (android.content.Context) Touch.on : a).createDisplayContext(d); if (android.os.Build.VERSION.SDK_INT >= 30) c = c.createWindowContext(type, null);
+                final float H = d.getMode().getPhysicalHeight();
+                bn = new LinearLayout(c); bn.setOrientation(LinearLayout.VERTICAL); bn.setGravity(Gravity.CENTER_HORIZONTAL); int pad = Math.round(H / 28); bn.setPadding(pad * 2, pad, pad * 2, pad);
+                bnKind = line(c, H / 34, 0xFFFFFFFF, true); bnPrev = line(c, H / 26, 0xFF9AA7B8, false); bnName = line(c, H / 11, 0xFFFFFFFF, true); bnNext = line(c, H / 26, 0xFF9AA7B8, false); bnPos = line(c, H / 34, 0xFFCDD6E0, false);
+                bn.addView(bnKind); bn.addView(bnPrev); bn.addView(bnName); bn.addView(bnNext); bn.addView(bnPos);
+                android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, type,
+                    android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, android.graphics.PixelFormat.TRANSLUCENT);
+                lp.gravity = Gravity.CENTER;
+                bwm = (android.view.WindowManager) c.getSystemService(android.content.Context.WINDOW_SERVICE); bwm.addView(bn, lp); bnDisplay = id;
+            }
+            final int col = isAgents ? AGENTS : VIEWS, n = list.size();
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(); bg.setColor(0xF0121820); bg.setCornerRadius(36); bg.setStroke(6, col); bn.setBackground(bg);
+            bnKind.setText(isAgents ? "AGENT" : "DASHBOARD VIEW"); bnKind.setTextColor(col | 0xFF000000);
+            bnPrev.setText(n > 1 ? list.get(((i - 1) % n + n) % n)[1] : ""); bnName.setText(list.get(i)[1]); bnNext.setText(n > 1 ? list.get((i + 1) % n)[1] : "");
+            bnPos.setText((i + 1) + " of " + n + (back ? "   ·   where you are: nothing changes" : "   ·   opens in 2 s"));
+        } catch (Throwable e) { android.util.Log.e("GlassesDesk", "banner", e); }
+    }
+    TextView line(android.content.Context c, float px, int color, boolean bold) { TextView t = new TextView(c); t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px); t.setTextColor(color); t.setGravity(Gravity.CENTER); t.setMaxLines(1); if (bold) t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); t.setPadding(0, Math.round(px / 6), 0, Math.round(px / 6)); return t; }
+    void hideBanner() { final View v = bn; final android.view.WindowManager w = bwm; bn = null; if (v != null && w != null) try { w.removeView(v); } catch (Exception ignored) { } }
 }
