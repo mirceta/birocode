@@ -13,8 +13,8 @@ import java.util.List;
 /**
  * The TV tab (an experiment for the remote): the harness driven by feel, without looking at the phone.
  *   top     the Mouse's touchpad
- *   purple  swipe left / right: the dashboard's saved views (the arch side), one after the other
- *   green   swipe left / right: the agents, like TV channels
+ *   purple  (left)  swipe up / down: the dashboard's saved views (the arch side), one after the other
+ *   green   (right) swipe up / down: the agents, like TV channels
  *   bottom  the app's own swipe bar, as on every tab
  * The two strips have different colours so they tell apart at the edge of the eye. Each shows what it is on.
  */
@@ -30,22 +30,25 @@ final class Tv {
         LinearLayout root = new LinearLayout(a); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(a.dp(8), a.dp(4), a.dp(8), a.dp(4)); root.setBackgroundColor(MainActivity.BG);
         Mouse.Pad pad = a.mouse.new Pad(a); pad.setBackground(a.box(MainActivity.PANEL, MainActivity.LINE, 16));
         root.addView(pad, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-        viewLbl = strip(root, VIEWS, "‹   dashboard views   ›", d -> step(views, false, d));
-        agentLbl = strip(root, AGENTS, "‹   agents   ›", d -> step(agents, true, d));
+        // the two swipe areas side by side under the pad: purple left (dashboard views), green right (agents). Swipe UP = the next one.
+        LinearLayout pair = new LinearLayout(a); pair.setOrientation(LinearLayout.HORIZONTAL);
+        viewLbl = strip(pair, VIEWS, "dashboard\nviews", d -> step(views, false, d));
+        agentLbl = strip(pair, AGENTS, "agents", d -> step(agents, true, d));
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(210)); pl.setMargins(0, a.dp(6), 0, 0); root.addView(pair, pl);
         return root;
     }
     interface Swipe { void go(int dir); }
     TextView strip(LinearLayout root, int color, String label, Swipe s) {
-        final TextView t = a.text(label, 17, 0xFFFFFFFF, true); t.setGravity(Gravity.CENTER); t.setMaxLines(2); t.setBackground(a.box(color, 0, 16));
-        t.setOnTouchListener(new View.OnTouchListener() { float x0; public boolean onTouch(View v, MotionEvent e) {
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) x0 = e.getX();
+        final TextView t = a.text("⌃\n" + label + "\n⌄", 16, 0xFFFFFFFF, true); t.setGravity(Gravity.CENTER); t.setMaxLines(6); t.setPadding(a.dp(6), 0, a.dp(6), 0); t.setBackground(a.box(color, 0, 16));
+        t.setOnTouchListener(new View.OnTouchListener() { float y0; public boolean onTouch(View v, MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) y0 = e.getY();
             else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
-                float dx = e.getX() - x0;
-                if (Math.abs(dx) > a.dp(28)) s.go(dx < 0 ? 1 : -1);                         // swipe left = the next one, like turning a page
-                else s.go(e.getX() > v.getWidth() / 2f ? 1 : -1);                            // a tap: right half next, left half previous
+                float dy = e.getY() - y0;
+                if (Math.abs(dy) > a.dp(28)) s.go(dy < 0 ? 1 : -1);                         // swipe up = the next one, down = the one before
+                else s.go(e.getY() < v.getHeight() / 2f ? 1 : -1);                           // a tap: upper half next, lower half previous
             }
             return true; } });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(96)); lp.setMargins(0, a.dp(6), 0, 0); root.addView(t, lp);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1); lp.setMargins(a.dp(3), 0, a.dp(3), 0); root.addView(t, lp);
         return t;
     }
 
@@ -69,8 +72,8 @@ final class Tv {
             final int c = cur;
             a.ui.post(() -> {
                 agents.clear(); agents.addAll(ag); views.clear(); views.addAll(vw); if (c >= 0) ai = c; loadedAt = System.currentTimeMillis();
-                agentLbl.setText(agents.isEmpty() ? "no agents (is the app signed in? Harness → Fix)" : ai >= 0 ? "‹   " + agents.get(ai)[1] + "   ›" : "‹   agents (" + agents.size() + ")   ›");
-                viewLbl.setText(views.isEmpty() ? "no saved dashboard views" : vi >= 0 ? "‹   " + views.get(vi)[1] + "   ›" : "‹   dashboard views (" + views.size() + ")   ›");
+                agentLbl.setText(agents.isEmpty() ? "no agents (is the app signed in? Harness → Fix)" : ai >= 0 ? "⌃\n" + agents.get(ai)[1] + "\n⌄" : "⌃\nagents (" + agents.size() + ")\n⌄");
+                viewLbl.setText(views.isEmpty() ? "no saved dashboard views" : vi >= 0 ? "⌃\n" + views.get(vi)[1] + "\n⌄" : "⌃\ndashboard views (" + views.size() + ")\n⌄");
             });
         } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv load", e); a.ui.post(() -> agentLbl.setText("could not read the harness: Harness → Fix")); }
     }
@@ -79,7 +82,7 @@ final class Tv {
         int i = isAgents ? ai : vi; i = i < 0 ? (dir > 0 ? 0 : list.size() - 1) : ((i + dir) % list.size() + list.size()) % list.size();
         if (isAgents) ai = i; else vi = i;
         final String[] it = list.get(i);
-        (isAgents ? agentLbl : viewLbl).setText("‹   " + it[1] + "   ›");
+        (isAgents ? agentLbl : viewLbl).setText("⌃\n" + it[1] + "\n⌄");
         final String base = a.addr();
         a.work.execute(() -> {
             boolean ok = isAgents ? a.command(base, "open-agent", "{\"repoId\":\"" + it[0] + "\"}") : a.command(base, "open-view", "{\"view\":\"status\",\"preset\":\"" + it[0] + "\"}");
