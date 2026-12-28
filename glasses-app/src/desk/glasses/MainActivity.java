@@ -154,16 +154,19 @@ public class MainActivity extends Activity {
         chat.setWebViewClient(new android.webkit.WebViewClient());
         chat.addJavascriptInterface(new Bridge(), "GlassesDesk");   // its Dictate button
         tabChat = button("Claude", 0xFF24303D, v -> tab(7));
-        // two rows: what is used all day on top, the set-up tabs smaller underneath
-        for (Button tb : new Button[] { tabRemote, tabMouse, tabChat }) tb.setTextSize(15);
-        LinearLayout tabs = new LinearLayout(this); tabs.setOrientation(LinearLayout.VERTICAL);
-        tabs.addView(row(tabRemote, tabMouse, tabChat)); tabs.addView(row(tabHarness, tabDisplay, tabOne, tabAway)); tabs.setPadding(dp(8), dp(34), dp(8), dp(2)); tabs.setBackgroundColor(BG);
+        // one row of seven, thin: the room belongs to the content in the middle. The label shrinks to fit its button.
+        for (Button tb : new Button[] { tabRemote, tabMouse, tabChat, tabHarness, tabDisplay, tabOne, tabAway }) {
+            tb.setPadding(dp(1), dp(9), dp(1), dp(9)); tb.setMinHeight(0); tb.setMinimumHeight(0); tb.setMinWidth(0); tb.setMinimumWidth(0); tb.setMaxLines(1);
+            tb.setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        }
+        LinearLayout tabs = new LinearLayout(this); tabs.setOrientation(LinearLayout.HORIZONTAL);
+        for (Button tb : new Button[] { tabRemote, tabMouse, tabChat, tabHarness, tabDisplay, tabOne, tabAway }) { LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1); tp.setMargins(dp(2), dp(2), dp(2), dp(2)); tabs.addView(tb, tp); } tabs.setPadding(dp(8), dp(34), dp(8), dp(2)); tabs.setBackgroundColor(BG);
         android.widget.FrameLayout body = new android.widget.FrameLayout(this); body.addView(sv); body.addView(oneView); body.addView(mouseView); body.addView(awayView); body.addView(harnessView); body.addView(displayView); body.addView(chat); body.addView(web); deskView = sv; deskLog = log;
         LinearLayout all = new LinearLayout(this); all.setOrientation(LinearLayout.VERTICAL); all.setBackgroundColor(BG); all.addView(tabs);
         all.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         // One swiping surface, always in the same place on every tab, big enough to hit without looking:
         // up = Remote <-> Mouse (from One / Two: to the Remote); sideways = the Remote's previous / next slide.
-        swipeBar = text("", 14, BLUE, true); swipeBar.setGravity(Gravity.CENTER); swipeBar.setBackground(box(PANEL, LINE, 0));
+        swipeBar = text("", 12, BLUE, true); swipeBar.setGravity(Gravity.CENTER); swipeBar.setBackground(box(PANEL, LINE, 0));
         swipeBar.setOnTouchListener(new View.OnTouchListener() { float x0, y0; public boolean onTouch(View v, android.view.MotionEvent e) {
             if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) { x0 = e.getRawX(); y0 = e.getRawY(); }
             else if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
@@ -172,7 +175,7 @@ public class MainActivity extends Activity {
                 else if (Math.abs(dx) > dp(36) && Math.abs(dx) > Math.abs(dy)) { if (cur != 0) tab(0); else web.evaluateJavascript("window.__remoteSlide && window.__remoteSlide(" + (dx < 0 ? 1 : -1) + ")", null); }
             }
             return true; } });
-        all.addView(swipeBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)));
+        all.addView(swipeBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(75)));
         setContentView(all);
         tab(prefs.getInt("tab", 0) == 2 ? 0 : prefs.getInt("tab", 0));
     }
