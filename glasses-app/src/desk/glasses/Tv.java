@@ -40,6 +40,9 @@ final class Tv {
         viewLbl = strip(pair, VIEWS, "dashboard\nviews", d -> step(views, false, d));
         agentLbl = strip(pair, AGENTS, "agents", d -> step(agents, true, d));
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(210)); pl.setMargins(0, a.dp(6), 0, 0); root.addView(pair, pl);
+        // one press straight to this repo's own agent (Claude Web, the one that builds the harness and this app), wherever the channels stand
+        android.widget.Button home = a.button("★  Claude Web", 0xFFC96442, v -> goHome()); home.setTextSize(16);
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(52)); hl.setMargins(a.dp(3), a.dp(6), a.dp(3), 0); root.addView(home, hl);
         // where the app's swipe bar sits on the other tabs: on this one, write to the agent that is showing. Dictate or type, then Send.
         LinearLayout comp = new LinearLayout(a); comp.setOrientation(LinearLayout.HORIZONTAL); comp.setGravity(Gravity.CENTER_VERTICAL); comp.setBackground(a.box(MainActivity.PANEL, MainActivity.LINE, 14)); comp.setPadding(a.dp(6), a.dp(4), a.dp(6), a.dp(4));
         android.widget.Button mic = a.button("🎤", 0xFF6D28D9, v -> a.tvDictate()); mic.setTextSize(24);
@@ -78,6 +81,11 @@ final class Tv {
         });
     }
     interface Swipe { void go(int dir); }
+    void goHome() {
+        int k = -1; for (int i = 0; i < agents.size(); i++) if (MainActivity.REPO.equals(agents.get(i)[0])) k = i;
+        if (k < 0) { agentLbl.setText("⌃\nClaude Web\n⌄"); a.work.execute(() -> { load(); a.command(a.addr(), "open-agent", "{\"repoId\":\"" + MainActivity.REPO + "\"}"); }); return; }
+        ai = k - 1; step(agents, true, 1);   // the same act as swiping onto it
+    }
     TextView strip(LinearLayout root, int color, String label, Swipe s) {
         final TextView t = a.text("⌃\n" + label + "\n⌄", 16, 0xFFFFFFFF, true); t.setGravity(Gravity.CENTER); t.setMaxLines(6); t.setPadding(a.dp(6), 0, a.dp(6), 0); t.setBackground(a.box(color, 0, 16));
         t.setOnTouchListener(new View.OnTouchListener() { float y0; public boolean onTouch(View v, MotionEvent e) {
