@@ -104,6 +104,16 @@ public sealed class MainConversationStore
     public static bool FollowsTab(string? current, string? old, string? next) =>
         !string.IsNullOrWhiteSpace(next) && current is null;
 
+    /// <summary>The conversation a builder turn sent from a REMOTE (the phone remote, the Android app's TV tab — an
+    /// <c>echo</c> send) runs in. A remote has no "new conversation" control, so a send that names no conversation
+    /// continues the agent's main one when that can still be resumed; it never starts a new conversation next to it
+    /// (seen 2026-12-28: an app build dropped the session id and every message opened a fresh conversation, away from
+    /// the main thread). A named conversation, a composer send and the ask lane are left as they are.</summary>
+    public static string? RemoteSendSession(string? requested, bool echo, string lane, string? main, Func<string, bool> usable) =>
+        !string.IsNullOrWhiteSpace(requested) ? requested
+        : echo && lane == "builder" && !string.IsNullOrWhiteSpace(main) && usable(main) ? main
+        : null;
+
     public void OnRun(string repoId, string? resumedFrom, string? newSession) =>
         CheckAndSet(repoId, newSession, cur => FollowsRun(cur, resumedFrom, newSession), resumedFrom is null ? "first conversation" : "followed its own turn");
 

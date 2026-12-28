@@ -157,12 +157,19 @@ public class ChatController : ControllerBase
             return;
         }
 
-        _logger.Info(string.IsNullOrWhiteSpace(request?.SessionId)
+        // A send from a remote that names no conversation continues the agent's main one, never a new one.
+        var echo = request?.Echo == true;
+        var sessionId = MainConversationStore.RemoteSendSession(request?.SessionId, echo, lane,
+            (HttpContext.RequestServices.GetService(typeof(MainConversationStore)) as MainConversationStore)?.Get(repo.Id),
+            sid => { try { return SessionOwnership.BelongsTo(provider, sid, repo.Path); } catch { return false; } });
+        if (sessionId != request?.SessionId)
+            _logger.Info($"[CHAT] Remote send without a conversation for \"{repo.Name}\": continuing the main conversation {sessionId}.");
+
+        _logger.Info(string.IsNullOrWhiteSpace(sessionId)
             ? "[CHAT] New chat turn (detached)"
-            : $"[CHAT] Resume chat turn (session {request!.SessionId}, detached)");
+            : $"[CHAT] Resume chat turn (session {sessionId}, detached)");
 
         // The Run itself: background task, Run Session token (NOT RequestAborted).
-        var sessionId = request?.SessionId;
         session.ResumedFrom = string.IsNullOrWhiteSpace(sessionId) ? null : sessionId;   // the main pointer follows forks of the main thread
         var model = request?.Model;
         // A model from the other engine's family (a Claude id on a codex repo, or the
@@ -193,7 +200,6 @@ public class ChatController : ControllerBase
         // server entry missing on disk) leaves the CLI invocation untouched.
         var mcpConfigJson = _tools.BuildMcpConfigJson(repo.Id, _registry.GetAll().Select(r => r.Path));
 
-        var echo = request?.Echo == true;
         _ = Task.Run(async () =>
         {
             try
