@@ -53,11 +53,7 @@ final class Tv {
         LinearLayout comp = new LinearLayout(a); comp.setOrientation(LinearLayout.HORIZONTAL); comp.setGravity(Gravity.CENTER_VERTICAL); comp.setBackground(a.box(MainActivity.PANEL, MainActivity.LINE, 14)); comp.setPadding(a.dp(6), a.dp(4), a.dp(6), a.dp(4));
         // the microphone: HOLD it and talk, release, and what was said stands in the middle of the glasses; then a swipe on
         // this bar decides (right = send, left = cancel, up = keep in the stash). Nothing here needs the eyes on the phone.
-        android.widget.Button mic = a.button("🎤", 0xFF6D28D9, null); mic.setTextSize(24);
-        mic.setOnTouchListener((v, e) -> {
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { v.setBackground(a.box(0xFFD9365A, 0, 12)); talkStart(); }
-            else if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) { v.setBackground(a.box(0xFF6D28D9, 0, 12)); talkEnd(); }
-            return true; });
+        mic = a.button("🎤", 0xFF6D28D9, v -> talkMode(!talkMode, true)); mic.setTextSize(24);   // a tap switches the bar: text box <-> talk
         comp.addView(mic, new LinearLayout.LayoutParams(a.dp(64), ViewGroup.LayoutParams.MATCH_PARENT));
         box = new android.widget.EditText(a); box.setHint("Message the agent…"); box.setHintTextColor(MainActivity.MUT); box.setTextColor(MainActivity.TX); box.setTextSize(16); box.setMaxLines(4); box.setGravity(Gravity.TOP | Gravity.START); box.setBackground(null);
         // a tap calls the keyboard up (a dictation app such as Wispr Flow shows its button only with it), but the layout does not
@@ -72,19 +68,40 @@ final class Tv {
         comp.addView(sendBtn, new LinearLayout.LayoutParams(a.dp(74), ViewGroup.LayoutParams.MATCH_PARENT));
         // while a spoken message waits for its decision, the box and its buttons give way to one wide swipe area
         swipePad = a.text("", 15, 0xFFFFFFFF, true); swipePad.setGravity(Gravity.CENTER); swipePad.setMaxLines(3); swipePad.setBackground(a.box(0xFF3B2A6E, 0xFF8B5CF6, 12)); swipePad.setVisibility(View.GONE);
-        swipePad.setOnTouchListener(new View.OnTouchListener() { float x0, y0; public boolean onTouch(View v, MotionEvent e) {
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { x0 = e.getRawX(); y0 = e.getRawY(); }
-            else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
-                float dx = e.getRawX() - x0, dy = e.getRawY() - y0;
-                if (dx > a.dp(40) && Math.abs(dx) > Math.abs(dy)) decide(1); else if (dx < -a.dp(40) && Math.abs(dx) > Math.abs(dy)) decide(-1); else if (dy < -a.dp(40)) decide(0);
+        // In talk mode this whole area is the button: HOLD it and talk, release. While a spoken message waits, a swipe on it
+        // decides (right = send, left = cancel, up = keep in the stash) and a hold says it again.
+        swipePad.setOnTouchListener(new View.OnTouchListener() { float x0, y0; boolean moved; final Runnable again = () -> { if (!moved && !holding) { talking(true); talkStart(); } };
+            public boolean onTouch(View v, MotionEvent e) {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN: x0 = e.getRawX(); y0 = e.getRawY(); moved = false;
+                    if (draft == null) { talking(true); talkStart(); } else a.ui.postDelayed(again, 350);   // with a message waiting, a short touch may be the start of a swipe
+                    break;
+                case MotionEvent.ACTION_MOVE: if (Math.abs(e.getRawX() - x0) > a.dp(22) || Math.abs(e.getRawY() - y0) > a.dp(22)) { moved = true; a.ui.removeCallbacks(again); } break;
+                case MotionEvent.ACTION_UP: case MotionEvent.ACTION_CANCEL:
+                    a.ui.removeCallbacks(again);
+                    if (holding) { talking(false); talkEnd(); }
+                    else if (draft != null) { float dx = e.getRawX() - x0, dy = e.getRawY() - y0;
+                        if (dx > a.dp(40) && Math.abs(dx) > Math.abs(dy)) decide(1); else if (dx < -a.dp(40) && Math.abs(dx) > Math.abs(dy)) decide(-1); else if (dy < -a.dp(40)) decide(0); }
+                    break;
             }
             return true; } });
         LinearLayout.LayoutParams pl2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1); pl2.setMargins(a.dp(6), 0, 0, 0); comp.addView(swipePad, pl2);
+        talkMode(a.prefs.getBoolean("tvTalk", false), false);
         bar = comp;
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(124)); cl.setMargins(0, a.dp(6), 0, 0); root.addView(comp, cl);
         return root;
     }
-    android.widget.EditText box; android.widget.Button sendBtn, flag; TextView swipePad;
+    android.widget.EditText box; android.widget.Button sendBtn, flag, mic; TextView swipePad; boolean talkMode;
+    static final String IDLE = "HOLD HERE AND TALK";
+    /** The bar's two modes: the text box (with ⚑ and Send), or one big hold-to-talk area. The microphone button switches. */
+    void talkMode(boolean on, boolean announce) {
+        talkMode = on; a.prefs.edit().putBoolean("tvTalk", on).apply();
+        if (draft != null && !on) draft = null;
+        mic.setText(on ? "⌨" : "🎤"); mic.setBackground(a.box(on ? 0xFF24303D : 0xFF6D28D9, 0, 12));
+        padOff();
+        if (announce) { msgBanner(on ? "TALK MODE" : "TEXT MODE", on ? "Hold the bar and speak" : "The text box is back", "", on ? "release to see it here   ·   then swipe right: send   ·   left: cancel   ·   up: keep ⚑" : ""); a.ui.removeCallbacks(hide); a.ui.postDelayed(hide, 2200); }
+    }
+    void talking(boolean on) { swipePad.setBackground(a.box(on ? 0xFFD9365A : 0xFF3B2A6E, 0xFF8B5CF6, 12)); if (on) swipePad.setText("● LISTENING…  release when done"); }
 
     // ---- hold to talk: the phone's own recogniser, no dialog. (The engine is one method, listen(): another one can take its place.) ----
     android.speech.SpeechRecognizer sr; boolean holding, settled; final StringBuilder said = new StringBuilder(); String draft;
@@ -168,11 +185,16 @@ final class Tv {
     void settle() {
         if (settled || holding) return; settled = true;
         draft = said.toString().trim();
-        if (draft.isEmpty()) { draft = null; padOff(); msgBanner("NOTHING HEARD", "Hold the button and speak", "", ""); a.ui.removeCallbacks(hide); a.ui.postDelayed(hide, 2200); return; }
-        swipePad.setText("→ send     ← cancel     ↑ keep ⚑"); swipePad.setVisibility(View.VISIBLE); box.setVisibility(View.GONE); flag.setVisibility(View.GONE); sendBtn.setVisibility(View.GONE);
+        if (draft.isEmpty()) { draft = null; padOff(); msgBanner("NOTHING HEARD", "Hold the bar and speak", "", ""); a.ui.removeCallbacks(hide); a.ui.postDelayed(hide, 2200); return; }
+        swipePad.setText("→ send     ← cancel     ↑ keep ⚑\nhold: say it again"); swipePad.setBackground(a.box(0xFF1F5F3A, 0xFF3FB97A, 12));
         msgBanner("MESSAGE TO " + who().toUpperCase(), "Send?", draft, "swipe right: send   ·   left: cancel   ·   up: keep ⚑   ·   hold the mic: say it again");
     }
-    void padOff() { swipePad.setVisibility(View.GONE); box.setVisibility(View.VISIBLE); flag.setVisibility(View.VISIBLE); sendBtn.setVisibility(View.VISIBLE); }
+    /** The bar back to its mode's resting state. */
+    void padOff() {
+        swipePad.setText(IDLE); swipePad.setBackground(a.box(0xFF3B2A6E, 0xFF8B5CF6, 12));
+        swipePad.setVisibility(talkMode ? View.VISIBLE : View.GONE);
+        for (View v : new View[] { box, flag, sendBtn }) v.setVisibility(talkMode ? View.GONE : View.VISIBLE);
+    }
     /** 1 = send, -1 = cancel, 0 = keep in the agent's stash. */
     void decide(int what) {
         final String d = draft; draft = null; padOff(); if (d == null) return;
