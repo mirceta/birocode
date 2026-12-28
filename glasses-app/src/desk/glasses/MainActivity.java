@@ -138,7 +138,9 @@ public class MainActivity extends Activity {
         d1.addView(row(button("▶  Make it look like the desktop", 0xFF238636, v -> displayFix(prefs.getInt("vw", 1920)))));
         displayLog = new LinearLayout(this); displayLog.setOrientation(LinearLayout.VERTICAL); d1.addView(displayLog); add(dr, d1);
         LinearLayout d2 = card("HOW MUCH FITS");
-        d2.addView(row(button("Bigger text\n1600 wide", 0xFF24303D, v -> displayFix(1600)), button("Desktop\n1920 wide", 0xFF1F4F7D, v -> displayFix(1920)), button("More room\n2240 wide", 0xFF24303D, v -> displayFix(2240))));
+        final int[] sizes = { 1600, 1920, 2240, 2560, 2880 }; final String[] names = { "Bigger text", "Desktop", "More room", "Even more", "Most" };
+        for (int k = 0; k < sizes.length; k++) { final int w = sizes[k]; sizeBtn[k] = button(names[k] + "\n" + w + " wide", 0xFF24303D, v -> displayFix(w)); }
+        d2.addView(row(sizeBtn[0], sizeBtn[1], sizeBtn[2])); d2.addView(row(sizeBtn[3], sizeBtn[4])); markSize(prefs.getInt("vw", 1920));
         d2.addView(text("Your choice is remembered: the button above brings it back whenever something changed it.", 12, MUT, false)); add(dr, d2);
         displayView = new ScrollView(this); displayView.setBackgroundColor(BG); displayView.addView(dr);
         LinearLayout tabs = row(tabRemote, tabMouse, tabHarness, tabDisplay, tabOne, tabAway); tabs.setPadding(dp(8), dp(34), dp(8), dp(2)); tabs.setBackgroundColor(BG);
@@ -374,8 +376,11 @@ public class MainActivity extends Activity {
      * the page zoom back to 100 % (a zoomed page leaves an empty band under it), and the glasses' screen scale set so the
      * page is `target` css pixels wide, as on the desktop. Safe to press again: what is right is left alone.
      */
+    final Button[] sizeBtn = new Button[5];
+    /** The chosen size is the blue one. */
+    void markSize(int w) { final int[] sizes = { 1600, 1920, 2240, 2560, 2880 }; for (int k = 0; k < 5; k++) if (sizeBtn[k] != null) sizeBtn[k].setBackground(box(sizes[k] == w ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); }
     void displayFix(int target) {
-        if (busy) return; busy = true; log = displayLog; log.removeAllViews(); prefs.edit().putInt("vw", target).apply();
+        if (busy) return; busy = true; log = displayLog; log.removeAllViews(); prefs.edit().putInt("vw", target).apply(); markSize(target);
         work.execute(() -> { try {
             final String base = picked != null ? picked : away();
             if (!signedIn(base)) { line("fail", "This app is not signed in to the harness. Press Fix on the Harness tab first."); return; }
@@ -401,7 +406,7 @@ public class MainActivity extends Activity {
             for (int round = 0; round < 3 && Math.abs(v.w - target) > target * 0.03f; round++) {
                 String d = phone.sh("wm density -d " + id); java.util.regex.Matcher o = java.util.regex.Pattern.compile("Override density: (\\d+)").matcher(d), ph = java.util.regex.Pattern.compile("Physical density: (\\d+)").matcher(d);
                 int cur = o.find() ? Integer.parseInt(o.group(1)) : ph.find() ? Integer.parseInt(ph.group(1)) : 160;
-                int next = Math.max(90, Math.min(320, Math.round(cur * (float) v.w / target)));
+                int next = Math.max(72, Math.min(320, Math.round(cur * (float) v.w / target)));
                 if (next == cur) break;
                 line("run", "Screen scale " + cur + " → " + next + " (the page is " + v.w + " wide, " + target + " wanted)…");
                 phone.sh("wm density " + next + " -d " + id); final int before = v.w;
