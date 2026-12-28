@@ -176,8 +176,12 @@ final class Tv {
                 final float H = d.getMode().getPhysicalHeight();
                 bn = new LinearLayout(c); bn.setOrientation(LinearLayout.VERTICAL); bn.setGravity(Gravity.CENTER_HORIZONTAL); int pad = Math.round(H / 28); bn.setPadding(pad * 2, pad, pad * 2, pad);
                 bnKind = line(c, H / 34, 0xFFFFFFFF, true); bnPrev = line(c, H / 26, 0xFF9AA7B8, false); bnName = line(c, H / 11, 0xFFFFFFFF, true); bnNext = line(c, H / 26, 0xFF9AA7B8, false); bnPos = line(c, H / 34, 0xFFCDD6E0, false);
-                bn.addView(bnKind); bn.addView(bnPrev); bn.addView(bnName); bn.addView(bnNext); bn.addView(bnPos);
-                android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, type,
+                // a fixed, wide box: a window sized to its first (empty) text stayed that narrow and cut every name to its first letters
+                final int boxW = Math.round(d.getMode().getPhysicalWidth() * 0.72f);
+                for (TextView t : new TextView[] { bnKind, bnPrev, bnName, bnNext, bnPos }) bn.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                bnName.setMaxLines(2); bnName.setAutoSizeTextTypeUniformWithConfiguration(Math.round(H / 24), Math.round(H / 11), 2, android.util.TypedValue.COMPLEX_UNIT_PX);
+                for (TextView t : new TextView[] { bnPrev, bnNext }) t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(boxW, ViewGroup.LayoutParams.WRAP_CONTENT, type,
                     android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, android.graphics.PixelFormat.TRANSLUCENT);
                 lp.gravity = Gravity.CENTER;
                 bwm = (android.view.WindowManager) c.getSystemService(android.content.Context.WINDOW_SERVICE); bwm.addView(bn, lp); bnDisplay = id;
