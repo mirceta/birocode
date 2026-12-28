@@ -129,6 +129,10 @@ public class MainActivity extends Activity {
         h1.addView(row(fixB));
         h1.addView(text("Harness answers → this app signed in → the page in the glasses signed in and listening → Mouse connected.", 12, MUT, false));
         harnessLog = new LinearLayout(this); harnessLog.setOrientation(LinearLayout.VERTICAL); h1.addView(harnessLog); add(hr, h1);
+        LinearLayout h2 = card("APP UPDATE");
+        h2.addView(text("This app: build " + myVersionName() + ". A fix made at the PC reaches the phone through the harness: no cable, no one's hold on the phone needed.", 13, MUT, false));
+        h2.addView(row(button("Check for a newer app", 0xFF24303D, v -> updateApp())));
+        add(hr, h2);
         harnessView = new ScrollView(this); harnessView.setBackgroundColor(BG); harnessView.addView(hr);
         // the Display tab: does the harness in the glasses look like it does on the desktop; one button puts it right
         LinearLayout dr = new LinearLayout(this); dr.setOrientation(LinearLayout.VERTICAL); dr.setPadding(dp(14), dp(6), dp(14), dp(30)); dr.setBackgroundColor(BG);
@@ -200,7 +204,7 @@ public class MainActivity extends Activity {
             String err = adb.connected() ? null : adb.connect();
             if (err != null) { check(c, "fail", "This app can reach the phone's controls", err); show(c, null); return; }
             check(c, "ok", "This app can reach the phone's controls", "connected");
-            if (!granted) { granted = true; adb.sh("pm grant desk.glasses android.permission.POST_NOTIFICATIONS", 8000); }
+            if (!granted) { granted = true; adb.sh("pm grant desk.glasses android.permission.POST_NOTIFICATIONS; appops set desk.glasses REQUEST_INSTALL_PACKAGES allow", 8000); }
             int bat = phone.battery(); check(c, bat < 20 ? "fail" : bat < 40 ? "warn" : "ok", "Battery", bat + " %" + (bat < 40 ? " — the glasses draw from the phone" : ""));
             Phone.Disp g = phone.glasses();
             if (g == null) check(c, "warn", "Glasses", "not plugged in");
@@ -416,6 +420,43 @@ public class MainActivity extends Activity {
             line(ok ? "ok" : "fail", ok ? "The page is now " + v.w + " × " + v.h : "The page is " + v.w + " wide; " + target + " could not be reached.");
             line("info", ok ? "It looks like the desktop. The scale is kept for this screen; press this button if anything changes it." : "Not complete: see the red line above.");
         } catch (Throwable e) { android.util.Log.e("GlassesDesk", "display fix", e); line("fail", String.valueOf(e)); } finally { busy = false; } });
+    }
+    long myVersion() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode(); } catch (Exception e) { return 0; } }
+    String myVersionName() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; } }
+    /** The app updates itself from the harness (the copy glasses-app/build.sh leaves in a harness-served folder); Android asks once to confirm. */
+    void updateApp() {
+        if (busy) return; busy = true; log = harnessLog; log.removeAllViews();
+        work.execute(() -> { try {
+            final String base = picked != null ? picked : away(), dir = base + "/api/localview/" + REPO + "/app/events-feed/glasses-desk/", cookie = android.webkit.CookieManager.getInstance().getCookie(base);
+            HttpURLConnection h = (HttpURLConnection) new URL(dir + "glasses-desk.json?t=" + System.currentTimeMillis()).openConnection(); h.setConnectTimeout(6000); h.setReadTimeout(6000); if (cookie != null) h.setRequestProperty("Cookie", cookie);
+            int code = h.getResponseCode();
+            if (code != 200) { line("fail", code == 401 || code == 403 ? "Not signed in to the harness: press Fix above first." : "The harness has no app build to offer (answered " + code + ")."); return; }
+            java.util.Scanner sc = new java.util.Scanner(h.getInputStream(), "UTF-8").useDelimiter("\\A"); org.json.JSONObject j = new org.json.JSONObject(sc.hasNext() ? sc.next() : "{}"); h.disconnect();
+            long theirs = j.optLong("versionCode"), mine = myVersion();
+            if (theirs <= mine) { line("ok", "This app is the newest build (" + myVersionName() + ")"); return; }
+            line("run", "Newer build " + j.optString("versionName") + " (this is " + myVersionName() + "): downloading…");
+            h = (HttpURLConnection) new URL(dir + "glasses-desk.apk?t=" + theirs).openConnection(); h.setConnectTimeout(8000); h.setReadTimeout(20000); if (cookie != null) h.setRequestProperty("Cookie", cookie);
+            if (h.getResponseCode() != 200) { line("fail", "The download answered " + h.getResponseCode()); return; }
+            android.content.pm.PackageInstaller pi = getPackageManager().getPackageInstaller();
+            android.content.pm.PackageInstaller.SessionParams sp = new android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL); sp.setAppPackageName(getPackageName());
+            int sid = pi.createSession(sp); long n = 0;
+            try (android.content.pm.PackageInstaller.Session ses = pi.openSession(sid)) {
+                try (java.io.InputStream in = h.getInputStream(); java.io.OutputStream out = ses.openWrite("base.apk", 0, -1)) {   // both closed before the commit, once
+                    byte[] buf = new byte[65536]; int r; while ((r = in.read(buf)) > 0) { out.write(buf, 0, r); n += r; }
+                    ses.fsync(out);
+                }
+                android.app.PendingIntent back = android.app.PendingIntent.getActivity(this, 9, new Intent(this, MainActivity.class).setAction("desk.glasses.INSTALL"), android.app.PendingIntent.FLAG_MUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+                ses.commit(back.getIntentSender());
+            }
+            line("ok", "Downloaded (" + (n / 1024) + " KB). Android asks to confirm: press Update. The app closes; open it again.");
+        } catch (Throwable e) { android.util.Log.e("GlassesDesk", "update", e); line("fail", "Update failed: " + e); } finally { busy = false; } });
+    }
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (!"desk.glasses.INSTALL".equals(i.getAction())) return;
+        int st = i.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, -99);
+        if (st == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) { Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT); if (ask != null) startActivity(ask); }
+        else if (st != android.content.pm.PackageInstaller.STATUS_SUCCESS) { log = harnessLog; line("fail", "Android did not install it: " + i.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE)); }
     }
     volatile boolean forceNoHold;
     /** The glasses as an ordinary app sees them (no hold on the phone needed): the plugged-in screen's id, or -1. */
