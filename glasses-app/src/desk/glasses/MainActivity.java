@@ -124,7 +124,9 @@ public class MainActivity extends Activity {
         hr.addView(text("Harness connection", 26, TX, true));
         hr.addView(text("Remote pressed and nothing happens in the glasses? Press this. It checks every link and repairs the ones it can.", 14, MUT, false));
         LinearLayout h1 = card("CHECK AND REPAIR");
-        h1.addView(row(button("▶  Fix the harness connection", 0xFF238636, v -> harnessFix())));
+        Button fixB = button("▶  Fix the harness connection", 0xFF238636, v -> { forceNoHold = false; harnessFix(); });
+        fixB.setOnLongClickListener(v -> { forceNoHold = true; harnessFix(); return true; });   // long press: rehearse the after-a-phone-restart path
+        h1.addView(row(fixB));
         h1.addView(text("Harness answers → this app signed in → the page in the glasses signed in and listening → Mouse connected.", 12, MUT, false));
         harnessLog = new LinearLayout(this); harnessLog.setOrientation(LinearLayout.VERTICAL); h1.addView(harnessLog); add(hr, h1);
         harnessView = new ScrollView(this); harnessView.setBackgroundColor(BG); harnessView.addView(hr);
@@ -296,7 +298,24 @@ public class MainActivity extends Activity {
             ui.post(() -> { if (!(base + "/remote").equals(remoteLoaded)) remoteLoaded = null; });   // the Remote page follows the address
             // 3. a screen in the glasses is listening
             if (listening(base, 1)) { line("ok", "The page in the glasses is listening to the Remote"); finishHarness(true); return; }
-            if (!adb.connected() && adb.connect() != null) { line("fail", "Nothing in the glasses is listening, and this app has lost its hold on the phone (" + adb.state + "), so it cannot open the page there."); return; }
+            if (forceNoHold || (!adb.connected() && adb.connect() != null)) {
+                // After a phone restart this app has no hold on the phone (its debugging port is shut until the phone is next on
+                // the PC's cable). Android itself lets any app open a page on a plugged-in screen, so the Remote and the glasses
+                // still come up; only the Mouse, the text size and the Two-screens set-up need the hold.
+                final int id = glassesDisplay();
+                if (id < 0) { line("fail", "Nothing is listening because the glasses are not plugged in. Plug them in and press this button again."); return; }
+                line("run", "Opening the harness in the glasses, signed in (without this app's hold on the phone)…");
+                final String pin = mintPin(base); phone.pin = pin.length() == 6 ? pin : ""; final String url = phone.studio(base);
+                ui.post(() -> { try {
+                    Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).setPackage(Phone.CHROME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+                    startActivity(i, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(id).toBundle());
+                } catch (Throwable e) { android.util.Log.e("GlassesDesk", "open on glasses", e); line("fail", "Android refused to open Chrome on the glasses: " + e.getMessage()); } });
+                boolean ok = listening(base, 12);
+                line(ok ? "ok" : "fail", ok ? "The page in the glasses is listening to the Remote" : "Chrome was sent to the glasses but the page is not listening. Look at it in the glasses, then press this button again.");
+                line("warn", "The Mouse, text size and Two screens are off until the phone has been on the PC's cable once: a phone restart shuts the door they use. The Remote works without it.");
+                line("info", ok ? "Connected. What you press on the Remote happens in the glasses." : "Not complete: see the red line above.");
+                return;
+            }
             if (phone.glasses() == null) { line("fail", "Nothing is listening because the glasses are not plugged in. Plug them in and press this button again."); return; }
             line("run", "Nothing in the glasses is listening: opening the harness there again, signed in…");
             final List<Phone.Disp> ps = phone.panels();
@@ -310,6 +329,13 @@ public class MainActivity extends Activity {
             handed = true;
             ui.post(() -> { busy = false; keepLog = true; after = () -> verifyScreen(base); withPin(pin -> worker("onescreen", base, pin)); });
         } catch (Throwable e) { android.util.Log.e("GlassesDesk", "harness fix", e); line("fail", String.valueOf(e)); } finally { if (!handed) { busy = false; refresh(); } } });
+    }
+    volatile boolean forceNoHold;
+    /** The glasses as an ordinary app sees them (no hold on the phone needed): the plugged-in screen's id, or -1. */
+    int glassesDisplay() {
+        for (android.view.Display d : getSystemService(android.hardware.display.DisplayManager.class).getDisplays())
+            if (d.getDisplayId() != android.view.Display.DEFAULT_DISPLAY && String.valueOf(d.getName()).contains("HDMI")) return d.getDisplayId();
+        return -1;
     }
     void finishHarness(boolean ok) {
         if (ok && adb.connected() && phone.panels().isEmpty() && phone.hdmiId() >= 0) { mouse.show(); line("ok", "Mouse: its pointer is connected to the glasses"); }
