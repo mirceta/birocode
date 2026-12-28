@@ -95,3 +95,7 @@
 .remote__mic { min-height: 62px; font-size: 18px; font-weight: 700; border: 2px solid #7c5cbf; background: #f3eefc; color: #4b2d8f; }
 .remote__mic.is-on { background: #7c5cbf; color: #fff; }
 .remote__sendbig { min-height: 84px; font-size: 24px; font-weight: 800; flex: 0 0 auto; }
+
+/* the scroll / zoom bar is gone from the remote (never used; the Display tab of the Android app sets the size): the room goes to the slides */
+.remote__slide { padding-bottom: 18px; }
+.remote--slides .remote__notice { bottom: 14px; }

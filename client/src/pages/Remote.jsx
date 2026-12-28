@@ -447,14 +447,6 @@ function RemotePanel({ t }) {
         </section>
       </div>
 
-      <div className="remote__ctl">
-        <button type="button" className="remote__btn" onClick={() => cmd('scroll', { dir: 'up' })} aria-label={t('remote.pageUp')}>▲</button>
-        <button type="button" className="remote__btn" onClick={() => cmd('scroll', { dir: 'down' })} aria-label={t('remote.pageDown')}>▼</button>
-        <button type="button" className="remote__btn" onClick={() => cmd('scroll', { dir: 'latest' })}>{t('remote.latest')}</button>
-        <button type="button" className="remote__btn" onClick={() => cmd('zoom', { dir: 'out' })} aria-label={t('remote.zoomOut')}>A−</button>
-        <button type="button" className="remote__btn" onClick={() => cmd('zoom', { dir: 'in' })} aria-label={t('remote.zoomIn')}>A+</button>
-      </div>
-
       {notice && <div className="remote__notice" role="status">{notice}</div>}
     </div>
   );
