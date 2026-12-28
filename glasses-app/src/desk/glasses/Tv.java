@@ -37,8 +37,8 @@ final class Tv {
         root.addView(pads, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         // the two swipe areas side by side under the pad: purple left (dashboard views), green right (agents). Swipe UP = the next one.
         LinearLayout pair = new LinearLayout(a); pair.setOrientation(LinearLayout.HORIZONTAL);
-        viewLbl = strip(pair, VIEWS, "dashboard\nviews", d -> step(views, false, d));
-        agentLbl = strip(pair, AGENTS, "agents", d -> step(agents, true, d));
+        viewLbl = strip(pair, VIEWS, "dashboard\nviews", d -> step(views, false, d), null);
+        agentLbl = strip(pair, AGENTS, "agents", d -> step(agents, true, d), this::nextMode);   // a long press changes which agents are surfed
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(210)); pl.setMargins(0, a.dp(6), 0, 0); root.addView(pair, pl);
         // one press straight to this repo's own agent (Claude Web, the one that builds the harness and this app), wherever the channels stand
         android.widget.Button home = a.button("★  Claude Web", 0xFFC96442, v -> goHome()); home.setTextSize(16);
@@ -93,18 +93,45 @@ final class Tv {
         });
     }
     interface Swipe { void go(int dir); }
+
+    // ---- which agents the green area surfs: a long press on it steps through the modes ----
+    static final String[] MODES = { "All agents", "Working tasks", "Recurring tasks" };
+    final List<String[]> allAgents = new ArrayList<>(); final java.util.Set<String> working = new java.util.HashSet<>(), recurring = new java.util.HashSet<>(); int mode = -1;
+    static String key(String sourceId, String repoId) { return (sourceId == null || sourceId.isEmpty() || "self".equals(sourceId) ? "self" : sourceId) + "|" + repoId; }
+    /** Rebuilds the surfed list for the mode; the agent that was showing stays the place in it when it is part of it. */
+    void applyMode(String[] was) {
+        if (mode < 0) mode = a.prefs.getInt("tvMode", 0);
+        agents.clear();
+        for (String[] x : allAgents) if (mode == 0 || (mode == 1 ? working : recurring).contains(key(x[3], x[0]))) agents.add(x);
+        ai = -1; if (was != null) for (int i = 0; i < agents.size(); i++) if (agents.get(i)[0].equals(was[0]) && agents.get(i)[3].equals(was[3])) ai = i;
+        agentLbl.setText(ai >= 0 ? "⌃\n" + agents.get(ai)[1] + "\n⌄" : "⌃\n" + MODES[mode] + " (" + agents.size() + ")\n⌄");
+        if (ai >= 0) box.setHint("Message " + agents.get(ai)[1] + "…");
+    }
+    void nextMode() {
+        if (pending) { pending = false; a.ui.removeCallbacks(commit); }          // a choice that was waiting is dropped: the list under it changes
+        final String[] was = ai >= 0 && ai < agents.size() ? agents.get(ai) : null;
+        mode = ((mode < 0 ? 0 : mode) + 1) % MODES.length; a.prefs.edit().putInt("tvMode", mode).apply();
+        applyMode(was);
+        // said in the middle of the glasses, like a channel: the mode, its neighbours, how many agents it holds
+        List<String[]> ms = new ArrayList<>(); for (String m : MODES) ms.add(new String[] { m, m });
+        banner(ms, mode, true, false);
+        if (bn != null) { bnKind.setText("AGENT CHANNELS: WHICH AGENTS"); bnPos.setText(agents.size() + (agents.size() == 1 ? " agent" : " agents") + (agents.isEmpty() ? "   ·   none right now" : "")); }
+        a.ui.removeCallbacks(hide); a.ui.postDelayed(hide, 2500);
+    }
+    final Runnable hide = () -> { if (!this.pending) hideBanner(); };
     void goHome() {
         int k = -1; for (int i = 0; i < agents.size(); i++) if (MainActivity.REPO.equals(agents.get(i)[0]) && "self".equals(agents.get(i)[3])) k = i;
         if (k < 0) { agentLbl.setText("⌃\nClaude Web\n⌄"); a.work.execute(() -> { load(); a.command(a.addr(), "open-agent", "{\"repoId\":\"" + MainActivity.REPO + "\"}"); }); return; }
         if (pending) { pending = false; a.ui.removeCallbacks(commit); hideBanner(); }
         ai = k - 1; step(agents, true, 1); commitNow();   // straight there: nothing to choose, so no waiting
     }
-    TextView strip(LinearLayout root, int color, String label, Swipe s) {
+    TextView strip(LinearLayout root, int color, String label, Swipe s, Runnable onLong) {
         final TextView t = a.text("⌃\n" + label + "\n⌄", 16, 0xFFFFFFFF, true); t.setGravity(Gravity.CENTER); t.setMaxLines(6); t.setPadding(a.dp(6), 0, a.dp(6), 0); t.setBackground(a.box(color, 0, 16));
         t.setOnTouchListener(new View.OnTouchListener() { float y0; public boolean onTouch(View v, MotionEvent e) {
             if (e.getActionMasked() == MotionEvent.ACTION_DOWN) y0 = e.getY();
             else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
                 float dy = e.getY() - y0;
+                if (onLong != null && Math.abs(dy) <= a.dp(28) && e.getEventTime() - e.getDownTime() > 450) { onLong.run(); return true; }   // held still: the mode
                 if (Math.abs(dy) > a.dp(28)) s.go(dy < 0 ? 1 : -1);                         // swipe up = the next one, down = the one before
                 else if (pending) commitNow();                                               // a tap while a choice is waiting: open it now
                 else s.go(e.getY() < v.getHeight() / 2f ? 1 : -1);                           // otherwise a tap steps: upper half next, lower half previous
@@ -138,13 +165,28 @@ final class Tv {
             List<String[]> vw = new ArrayList<>();
             org.json.JSONArray ps = new org.json.JSONObject(a.body(base + "/api/settings/view-presets", base)).optJSONArray("presets");
             for (int i = 0; ps != null && i < ps.length(); i++) vw.add(new String[] { ps.getJSONObject(i).optString("id"), ps.getJSONObject(i).optString("name") });
+            // which agents the Babysitter shows with work on the board, and which carry a recurring task (the same sources its tab reads)
+            final java.util.Set<String> wk = new java.util.HashSet<>(), rc = new java.util.HashSet<>();
+            try {
+                org.json.JSONArray nodes = new org.json.JSONObject(a.body(base + "/api/taskgraph", base)).optJSONArray("nodes");
+                for (int i = 0; nodes != null && i < nodes.length(); i++) {
+                    org.json.JSONObject n = nodes.getJSONObject(i); String st = n.optString("status", "todo"); if (!(st.equals("doing") || st.equals("committed") || st.equals("pr-opened"))) continue;
+                    org.json.JSONArray as = n.optJSONArray("assignees");
+                    if (as != null && as.length() > 0) for (int k = 0; k < as.length(); k++) wk.add(key(as.getJSONObject(k).optString("sourceId"), as.getJSONObject(k).optString("repoId")));
+                    else if (!n.optString("repoId").isEmpty()) wk.add(key(n.optString("sourceId"), n.optString("repoId")));
+                }
+                org.json.JSONArray ts = new org.json.JSONObject(a.body(base + "/api/recurring", base)).optJSONArray("tasks");
+                for (int i = 0; ts != null && i < ts.length(); i++) if (!ts.getJSONObject(i).optString("repoId").isEmpty()) rc.add(key(ts.getJSONObject(i).optString("sourceId"), ts.getJSONObject(i).optString("repoId")));
+            } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv modes", e); }
             // where the screen is now, so the first swipe goes to the neighbour of what is showing
             int cur = -1; boolean home = false;
             try { org.json.JSONArray sc = new org.json.JSONArray(a.body(base + "/api/remote/screens", base)); home = sc.length() > 0; for (int i = 0; i < sc.length(); i++) { String act = sc.getJSONObject(i).optString("activeAgent"); for (int k = 0; k < ag.size(); k++) if ("self".equals(ag.get(k)[3]) && (ag.get(k)[0].equals(act) || ag.get(k)[1].equals(act))) cur = k; } } catch (Throwable ignored) { }
             final int c = cur; screenOn = locate(base); android.util.Log.i("GlassesDesk", "tv: the screen is on " + screenOn);
             a.ui.post(() -> {
-                agents.clear(); agents.addAll(ag); views.clear(); views.addAll(vw); if (c >= 0) ai = c; loadedAt = System.currentTimeMillis(); if (ai >= 0 && ai < agents.size()) box.setHint("Message " + agents.get(ai)[1] + "…");
-                agentLbl.setText(agents.isEmpty() ? "no agents (is the app signed in? Harness → Fix)" : ai >= 0 ? "⌃\n" + agents.get(ai)[1] + "\n⌄" : "⌃\nagents (" + agents.size() + ")\n⌄");
+                final String[] was = c >= 0 ? ag.get(c) : ai >= 0 && ai < agents.size() ? agents.get(ai) : null;
+                allAgents.clear(); allAgents.addAll(ag); working.clear(); working.addAll(wk); recurring.clear(); recurring.addAll(rc); views.clear(); views.addAll(vw); loadedAt = System.currentTimeMillis();
+                applyMode(was);
+                if (allAgents.isEmpty()) agentLbl.setText("no agents (is the app signed in? Harness → Fix)");
                 viewLbl.setText(views.isEmpty() ? "no saved dashboard views" : vi >= 0 ? "⌃\n" + views.get(vi)[1] + "\n⌄" : "⌃\ndashboard views (" + views.size() + ")\n⌄");
             });
         } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv load", e); a.ui.post(() -> agentLbl.setText("could not read the harness: Harness → Fix")); }
