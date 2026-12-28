@@ -48,8 +48,8 @@ final class Tv {
         android.widget.Button mic = a.button("🎤", 0xFF6D28D9, v -> a.tvDictate()); mic.setTextSize(24);
         comp.addView(mic, new LinearLayout.LayoutParams(a.dp(64), ViewGroup.LayoutParams.MATCH_PARENT));
         box = new android.widget.EditText(a); box.setHint("Message the agent…"); box.setHintTextColor(MainActivity.MUT); box.setTextColor(MainActivity.TX); box.setTextSize(16); box.setMaxLines(4); box.setGravity(Gravity.TOP | Gravity.START); box.setBackground(null);
-        // no keyboard on this tab, ever: it pushes the whole layout around. The box only shows what was dictated; a long press empties it.
-        box.setShowSoftInputOnFocus(false); box.setFocusable(false); box.setFocusableInTouchMode(false); box.setCursorVisible(false); box.setLongClickable(true);
+        // a tap puts the cursor in the box but does not call the keyboard up, and the layout never moves for a keyboard on this tab. A long press empties the box.
+        box.setShowSoftInputOnFocus(false); box.setFocusable(true); box.setFocusableInTouchMode(true); box.setCursorVisible(true); box.setLongClickable(true);   // focus and a cursor stay: a dictation app (Wispr Flow) types where the cursor is
         box.setOnLongClickListener(v -> { box.setText(""); return true; });
         box.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1); bl.setMargins(a.dp(6), 0, a.dp(6), 0); comp.addView(box, bl);
