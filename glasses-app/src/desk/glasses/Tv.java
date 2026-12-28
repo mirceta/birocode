@@ -48,6 +48,9 @@ final class Tv {
         android.widget.Button mic = a.button("🎤", 0xFF6D28D9, v -> a.tvDictate()); mic.setTextSize(24);
         comp.addView(mic, new LinearLayout.LayoutParams(a.dp(64), ViewGroup.LayoutParams.MATCH_PARENT));
         box = new android.widget.EditText(a); box.setHint("Message the agent…"); box.setHintTextColor(MainActivity.MUT); box.setTextColor(MainActivity.TX); box.setTextSize(16); box.setMaxLines(4); box.setGravity(Gravity.TOP | Gravity.START); box.setBackground(null);
+        // no keyboard on this tab, ever: it pushes the whole layout around. The box only shows what was dictated; a long press empties it.
+        box.setShowSoftInputOnFocus(false); box.setFocusable(false); box.setFocusableInTouchMode(false); box.setCursorVisible(false); box.setLongClickable(true);
+        box.setOnLongClickListener(v -> { box.setText(""); return true; });
         box.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1); bl.setMargins(a.dp(6), 0, a.dp(6), 0); comp.addView(box, bl);
         sendBtn = a.button("Send", 0xFF238636, v -> send()); sendBtn.setTextSize(17);
