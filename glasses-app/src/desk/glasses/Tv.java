@@ -15,7 +15,7 @@ import java.util.List;
  *   top     the Mouse's touchpad
  *   purple  (left)  swipe up / down: the dashboard's saved views (the arch side), one after the other
  *   green   (right) swipe up / down: the agents, like TV channels
- *   bottom  the app's own swipe bar, as on every tab
+ *   bottom  instead of the app's swipe bar: Dictate, a box, Send: a message to the agent that is showing
  * The two strips have different colours so they tell apart at the edge of the eye. Each shows what it is on.
  */
 final class Tv {
@@ -40,7 +40,42 @@ final class Tv {
         viewLbl = strip(pair, VIEWS, "dashboard\nviews", d -> step(views, false, d));
         agentLbl = strip(pair, AGENTS, "agents", d -> step(agents, true, d));
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(210)); pl.setMargins(0, a.dp(6), 0, 0); root.addView(pair, pl);
+        // where the app's swipe bar sits on the other tabs: on this one, write to the agent that is showing. Dictate or type, then Send.
+        LinearLayout comp = new LinearLayout(a); comp.setOrientation(LinearLayout.HORIZONTAL); comp.setGravity(Gravity.CENTER_VERTICAL); comp.setBackground(a.box(MainActivity.PANEL, MainActivity.LINE, 14)); comp.setPadding(a.dp(6), a.dp(4), a.dp(6), a.dp(4));
+        android.widget.Button mic = a.button("🎤", 0xFF6D28D9, v -> a.tvDictate()); mic.setTextSize(24);
+        comp.addView(mic, new LinearLayout.LayoutParams(a.dp(64), ViewGroup.LayoutParams.MATCH_PARENT));
+        box = new android.widget.EditText(a); box.setHint("Message the agent…"); box.setHintTextColor(MainActivity.MUT); box.setTextColor(MainActivity.TX); box.setTextSize(16); box.setMaxLines(4); box.setGravity(Gravity.TOP | Gravity.START); box.setBackground(null);
+        box.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1); bl.setMargins(a.dp(6), 0, a.dp(6), 0); comp.addView(box, bl);
+        sendBtn = a.button("Send", 0xFF238636, v -> send()); sendBtn.setTextSize(17);
+        comp.addView(sendBtn, new LinearLayout.LayoutParams(a.dp(84), ViewGroup.LayoutParams.MATCH_PARENT));
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(124)); cl.setMargins(0, a.dp(6), 0, 0); root.addView(comp, cl);
         return root;
+    }
+    android.widget.EditText box; android.widget.Button sendBtn;
+    /** What was dictated is added to the box, to be read (and corrected) before it is sent. */
+    void heard(String said) { if (said == null || said.isEmpty()) return; String cur = box.getText().toString(); box.setText(cur.isEmpty() ? said : cur.replaceAll("\\s+$", "") + " " + said); box.setSelection(box.getText().length()); }
+    void send() {
+        final String msg = box.getText().toString().trim(); if (msg.isEmpty()) return;
+        if (ai < 0 || ai >= agents.size()) { box.setHint("Swipe the green area to an agent first"); return; }
+        final String[] ag = agents.get(ai); final String base = a.addr(); sendBtn.setEnabled(false); sendBtn.setText("…");
+        a.work.execute(() -> {
+            int code = 0;
+            try {
+                java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(base + "/api/chat").openConnection(); h.setRequestMethod("POST"); h.setConnectTimeout(6000); h.setReadTimeout(8000);
+                String c = android.webkit.CookieManager.getInstance().getCookie(base); if (c != null) h.setRequestProperty("Cookie", c);
+                h.setRequestProperty("Content-Type", "application/json"); h.setRequestProperty("X-Repo-Id", ag[0]); h.setDoOutput(true);
+                org.json.JSONObject j = new org.json.JSONObject().put("message", msg); if (!ag[2].isEmpty()) j.put("sessionId", ag[2]);
+                h.getOutputStream().write(j.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)); h.getOutputStream().close();
+                code = h.getResponseCode(); h.disconnect();   // the answer is the run's stream; the run goes on at the harness without it
+            } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv send", e); }
+            final int cd = code;
+            a.ui.post(() -> {
+                sendBtn.setEnabled(true); sendBtn.setText("Send");
+                if (cd == 200) { box.setText(""); box.setHint("Sent to " + ag[1] + " ✓"); }
+                else box.setHint(cd == 409 ? ag[1] + " is busy: not sent" : cd == 401 || cd == 403 ? "Not signed in: Harness → Fix" : "Not sent (" + cd + "): Harness → Fix");
+            });
+        });
     }
     interface Swipe { void go(int dir); }
     TextView strip(LinearLayout root, int color, String label, Swipe s) {
@@ -67,16 +102,16 @@ final class Tv {
             java.util.Map<String, String> names = new java.util.HashMap<>();
             for (int i = 0; i < repos.length(); i++) names.put(repos.getJSONObject(i).optString("id"), repos.getJSONObject(i).optString("name"));
             List<String[]> ag = new ArrayList<>();
-            for (int i = 0; i < dock.length(); i++) { org.json.JSONObject o = dock.getJSONObject(i); String id = o.optString("repoId"); if (id.isEmpty()) continue; String n = o.optString("repoName"); if (n.isEmpty()) n = names.containsKey(id) ? names.get(id) : id; ag.add(new String[] { id, n }); }
+            for (int i = 0; i < dock.length(); i++) { org.json.JSONObject o = dock.getJSONObject(i); String id = o.optString("repoId"); if (id.isEmpty()) continue; String n = o.optString("repoName"); if (n.isEmpty()) n = names.containsKey(id) ? names.get(id) : id; ag.add(new String[] { id, n, o.optString("sessionId") }); }
             List<String[]> vw = new ArrayList<>();
             org.json.JSONArray ps = new org.json.JSONObject(a.body(base + "/api/settings/view-presets", base)).optJSONArray("presets");
             for (int i = 0; ps != null && i < ps.length(); i++) vw.add(new String[] { ps.getJSONObject(i).optString("id"), ps.getJSONObject(i).optString("name") });
             // where the screen is now, so the first swipe goes to the neighbour of what is showing
             int cur = -1;
-            try { org.json.JSONArray sc = new org.json.JSONArray(a.body(base + "/api/remote/screens", base)); for (int i = 0; i < sc.length(); i++) { String act = sc.getJSONObject(i).optString("activeAgent"); for (int k = 0; k < ag.size(); k++) if (ag.get(k)[0].equals(act)) cur = k; } } catch (Throwable ignored) { }
+            try { org.json.JSONArray sc = new org.json.JSONArray(a.body(base + "/api/remote/screens", base)); for (int i = 0; i < sc.length(); i++) { String act = sc.getJSONObject(i).optString("activeAgent"); for (int k = 0; k < ag.size(); k++) if (ag.get(k)[0].equals(act) || ag.get(k)[1].equals(act)) cur = k;   // the screen reports the agent by its name } } catch (Throwable ignored) { }
             final int c = cur;
             a.ui.post(() -> {
-                agents.clear(); agents.addAll(ag); views.clear(); views.addAll(vw); if (c >= 0) ai = c; loadedAt = System.currentTimeMillis();
+                agents.clear(); agents.addAll(ag); views.clear(); views.addAll(vw); if (c >= 0) ai = c; loadedAt = System.currentTimeMillis(); if (ai >= 0 && ai < agents.size()) box.setHint("Message " + agents.get(ai)[1] + "…");
                 agentLbl.setText(agents.isEmpty() ? "no agents (is the app signed in? Harness → Fix)" : ai >= 0 ? "⌃\n" + agents.get(ai)[1] + "\n⌄" : "⌃\nagents (" + agents.size() + ")\n⌄");
                 viewLbl.setText(views.isEmpty() ? "no saved dashboard views" : vi >= 0 ? "⌃\n" + views.get(vi)[1] + "\n⌄" : "⌃\ndashboard views (" + views.size() + ")\n⌄");
             });
@@ -87,7 +122,7 @@ final class Tv {
         int i = isAgents ? ai : vi; i = i < 0 ? (dir > 0 ? 0 : list.size() - 1) : ((i + dir) % list.size() + list.size()) % list.size();
         if (isAgents) ai = i; else vi = i;
         final String[] it = list.get(i);
-        (isAgents ? agentLbl : viewLbl).setText("⌃\n" + it[1] + "\n⌄");
+        (isAgents ? agentLbl : viewLbl).setText("⌃\n" + it[1] + "\n⌄"); if (isAgents) box.setHint("Message " + it[1] + "…");
         final String base = a.addr();
         a.work.execute(() -> {
             boolean ok = isAgents ? a.command(base, "open-agent", "{\"repoId\":\"" + it[0] + "\"}") : a.command(base, "open-view", "{\"view\":\"status\",\"preset\":\"" + it[0] + "\"}");

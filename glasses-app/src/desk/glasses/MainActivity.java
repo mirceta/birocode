@@ -188,7 +188,7 @@ public class MainActivity extends Activity {
         web.setVisibility(remote ? View.VISIBLE : View.GONE); oneView.setVisibility(which == 1 ? View.VISIBLE : View.GONE); deskView.setVisibility(which == 2 ? View.VISIBLE : View.GONE); mouseView.setVisibility(which == 3 ? View.VISIBLE : View.GONE); awayView.setVisibility(which == 4 ? View.VISIBLE : View.GONE); tabAway.setBackground(box(which == 4 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 4) refreshAway(); tabMouse.setBackground(box(which == 3 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 3) mouse.show();
         if (!busy) log = which == 1 ? oneLog : which == 4 ? awayLog : which == 5 ? harnessLog : which == 6 ? displayLog : deskLog;
         tabRemote.setBackground(box(remote ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabOne.setBackground(box(which == 1 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabHarness.setBackground(box(which == 5 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); harnessView.setVisibility(which == 5 ? View.VISIBLE : View.GONE); displayView.setVisibility(which == 6 ? View.VISIBLE : View.GONE); tabDisplay.setBackground(box(which == 6 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
-        tvView.setVisibility(which == 8 ? View.VISIBLE : View.GONE); tabTv.setBackground(box(which == 8 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 8) tv.show();
+        tvView.setVisibility(which == 8 ? View.VISIBLE : View.GONE); tabTv.setBackground(box(which == 8 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 8) tv.show(); swipeBar.setVisibility(which == 8 ? View.GONE : View.VISIBLE);   // the TV tab uses that room for its message box
         chat.setVisibility(which == 7 ? View.VISIBLE : View.GONE); tabChat.setBackground(box(which == 7 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
         if (which == 7) { final String cb = addr(); final String want = cb + (signedIn(cb) ? "/remote?chat=" + REPO : "/studio"); if (!want.equals(chatLoaded)) { chatLoaded = want; chat.loadUrl(want); } } tabGlasses.setBackground(box(which == 2 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
         if (remote) {
@@ -600,6 +600,7 @@ public class MainActivity extends Activity {
     }); } }
     void heard(String said) { (chat.getVisibility() == View.VISIBLE ? chat : web).evaluateJavascript("window.__remoteDictated && window.__remoteDictated(" + org.json.JSONObject.quote(said) + ")", null); }
 
+    void tvDictate() { Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH); i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM); try { startActivityForResult(i, 10); } catch (Exception e) { tv.box.setHint("No speech recognition on this phone"); } }
     void speak(boolean enter) {
         sendEnter = enter;
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH); i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM); i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak. It goes into the window in the glasses.");
@@ -607,6 +608,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == 10) { ArrayList<String> h = res == RESULT_OK && data != null ? data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) : null; tv.heard(h == null || h.isEmpty() ? "" : h.get(0)); return; }
         if (req == 8) { ArrayList<String> h = res == RESULT_OK && data != null ? data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) : null; heard(h == null || h.isEmpty() ? "" : h.get(0)); return; }
         if (req != 7 || res != RESULT_OK || data == null) return;
         ArrayList<String> r = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS); if (r == null || r.isEmpty()) return;
