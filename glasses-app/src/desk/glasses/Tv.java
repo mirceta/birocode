@@ -108,7 +108,7 @@ final class Tv {
             for (int i = 0; ps != null && i < ps.length(); i++) vw.add(new String[] { ps.getJSONObject(i).optString("id"), ps.getJSONObject(i).optString("name") });
             // where the screen is now, so the first swipe goes to the neighbour of what is showing
             int cur = -1;
-            try { org.json.JSONArray sc = new org.json.JSONArray(a.body(base + "/api/remote/screens", base)); for (int i = 0; i < sc.length(); i++) { String act = sc.getJSONObject(i).optString("activeAgent"); for (int k = 0; k < ag.size(); k++) if (ag.get(k)[0].equals(act) || ag.get(k)[1].equals(act)) cur = k;   // the screen reports the agent by its name } } catch (Throwable ignored) { }
+            try { org.json.JSONArray sc = new org.json.JSONArray(a.body(base + "/api/remote/screens", base)); for (int i = 0; i < sc.length(); i++) { String act = sc.getJSONObject(i).optString("activeAgent"); for (int k = 0; k < ag.size(); k++) if (ag.get(k)[0].equals(act) || ag.get(k)[1].equals(act)) cur = k; } } catch (Throwable ignored) { }
             final int c = cur;
             a.ui.post(() -> {
                 agents.clear(); agents.addAll(ag); views.clear(); views.addAll(vw); if (c >= 0) ai = c; loadedAt = System.currentTimeMillis(); if (ai >= 0 && ai < agents.size()) box.setHint("Message " + agents.get(ai)[1] + "…");
