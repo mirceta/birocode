@@ -272,7 +272,7 @@ final class Tv {
         if (ai >= 0) box.setHint("Message " + agents.get(ai)[1] + "…");
     }
     void nextMode() {
-        if (pending) { pending = false; a.ui.removeCallbacks(commit); }          // a choice that was waiting is dropped: the list under it changes
+        if (pending) { pending = false; a.ui.removeCallbacks(giveUp); }          // a choice that was waiting is dropped: the list under it changes
         final String[] was = ai >= 0 && ai < agents.size() ? agents.get(ai) : null;
         mode = ((mode < 0 ? 0 : mode) + 1) % MODES.length; a.prefs.edit().putInt("tvMode", mode).apply();
         applyMode(was);
@@ -287,19 +287,21 @@ final class Tv {
     void goHome() {
         int k = -1; for (int i = 0; i < agents.size(); i++) if (MainActivity.REPO.equals(agents.get(i)[0]) && "self".equals(agents.get(i)[3])) k = i;
         if (k < 0) { agentLbl.setText("⌃\nClaude Web\n⌄"); a.work.execute(() -> { load(); a.command(a.addr(), "open-agent", "{\"repoId\":\"" + MainActivity.REPO + "\"}"); }); return; }
-        if (pending) { pending = false; a.ui.removeCallbacks(commit); hideBanner(); }
+        if (pending) { pending = false; a.ui.removeCallbacks(giveUp); hideBanner(); }
         ai = k - 1; step(agents, true, 1); commitNow();   // straight there: nothing to choose, so no waiting
     }
     TextView strip(LinearLayout root, int color, String label, Swipe s, Runnable onLong) {
         final TextView t = a.text("⌃\n" + label + "\n⌄", 16, 0xFFFFFFFF, true); t.setGravity(Gravity.CENTER); t.setMaxLines(6); t.setPadding(a.dp(6), 0, a.dp(6), 0); t.setBackground(a.box(color, 0, 16));
-        t.setOnTouchListener(new View.OnTouchListener() { float y0; public boolean onTouch(View v, MotionEvent e) {
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) y0 = e.getY();
+        t.setOnTouchListener(new View.OnTouchListener() { float y0, x0; public boolean onTouch(View v, MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { y0 = e.getY(); x0 = e.getX(); }
             else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
                 float dy = e.getY() - y0;
                 if (onLong != null && Math.abs(dy) <= a.dp(28) && e.getEventTime() - e.getDownTime() > 450) { onLong.run(); return true; }   // held still: the mode
-                if (Math.abs(dy) > a.dp(28)) s.go(dy < 0 ? 1 : -1);                         // swipe up = the next one, down = the one before
-                else if (pending) commitNow();                                               // a tap while a choice is waiting: open it now
-                else s.go(e.getY() < v.getHeight() / 2f ? 1 : -1);                           // otherwise a tap steps: upper half next, lower half previous
+                float dx = e.getX() - x0;
+                if (Math.abs(dx) > a.dp(40) && Math.abs(dx) > Math.abs(dy)) cancel();       // sideways: close the list, open nothing
+                else if (Math.abs(dy) > a.dp(28)) s.go(dy < 0 ? 1 : -1);                    // swipe up = the next one, down = the one before
+                else if (pending) commitNow();                                               // a tap = open what is picked. Nothing opens by itself.
+                else s.go(0);                                                                // a tap with nothing waiting: show the list where it stands
             }
             return true; } });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1); lp.setMargins(a.dp(3), 0, a.dp(3), 0); root.addView(t, lp);
@@ -371,7 +373,7 @@ final class Tv {
     }
     // ---- swipe first, open later: a swipe only moves the choice and names it in the middle of the glasses; after two
     // quiet seconds that one is opened. Seven swipes and a pause land on the seventh; the six in between are never loaded.
-    static final int WAIT_MS = 2000;
+    static final int IDLE_MS = 30000;   // left alone this long, the list closes and nothing is opened (there is no timer that opens)
     boolean pending, pendAgents; int pendFrom;
     final Runnable commit = this::commitNow;
     void step(List<String[]> list, boolean isAgents, int dir) {
@@ -379,16 +381,27 @@ final class Tv {
         if (pending && pendAgents != isAgents) commitNow();                      // the other strip was still waiting: it goes first
         int cur = isAgents ? ai : vi;
         if (!pending) { pending = true; pendAgents = isAgents; pendFrom = cur; }
-        int i = cur < 0 ? (dir > 0 ? 0 : list.size() - 1) : ((cur + dir) % list.size() + list.size()) % list.size();
+        int i = cur < 0 ? (dir >= 0 ? 0 : list.size() - 1) : ((cur + dir) % list.size() + list.size()) % list.size();
         if (isAgents) ai = i; else vi = i;
         final String[] it = list.get(i);
         (isAgents ? agentLbl : viewLbl).setText("⌃\n" + it[1] + "\n⌄"); if (isAgents) box.setHint("Message " + it[1] + "…");
         if (isAgents && mode > 0 && pageMode == mode && bw != null && it.length > 5) showRows(it[5]); else banner(list, i, isAgents, i == pendFrom);
-        a.ui.removeCallbacks(commit); a.ui.postDelayed(commit, WAIT_MS);
+        a.ui.removeCallbacks(giveUp); a.ui.postDelayed(giveUp, IDLE_MS);
     }
     /** Opens what the choice stands on, now. Back where it started: nothing is opened. */
+    final Runnable giveUp = this::cancel;
+    /** The list is closed and the choice goes back to where it started: nothing is opened. */
+    void cancel() {
+        a.ui.removeCallbacks(giveUp); hideBanner();
+        if (!pending) return; pending = false;
+        final List<String[]> list = pendAgents ? agents : views;
+        if (pendAgents) ai = pendFrom; else vi = pendFrom;
+        final int i = pendFrom;
+        (pendAgents ? agentLbl : viewLbl).setText(i >= 0 && i < list.size() ? "⌃\n" + list.get(i)[1] + "\n⌄" : "⌃\n" + (pendAgents ? MODES[Math.max(0, mode)] + " (" + list.size() + ")" : "dashboard views (" + list.size() + ")") + "\n⌄");
+        if (pendAgents && i >= 0 && i < list.size()) box.setHint("Message " + list.get(i)[1] + "…");
+    }
     void commitNow() {
-        a.ui.removeCallbacks(commit); hideBanner();
+        a.ui.removeCallbacks(giveUp); hideBanner();
         if (!pending) return; pending = false;
         final boolean isAgents = pendAgents; final List<String[]> list = isAgents ? agents : views; final int i = isAgents ? ai : vi;
         if (i < 0 || i >= list.size() || i == pendFrom) return;
@@ -470,7 +483,7 @@ final class Tv {
                 info = b.toString();
             }
             bnInfo.setText(info); bnInfo.setVisibility(info.isEmpty() ? View.GONE : View.VISIBLE);
-            bnPos.setText((i + 1) + " of " + n + (back ? "   ·   where you are: nothing changes" : "   ·   opens in 2 s"));
+            bnPos.setText((i + 1) + " of " + n + (back ? "   ·   where you are now" : "") + "   ·   tap: open   ·   swipe sideways: close");
         } catch (Throwable e) { android.util.Log.e("GlassesDesk", "banner", e); }
     }
     TextView line(android.content.Context c, float px, int color, boolean bold) { TextView t = new TextView(c); t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px); t.setTextColor(color); t.setGravity(Gravity.CENTER); t.setMaxLines(1); if (bold) t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); t.setPadding(0, Math.round(px / 6), 0, Math.round(px / 6)); return t; }
