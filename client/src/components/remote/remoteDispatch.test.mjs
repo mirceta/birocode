@@ -181,3 +181,16 @@ test('navigate: the big screen leaves for the URL the hub planned — http(s) on
   assert.equal(await dispatch({ type: 'navigate', args: { url: 'javascript:x' } }), 'navigate: no url');
   assert.equal(gone.length, 1);
 });
+
+// A screen never leaves for a harness it cannot reach (the glasses on 4G, sent to a peer's LAN address).
+test('reachableFrom: same origin is reachable without asking; another origin must answer its health check', async () => {
+  const { reachableFrom } = await import('./remoteDispatch.js');
+  const asked = [];
+  const win = (fetchImpl) => ({ location: { href: 'http://hub:5099/studio', origin: 'http://hub:5099' }, fetch: fetchImpl });
+  assert.equal(await reachableFrom(win(async (u) => { asked.push(u); }), 'http://hub:5099/remote?pin=1'), true);
+  assert.deepEqual(asked, []);
+  assert.equal(await reachableFrom(win(async (u) => { asked.push(u); return {}; }), 'http://192.168.0.42:5099/remote?pin=1'), true);
+  assert.deepEqual(asked, ['http://192.168.0.42:5099/api/health']);
+  assert.equal(await reachableFrom(win(async () => { throw new TypeError('Failed to fetch'); }), 'http://192.168.0.42:5099/remote'), false);
+  assert.equal(await reachableFrom(win((u, o) => new Promise((_, rej) => o.signal.addEventListener('abort', () => rej(new Error('aborted'))))), 'http://192.168.0.42:5099/remote', 30), false);
+});

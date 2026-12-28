@@ -1509,6 +1509,7 @@
   "remote.dictate": "Dikte et",
   "remote.listening": "Dinliyor…",
   "remote.clear": "Temizle",
+  "remote.screenStayed": "Ekran o makineye ulaşamıyor, burada kalıyor. Ajana yine de yazabilirsiniz.",
   "remote.view.kanban": "Kanban",
   "remote.view.status": "Durum",
   "remote.view.arch": "Arch",

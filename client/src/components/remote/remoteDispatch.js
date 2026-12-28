@@ -6,6 +6,18 @@
 // lane, stop) with the code the UI already has — nothing new is rendered. Pure parts are node-tested.
 import { OPEN_AGENT_MESSAGE } from '../shared/agentLink.js';
 
+/** Can this page load another harness's address? Same origin: yes. Another origin: its /api/health must answer in time. */
+export async function reachableFrom(win, url, ms = 3500) {
+  try {
+    const target = new URL(url, win.location.href);
+    if (target.origin === win.location.origin || typeof win.fetch !== 'function') return true;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ms);
+    try { await win.fetch(`${target.origin}/api/health`, { mode: 'no-cors', cache: 'no-store', signal: ctl.signal }); return true; }
+    finally { clearTimeout(timer); }
+  } catch { return false; }
+}
+
 /** Fired on the Management App's window to apply a saved view preset by id (detail: { id }). */
 export const PRESET_EVENT = 'claudeweb:apply-preset';
 export const REMOTE_TYPES = ['open-agent', 'open-view', 'scroll', 'zoom', 'lane', 'stop', 'layout', 'push-app', 'pair', 'navigate'];
@@ -267,6 +279,10 @@ export function createDispatcher(env) {
       case 'navigate': {
         const url = navigableUrl(args.url);
         if (!url) return describeOutcome(cmd, 'no url');
+        // Never leave for a harness this screen cannot reach (seen 2026-12-28: the glasses on 4G were sent to a peer's
+        // LAN address, the page never loaded, and with it went the listener — the remote was dead until the page was
+        // opened again by hand). The screen stays; the phone notices no screen arrived there and comes back by itself.
+        if (!(await reachableFrom(win, url))) return describeOutcome(cmd, 'cannot reach that harness from this screen; staying here');
         go(url);
         return describeOutcome(cmd, `leaving for ${url}`);
       }

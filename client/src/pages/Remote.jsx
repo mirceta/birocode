@@ -165,6 +165,8 @@ function RemotePanel({ t }) {
       setScreens(here); setPeerScreens(there);
       if (there.length) hopRef.current.seenThere = true;
       const next = followScreen(on, here, there, { seenThere: hopRef.current.seenThere, sinceHopMs: Date.now() - hopRef.current.at });
+      // came back without ever being seen there: the screen could not reach that machine and stayed here
+      if (next !== on && next === 'self' && !hopRef.current.seenThere) setNotice(t('remote.screenStayed'));
       if (next !== on) setScreenOn(next);
     };
     const dockPoll = () => apiGet('/dock').then((d) => { if (!stop) setTabs(Array.isArray(d) ? d : []); }).catch(() => {});

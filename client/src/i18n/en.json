@@ -1543,6 +1543,7 @@
   "remote.dictate": "Dictate",
   "remote.listening": "Listening…",
   "remote.clear": "Clear",
+  "remote.screenStayed": "The screen cannot reach that machine, so it stays here. You can still write to the agent.",
   "remote.view.kanban": "Kanban",
   "remote.view.status": "Status",
   "remote.view.arch": "Arch",
