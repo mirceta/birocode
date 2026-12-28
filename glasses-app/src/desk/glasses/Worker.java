@@ -16,7 +16,7 @@ public final class Worker {
     /** Every command and every progress line with its time, kept on the phone: after the phone restarted by itself in the
      *  middle of a set-up (2026-12-27 12:59) nothing was left to say which step it was in. */
     static final String TRACE = "/data/local/tmp/glassesdesk-trace.txt";
-    static synchronized void trace(String s) { try (java.io.FileWriter w = new java.io.FileWriter(TRACE, true)) { w.write(new java.text.SimpleDateFormat("HH:mm:ss.SSS").format(new java.util.Date()) + "  " + s.replace('\n', ' ') + "\n"); } catch (Exception ignored) { } }
+    static synchronized void trace(String s) { try (java.io.FileWriter w = new java.io.FileWriter(TRACE, true)) { w.write(new java.text.SimpleDateFormat("HH:mm:ss.SSS").format(new java.util.Date()) + "  " + s.replace('\n', ' ').replaceAll("pin=\\d{6}", "pin=******").replaceAll(" \\d{6}$", " ******") + "\n"); } catch (Exception ignored) { } }
 
     static String sh(String cmd, int timeoutMs) {
         trace("$ " + cmd);
@@ -41,6 +41,7 @@ public final class Worker {
         try { new ProcessBuilder("sh", "-c", "killall logcat 2>/dev/null; logcat -c; setsid logcat -f /data/local/tmp/glassesdesk-logcat.txt -r 4096 -n 2 -v time '*:W' </dev/null >/dev/null 2>&1 &").start(); } catch (Exception ignored) { }
         out("run", "Starting…");
         try {
+            if (("setup".equals(job) && a.length >= 4) || ("onescreen".equals(job) && a.length >= 3)) p.pin = a[a.length - 1].matches("\\d{6}") ? a[a.length - 1] : "";
             if ("setup".equals(job) && a.length >= 3) p.setup(a[1], a[2], Worker::out);
             else if ("onescreen".equals(job) && a.length >= 2) p.oneScreen(a[1], Worker::out);
             else {

@@ -173,6 +173,11 @@ public final class Phone {
         return d >= 0 ? "sent to the window on display " + d : "sent to the phone's own screen (no pocket-xr window is open)";
     }
 
+    /** A one-time hand-over code from the harness (the app mints it with its own sign-in): the glasses' Chrome opens the
+     *  harness through it and is signed in without anyone typing the password there. Empty = open the page plainly. */
+    public String pin = "";
+    String studio(String base) { return pin.isEmpty() ? base + "/studio?screen=glasses" : base + "/remote?pin=" + pin + "&then=%2Fstudio%3Fscreen%3Dglasses"; }
+
     /** The glasses as Android sees them: an ordinary second display. -1 when not plugged in. */
     public int hdmiId() { Matcher m = Pattern.compile("DisplayInfo\\{\"HDMI screen\", displayId (\\d+)").matcher(sh("dumpsys display | grep -E 'DisplayInfo\\{\"HDMI screen'")); return m.find() ? Integer.parseInt(m.group(1)) : -1; }
 
@@ -196,7 +201,7 @@ public final class Phone {
         if (!on.contains("#" + id)) { log.line("fail", "Chrome did not open on the glasses (it is on " + (on.isEmpty() ? "no display" : "display " + on) + "). " + r.replace('\n', ' ')); return false; }
         // Chrome brings its old tabs back and may leave another one in front (seen 27 Dec: the dashboard), and the sign-in
         // cookie is not sent on a page opened from outside Chrome: so the address is typed into the tab that is in front
-        sh("input -d " + id + " keycombination 113 40; sleep 1; input -d " + id + " text '" + url + "'; sleep 1; input -d " + id + " keyevent 66; sleep 3");
+        sh("input -d " + id + " keycombination 113 40; sleep 1; input -d " + id + " text '" + studio(base) + "'; sleep 1; input -d " + id + " keyevent 66; sleep 4");
         log.line("ok", "The harness (agents) is open on the glasses, listening to the Remote tab");
         log.line("info", "Done. On the glasses: red button once switches Anchor (stays in place) / Follow (moves with your head). Drive it from the Remote tab.");
         return true;
@@ -249,7 +254,7 @@ public final class Phone {
 
         // "Side by side" puts the first-made window on the RIGHT: the agents go to the newer one (left)
         Disp left = ps.get(ps.size() - 1), right = ps.get(0);
-        String agents = base + "/studio?screen=glasses", manage = base + "/api/localview/" + repo + "/app/events-feed/manage/index.html";
+        String agents = studio(base), manage = base + "/api/localview/" + repo + "/app/events-feed/manage/index.html";
         sh("am start --display " + left.id + " -a android.intent.action.VIEW -d '" + agents + "' -p " + CHROME + " >/dev/null 2>&1; sleep 3");
         sh("am start --display " + right.id + " -a android.intent.action.VIEW -d '" + manage + "' -p " + CHROME + " >/dev/null 2>&1; sleep 3");
         // the harness's sign-in cookie is not sent on a page opened from outside Chrome ("Unauthorized"): entering the address again from the address bar sends it

@@ -112,7 +112,7 @@ public class MainActivity extends Activity {
         one.addView(text("One screen", 26, TX, true));
         one.addView(text("The harness on one big screen, held by the glasses themselves. No pocket-xr. Drive it from the Remote tab.", 14, MUT, false));
         LinearLayout o1 = card("SHOW IT");
-        o1.addView(row(button("▶  Show the harness on one screen", 0xFF238636, v -> { log = oneLog; worker("onescreen", picked != null ? picked : base()); })));
+        o1.addView(row(button("▶  Show the harness on one screen", 0xFF238636, v -> { log = oneLog; withPin(pin -> worker("onescreen", picked != null ? picked : base(), pin)); })));
         oneLog = new LinearLayout(this); oneLog.setOrientation(LinearLayout.VERTICAL); o1.addView(oneLog); add(one, o1);
         LinearLayout o2 = card("TEXT SIZE");
         o2.addView(row(button("A −   smaller", 0xFF24303D, v -> { log = oneLog; job("Text size", () -> phone.zoom(-20, -1)); }), button("A +   bigger", 0xFF24303D, v -> { log = oneLog; job("Text size", () -> phone.zoom(20, -1)); }))); add(one, o2);
@@ -278,7 +278,26 @@ public class MainActivity extends Activity {
 
     interface Job { String run(); }
     void job(String name, Job j) { if (busy) return; busy = true; ui.post(() -> log.removeAllViews()); line("run", name + "…"); work.execute(() -> { String r; android.util.Log.i("GlassesDesk", "job start: " + name); try { r = j.run(); } catch (Throwable e) { android.util.Log.e("GlassesDesk", "job failed", e); r = "!" + e; } android.util.Log.i("GlassesDesk", "job end: " + name + " -> " + r); if (r == null) r = "done"; line(r.startsWith("!") ? "fail" : "ok", r.replace("!", "")); busy = false; }); }
-    void runSetup() { worker("setup", picked != null ? picked : base(), REPO); }
+    void runSetup() { withPin(pin -> worker("setup", picked != null ? picked : base(), REPO, pin)); }
+    interface PinUse { void go(String pin); }
+    /** Asks the harness, with this app's own sign-in, for a one-time hand-over code, so the glasses' Chrome is signed in
+     *  without the password being typed in the glasses. "-" when this app is not signed in: the page then opens plainly. */
+    void withPin(PinUse use) {
+        final String b = picked != null ? picked : base(); final String cookie = android.webkit.CookieManager.getInstance().getCookie(b);
+        work.execute(() -> {
+            String pin = "-";
+            try {
+                if (cookie != null && cookie.contains("claudeweb_session=")) {
+                    HttpURLConnection h = (HttpURLConnection) new URL(b + "/api/remote/pair/new").openConnection();
+                    h.setRequestMethod("POST"); h.setConnectTimeout(5000); h.setReadTimeout(5000); h.setRequestProperty("Cookie", cookie); h.setDoOutput(true); h.setFixedLengthStreamingMode(0); h.getOutputStream().close();
+                    if (h.getResponseCode() == 200) { java.util.Scanner sc = new java.util.Scanner(h.getInputStream(), "UTF-8").useDelimiter("\\A"); java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"pin\":\"(\\d{6})\"").matcher(sc.hasNext() ? sc.next() : ""); if (m.find()) pin = m.group(1); }
+                    h.disconnect();
+                }
+            } catch (Throwable e) { android.util.Log.e("GlassesDesk", "hand-over code", e); }
+            final String p = pin; android.util.Log.i("GlassesDesk", "hand-over code: " + (p.length() == 6 ? "got one" : "none (this app is not signed in at " + b + ")"));
+            ui.post(() -> use.go(p));
+        });
+    }
 
     // ---- jobs that put another app in front run outside this app (see Worker): the phone freezes this app while it is covered ----
     static final String WLOG = "/data/local/tmp/glassesdesk.log";
