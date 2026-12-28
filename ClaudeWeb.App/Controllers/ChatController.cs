@@ -61,7 +61,10 @@ public class ChatController : ControllerBase
     /// conversation that can run concurrently with the builder — see
     /// plans/repo-ask-chat.md). <c>Browser</c> requests Claude-in-Chrome browser
     /// mode for this turn (openspec claude-in-chrome; builder lane only).</summary>
-    public record ChatRequest(string? Message, string? SessionId, string? Model, string? Lane, bool? Browser, string? Provider = null);
+    /// <summary><c>Echo</c>: the sender is not the chat that shows this conversation (the phone remote, the Android
+    /// app's TV tab), so the prompt is also announced on the run's stream as a <c>user</c> event — the same event a loop
+    /// or arch send emits — and every attached chat draws the bubble. A composer send leaves it off: it drew its own.</summary>
+    public record ChatRequest(string? Message, string? SessionId, string? Model, string? Lane, bool? Browser, string? Provider = null, bool? Echo = null);
 
     /// <summary>Only two lanes exist; anything unrecognized falls back to the
     /// builder so a stray value can never spawn an unexpected run mode.</summary>
@@ -154,12 +157,19 @@ public class ChatController : ControllerBase
             return;
         }
 
-        _logger.Info(string.IsNullOrWhiteSpace(request?.SessionId)
+        // A send from a remote that names no conversation continues the agent's main one, never a new one.
+        var echo = request?.Echo == true;
+        var sessionId = MainConversationStore.RemoteSendSession(request?.SessionId, echo, lane,
+            (HttpContext.RequestServices.GetService(typeof(MainConversationStore)) as MainConversationStore)?.Get(repo.Id),
+            sid => { try { return SessionOwnership.BelongsTo(provider, sid, repo.Path); } catch { return false; } });
+        if (sessionId != request?.SessionId)
+            _logger.Info($"[CHAT] Remote send without a conversation for \"{repo.Name}\": continuing the main conversation {sessionId}.");
+
+        _logger.Info(string.IsNullOrWhiteSpace(sessionId)
             ? "[CHAT] New chat turn (detached)"
-            : $"[CHAT] Resume chat turn (session {request!.SessionId}, detached)");
+            : $"[CHAT] Resume chat turn (session {sessionId}, detached)");
 
         // The Run itself: background task, Run Session token (NOT RequestAborted).
-        var sessionId = request?.SessionId;
         session.ResumedFrom = string.IsNullOrWhiteSpace(sessionId) ? null : sessionId;   // the main pointer follows forks of the main thread
         var model = request?.Model;
         // A model from the other engine's family (a Claude id on a codex repo, or the
@@ -197,6 +207,9 @@ public class ChatController : ControllerBase
                 // Before a browser turn (openspec chrome-readiness-preflight): repair what the
                 // harness can — start Chrome, ask the extension to reconnect — and say up front
                 // what only the Operator can fix. The turn runs either way.
+                // A send from the remote (seen 2026-12-28: a message sent from the phone ran, but the chat on the big
+                // screen never showed it — only the answer): announce the prompt to the attached chats first.
+                if (echo) await session.EmitAsync(new { type = "user", text = message });
                 if (browser)
                 {
                     try

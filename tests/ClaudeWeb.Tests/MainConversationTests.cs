@@ -32,6 +32,17 @@ public sealed class MainConversationTests : IDisposable
         Assert.Equal(follows, MainConversationStore.FollowsRun(current, resumed, next));
 
     [Theory]
+    [InlineData(null, true, "builder", "m1", true, "m1")]     // a remote send that names no conversation: the main one
+    [InlineData("", true, "builder", "m1", true, "m1")]
+    [InlineData("s2", true, "builder", "m1", true, "s2")]     // a named conversation is kept
+    [InlineData(null, false, "builder", "m1", true, null)]    // the composer's "new conversation" still starts one
+    [InlineData(null, true, "ask", "m1", true, null)]         // the ask lane has its own conversations
+    [InlineData(null, true, "builder", null, true, null)]     // no main yet: the first conversation
+    [InlineData(null, true, "builder", "m1", false, null)]    // the main one can no longer be resumed
+    public void A_remote_send_without_a_conversation_continues_the_main_one(string? requested, bool echo, string lane, string? main, bool usable, string? expected) =>
+        Assert.Equal(expected, MainConversationStore.RemoteSendSession(requested, echo, lane, main, _ => usable));
+
+    [Theory]
     [InlineData(null, null, "s1", true)]          // no main yet: a tab seeds it
     [InlineData("s1", "s1", "s2", false)]         // the main tab picked another conversation: NOT moved (the review)
     [InlineData("s1", "t7", "t8", false)]         // a side tab changed
