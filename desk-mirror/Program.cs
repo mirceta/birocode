@@ -43,8 +43,6 @@ public static class Program
         app.MapPost("/leave", () => Results.Json(new { leave = Interlocked.Increment(ref Leave) }));
         // The screen saver with "on resume, show the sign-in screen" locks the PC after ten idle minutes, and a locked PC shows no desktop.
         app.MapPost("/nolock", () => { Native.NoSaver(); return Results.Json(new { saverLocks = Native.SaverLocks() }); });
-        // The one way to unlock from afar: Windows signs itself in again after a restart (auto-logon). The Operator's own press, never automatic.
-        app.MapPost("/restart-pc", () => { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("shutdown", "/r /t 20 /c \"Restart asked for from the glasses app\"") { CreateNoWindow = true, UseShellExecute = false }); return Results.Json(new { ok = true }); });
         app.MapGet("/frame", (HttpContext c, int? m, int? w, int? q, string? since) =>
         {
             var f = Capture.Frame(m ?? 0, Math.Clamp(w ?? 1600, 320, 3840), Math.Clamp(q ?? 45, 10, 90));

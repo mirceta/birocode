@@ -549,7 +549,7 @@ public class MainActivity extends Activity {
             c.add(new String[] { info != null ? "ok" : "fail", "The PC hands out its screen", info != null ? "its mirror answers through the harness" : "the mirror on the PC does not answer. Fix starts it.", info != null || !in ? null : "start" });
             if (info != null) {
                 boolean locked = info.optBoolean("locked"), saver = info.optBoolean("saverLocks");
-                c.add(new String[] { locked ? "fail" : "ok", "The PC is unlocked", locked ? "it shows its Windows sign-in screen, so there is no desktop to show. Unlock it at the PC, or Fix: restart the PC (it signs itself in). A restart ends running agent work." : info.optJSONArray("monitors").length() + " screen(s)", locked ? "restart" : null });
+                c.add(new String[] { locked ? "fail" : "ok", "The PC is unlocked", locked ? "it shows its Windows sign-in screen, so there is no desktop to show. Someone has to unlock it at the PC. Do NOT restart it from afar: on 2026-12-29 it did not sign itself in after a restart (the stored sign-in password was wrong)." : info.optJSONArray("monitors").length() + " screen(s)", null });
                 c.add(new String[] { saver ? "warn" : "ok", "The PC does not lock itself", saver ? "its screen saver locks it after some idle minutes. Fix turns that off." : "screen saver lock is off", saver ? "nolock" : null });
             }
             boolean g = glassesDisplay() >= 0, l = in && listening(base, 1);
