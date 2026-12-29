@@ -222,7 +222,9 @@ export default function BabysitterTab() {
   // the user surfs agents): `?banner=working|recurring` draws ONLY the rows — the agents with an open card, or the ones
   // that look after a recurring task — 50 % larger, and the app says which row is picked. `__bannerKeys()` hands the app
   // the rows in the order shown, so what is surfed and what is seen are the same list.
-  const bannerRows = banner ? all.filter((r) => (banner === 'recurring' ? recurringOf(recurringMap, r).length > 0 : cardsOf(cardMap, r).length > 0)) : null;
+  // "working" is every agent the tab itself lists as not idle, card or no card (seen 2026-12-29: an agent hard at work
+  // without a card could not be surfed to), plus any agent that has an open card.
+  const bannerRows = banner ? all.filter((r) => (banner === 'recurring' ? recurringOf(recurringMap, r).length > 0 : cardsOf(cardMap, r).length > 0 || (r.state !== 'idle' && r.state !== 'unknown'))) : null;
   useEffect(() => {
     if (!banner) return undefined;
     window.__bannerKeys = () => JSON.stringify((bannerRows || []).map((r) => ({ key: rowKey(r), sourceId: r.sourceId, repoId: r.repoId, name: r.name, machine: r.machine })));
@@ -238,7 +240,7 @@ export default function BabysitterTab() {
   if (!data && !error) return <div className="bs bs--empty">loading…</div>;
   if (banner) return (
     <div className="bs bs--banner" data-babysitter-banner={banner}>
-      <div className="bs__bannerhead">{banner === 'recurring' ? 'Agents with a recurring task' : 'Agents with work on the board'} · {bannerRows.length}</div>
+      <div className="bs__bannerhead">{banner === 'recurring' ? 'Agents with a recurring task' : 'Agents at work, or with work on the board'} · {bannerRows.length}</div>
       <table className="bs__table">
         <thead><tr><th>{banner === 'recurring' ? 'Recurring tasks · cards' : 'Kanban cards'}</th><th>Agent · state</th><th>Going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th></tr></thead>
         <tbody>

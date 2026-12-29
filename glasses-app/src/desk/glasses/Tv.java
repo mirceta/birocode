@@ -394,6 +394,8 @@ final class Tv {
                 org.json.JSONArray rows = new org.json.JSONObject(a.body(base + "/api/babysitter", base)).optJSONArray("rows"); final long now = System.currentTimeMillis();
                 for (int i = 0; rows != null && i < rows.length(); i++) {
                     org.json.JSONObject r = rows.getJSONObject(i); if (r.optString("repoId").isEmpty()) continue;
+                    // at work without a card on the board still counts as working: the same list the Babysitter tab shows
+                    final String state = r.optString("state"); if (!state.isEmpty() && !state.equals("idle") && !state.equals("unknown")) wk.add(key(r.optString("sourceId"), r.optString("repoId")));
                     StringBuilder b = new StringBuilder(r.optString("state").toUpperCase());
                     org.json.JSONObject lp = r.optJSONObject("loop"); if (lp != null && !lp.optString("kind").isEmpty()) b.append("   ·   ").append(lp.optString("kind")).append(" loop ").append(lp.optString("status")).append(lp.optInt("max") > 0 ? " " + lp.optInt("done") + "/" + lp.optInt("max") : "");
                     long lt = r.optLong("lastTurnAt"); if (lt > 0) { long m = Math.max(0, (now - lt) / 60000); b.append("   ·   last turn ").append(m < 60 ? m + " min" : m < 2880 ? (m / 60) + " h" : (m / 1440) + " d").append(" ago"); }
