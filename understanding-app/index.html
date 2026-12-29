@@ -3,95 +3,107 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent view: a compact header in six switchable layouts</title>
-<link rel="stylesheet" href="./header.css">
+<title>Faster switching in the glasses</title>
+<style>
+  :root { --bg:#0f1318; --panel:#171d25; --line:#2a3442; --tx:#e6ebf1; --mut:#8b98a8; --blue:#4da3ff; --green:#3fb950; --amber:#d29922; --red:#f85149; --violet:#a371f7; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--tx); font:15px/1.5 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 1060px; margin: 0 auto; padding: 22px 18px 60px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 30px 0 10px; }
+  p.lead { color: var(--mut); margin: 0 0 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 10px 0; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin: 12px 0; }
+  .tabs button, .dest button { font: inherit; color: var(--tx); background:#1d2632; border:1px solid var(--line); border-radius: 9px; padding: 8px 14px; cursor:pointer; }
+  .tabs button.on { background:#1f4f7d; border-color: var(--blue); }
+  .dest { display:flex; gap:8px; flex-wrap:wrap; }
+  .dest button.cur { outline: 2px solid var(--green); }
+  .dest button .k { display:block; font-size: 11px; color: var(--mut); }
+  .stage { display:grid; grid-template-columns: 1fr 300px; gap: 14px; align-items: stretch; }
+  @media (max-width: 800px) { .stage { grid-template-columns: 1fr; } }
+  .screen { position:relative; background:#0b0e12; border:1px solid var(--line); border-radius: 10px; min-height: 250px; overflow:hidden; padding: 10px; }
+  .chrome { display:flex; gap:4px; margin-bottom: 8px; min-height: 24px; flex-wrap: wrap; }
+  .chrome span { font-size: 11px; padding: 3px 9px; border-radius: 7px 7px 0 0; background:#1a212b; color: var(--mut); border:1px solid var(--line); border-bottom:none; }
+  .chrome span.on { background:#243044; color: var(--tx); }
+  .chrome span.warm { color: var(--green); }
+  .page { border:1px solid var(--line); border-radius: 8px; height: 170px; display:flex; align-items:center; justify-content:center; font-size: 20px; font-weight: 600; text-align:center; transition: opacity .15s; }
+  .page small { display:block; font-size: 12px; font-weight: 400; color: var(--mut); }
+  .page.loading { opacity:.35; }
+  .bar { height: 8px; background:#1a212b; border-radius: 6px; margin-top: 10px; overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background: var(--amber); }
+  .log { font-size: 13px; }
+  .log div { padding: 5px 0; border-bottom: 1px dashed var(--line); display:flex; justify-content:space-between; gap: 10px; }
+  .log b.fast { color: var(--green); } .log b.slow { color: var(--amber); }
+  .total { margin-top: 10px; font-size: 14px; }
+  table { width:100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align:left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--mut); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .pill { display:inline-block; font-size: 12px; padding: 1px 8px; border-radius: 99px; border:1px solid; }
+  .g { color: var(--green); } .a { color: var(--amber); } .r { color: var(--red); } .m { color: var(--mut); }
+  .note { color: var(--mut); font-size: 13px; }
+  .world { display:inline-block; width:10px; height:10px; border-radius: 3px; margin-right:6px; vertical-align: middle; }
+</style>
 </head>
 <body>
-<header>
-  <h1>The agent view's header: six run-time layouts, one picker, Two columns is the default</h1>
-  <p class="sub">openspec <code>agent-view-compact-header</code> · fleet task e9e24b52 · branch <code>feat/agent-view-compact-header</code> · front end only, no control changed what it does.</p>
-  <div class="tabs">
-    <button class="on" data-view="try">1 · Try the layouts</button>
-    <button data-view="measure">2 · Measurements</button>
-    <button data-view="how">3 · How it works</button>
-    <button data-view="verdict">4 · Trade-offs, recommendation, not done</button>
-    <button data-view="ideas">5 · Five more ideas (not built)</button>
-  </div>
-</header>
 <main>
+  <h1>Faster switching in the glasses</h1>
+  <p class="lead">Today the glasses show one Chrome page. Some switches only change what that page shows; others throw the page away and load a new one. The idea: keep the five or six things you use most already loaded, so a switch is just "show the other one".</p>
 
-<section id="try" class="view on panel">
-  <h2>Click a layout: the same six sections, placed differently</h2>
-  <div class="picker" id="picker"></div>
-  <div class="stage">
-    <div class="phone" id="phone"></div>
-    <aside class="side">
-      <div class="gauge"><div class="gauge__bar" id="gauge"></div><span id="gaugeText"></span></div>
-      <p id="desc" class="note"></p>
-      <p class="note">Legend: <span class="sec s-lanes">lanes</span> <span class="sec s-apps">apps</span> <span class="sec s-discover">discover</span> <span class="sec s-understanding">understanding</span> <span class="sec s-provider">provider</span> <span class="sec s-git">git</span>. A dashed box is a popover or menu: one extra click. In every compact layout the three rows above the lanes (bar 35, loop 30, briefing 19) are folded into one 35 px row; Classic keeps all three.</p>
-      <label class="note"><input type="checkbox" id="narrow"> narrow window (&lt; 1100 px): toolbar folds its tail into a ⋯ menu, columns become one column under 640 px</label>
-    </aside>
-  </div>
-  <h2 style="margin-top:18px">The real thing: screenshots of the chosen layout</h2>
-  <div class="shots" id="shots"></div>
-  <p class="note">Click a shot to open it full size. Taken in headless Chromium on the isolated preview harness, same repo state in every shot.</p>
-</section>
-
-<section id="measure" class="view panel">
-  <h2>Header height, measured in a headless browser on the isolated preview harness</h2>
-  <p class="note">Height = top of the chat/app screen minus top of the agent view, in CSS px. Both viewport sizes gave the same numbers: the header is width-independent down to about 1100 px. Classic row by row: bar 35 · loop 30 · briefing 19 (folded into one 35 px row in every compact layout) · lanes 35 · apps 33 · discover 42 · understanding 42 · provider + capabilities 52 · git 105.</p>
-  <table id="mtable"></table>
-  <div class="bars" id="bars"></div>
-  <h2 style="margin-top:18px">All six at 1366×768</h2>
-  <div class="gallery" id="gallery"></div>
-  <p class="note">Screenshots for every layout at 1366×768 and 1920×1080, plus the open-popover states, live in <code>openspec/changes/agent-view-compact-header/screenshots/</code> and in the PR body.</p>
-</section>
-
-<section id="how" class="view panel">
-  <h2>One pure plan, one state, six renderers</h2>
-  <div class="two">
-    <div>
-      <ol class="steps">
-        <li><b><code>headerLayout.js</code></b> is the model: <code>presentSections(flags)</code> says which of the six sections exist right now (no apps → no apps row; chat hidden behind a local app → only lanes and apps), <code>planHeader(layout, sections)</code> places each present section exactly once into the layout's slots. Pure, tested with node (19 tests).</li>
-        <li><b>The picker</b> (<code>HeaderLayoutPicker</code>, the ⊞ button at the right end of the first header row) writes <code>localStorage.claudeweb_dock_header_layout</code> and dispatches <code>claudeweb:header-layout</code>, so every open agent view on the page follows at once. Classic removes the key. Per browser, never on the server.</li>
-        <li><b><code>PinnedAgent.jsx</code></b> keeps the original JSX of each section inside six small <code>sectionX()</code> functions (with a <code>bare</code> variant for chip-style placement) and a <code>renderHead()</code> that lays them out per plan. The rail layout adds a 40 px column beside the screen; every other layout keeps the screen full width.</li>
-        <li><b><code>HeadPopover</code></b> is the one popover used for every "one extra click": a button with <code>aria-haspopup / aria-expanded / aria-controls</code>, panel below or to the right, closes on Escape and outside click, focus stays on the button.</li>
-        <li><b>Nothing behavioural moved.</b> Lane buttons, app tiles, discover, understanding, goal, provider select and the git block are the same elements with the same handlers; the layouts only decide where they sit and whether they are visible before a click.</li>
-      </ol>
-    </div>
-    <div>
-      <pre id="plan"></pre>
-      <p class="note">Live output of the same <code>planHeader</code> logic for the layout chosen on tab 1 (all six sections present).</p>
+  <h2>1 · Try it: the same route, three ways</h2>
+  <div class="tabs" id="modes"></div>
+  <div class="card">
+    <div class="stage">
+      <div>
+        <div class="screen">
+          <div class="chrome" id="chrome"></div>
+          <div class="page" id="page"></div>
+          <div class="bar"><i id="prog"></i></div>
+        </div>
+        <p class="note" style="margin:10px 0 6px">Press where you want the glasses to go:</p>
+        <div class="dest" id="dest"></div>
+      </div>
+      <div>
+        <div class="log" id="log"></div>
+        <div class="total" id="total"></div>
+        <p class="note" id="modeNote"></p>
+      </div>
     </div>
   </div>
-</section>
+  <p class="note">The seconds are estimates for the picture, not measurements. Step one of the real work would be to measure where the 10 seconds actually go.</p>
 
-<section id="verdict" class="view panel">
-  <h2>What each layout costs, which one to pick, what is left</h2>
-  <table class="plain">
-    <tr><th>layout</th><th>header px</th><th>gain vs Classic</th><th>what gets harder to reach</th></tr>
-    <tr><td>Columns</td><td>232</td><td>163 px</td><td>Nothing hidden; the git block is narrower, so its branch names truncate sooner. Loop / briefing popovers drop down over the header instead of pushing it.</td></tr>
-    <tr><td>Toolbar</td><td>93</td><td>302 px</td><td>Git details, discover, understanding and the engine select sit one click away (git chip popover, ⋯ menu on narrow windows).</td></tr>
-    <tr><td>Collapsible</td><td>63</td><td>332 px</td><td>Everything, including the lane tabs, is one click away while the summary line is folded; the summary shows lane, apps, branch and engine.</td></tr>
-    <tr><td>Side rail</td><td>71</td><td>324 px (+ a 40 px rail beside the screen)</td><td>Apps are letter buttons with tooltips; understanding, git and engine are rail icons with popovers; the chat is 40 px narrower.</td></tr>
-    <tr><td>Merged</td><td>71</td><td>324 px</td><td>Apps and discover live in a "Local apps ▾" menu, understanding behind 🧠 ▾, the git block behind the status chip; all on the tab row, one click each.</td></tr>
-  </table>
-  <p><b>Recommendation: Merged</b> as the daily layout. It keeps the lane tabs visible and is the biggest gain that hides no first-class control behind a fold (71 px above the chat, 324 px gained); the apps and understanding menus are the same two clicks as before, just grouped. Toolbar is the runner-up if the Operator wants the app tiles visible at all times. Collapsible is the maximum gain but folds the lane tabs. The Operator chose <b>Two columns</b> (2026-12-27): it is now the default for a browser with no stored choice; Classic and the rest stay in the picker.</p>
-  <p><b>Not done, said plainly:</b></p>
-  <ul>
-    <li>Classic keeps the bar, loop and briefing as three rows (84 px); the compact layouts, including the default Two columns, fold them into one.</li>
-    <li><code>openspec validate --strict</code> not run: the CLI is not installed on this machine.</li>
-    <li>Tests are pure-model (node) plus a browser measurement run, not React render tests; the repo has no jsdom.</li>
-    <li>The chosen layout is per browser (localStorage); it does not sync between devices.</li>
-  </ul>
-</section>
+  <h2>2 · What reloads today</h2>
+  <div class="card">
+    <table>
+      <tr><th>From → to</th><th>What happens in the page</th><th>Cost</th></tr>
+      <tr><td>Agent → another agent on this PC</td><td>Same page stays; only the chat is swapped and its history fetched</td><td><span class="pill g">no reload</span></td></tr>
+      <tr><td>Agent ↔ dashboard view (the arch side)</td><td>Two different apps: the whole page is replaced</td><td><span class="pill a">full load</span></td></tr>
+      <tr><td>Dashboard view → another dashboard view</td><td>Same page stays; the preset is applied</td><td><span class="pill g">no reload</span></td></tr>
+      <tr><td>Anything → an agent on another machine</td><td>Leaves for that machine's harness, signs in there, loads its page</td><td><span class="pill r">full load + sign-in hop</span></td></tr>
+      <tr><td>Anything ↔ the PC's desktop</td><td>The whole page is replaced</td><td><span class="pill a">full load</span></td></tr>
+    </table>
+  </div>
 
-<section id="ideas" class="view panel">
-  <h2>Five more directions, drawn but not built</h2>
-  <p class="note">Schematics only, heights are estimates against the same 395 px Classic. Each would be a seventh-plus option in the same picker, on the same plan model; none changes what a control does. Say which to build and it gets measured like the others.</p>
-  <div class="ideas" id="ideas"></div>
-</section>
+  <h2>3 · The two ways to keep things loaded</h2>
+  <div class="card">
+    <table>
+      <tr><th></th><th>A · Real Chrome tabs</th><th>B · One page with several panes</th></tr>
+      <tr><td>What it is</td><td>Five or six Chrome tabs in the glasses; the app tells Chrome which tab to bring forward</td><td>One harness page that holds five or six pages inside itself and shows one at a time</td></tr>
+      <tr><td>Switch time, once warm</td><td class="g">about half a second</td><td class="g">instant</td></tr>
+      <tr><td>How the app switches</td><td>Through its debugging hold on the phone (a "switch tab" order to Chrome)</td><td>The same remote command the buttons already send</td></tr>
+      <tr><td>After a phone restart (no hold)</td><td class="r">cannot switch tabs; falls back to today's way</td><td class="g">works the same</td></tr>
+      <tr><td>Agents on other machines</td><td class="g">work (each tab is its own page)</td><td class="r">do not work inside a pane (the browser withholds the sign-in there); they stay on today's slow path</td></tr>
+      <tr><td>Hidden ones stay fresh?</td><td class="a">Chrome on Android freezes background tabs and may drop them when memory is short; a dropped tab reloads</td><td class="g">yes, they are all part of the visible page</td></tr>
+      <tr><td>Phone memory</td><td class="a">six pages</td><td class="a">six pages</td></tr>
+      <tr><td>Where the work is</td><td>Android app only</td><td>Harness page (needs a deploy) plus a little in the app</td></tr>
+    </table>
+  </div>
+
+  <h2>4 · Recommendation</h2>
+  <div class="card">
+    <p style="margin:0 0 8px"><b>B for everything on this PC</b> (your agents, the dashboard, the PC desktop), because it needs no hold on the phone and the hidden panes stay alive. Agents on other machines keep today's path at first.</p>
+    <p style="margin:0" class="note">Open questions before building: (1) measure today's switch to see how much is page load and how much is waiting for the command to arrive; (2) check that the phone's Chrome is comfortable with six live pages; (3) decide who fills the slots: fixed favourites, or "the last six you visited".</p>
+  </div>
 </main>
-<script src="./header.js"></script>
+<script src="./switching.js"></script>
 </body>
 </html>

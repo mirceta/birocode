@@ -13,6 +13,7 @@
 // where the screen is (`screenOn`) and posts every command to the harness it is paired with, which
 // enqueues it where the screen listens. This same page, opened by the big screen with ?pin=&then=,
 // redeems the PIN and continues to `then` — that is how the projector logs itself in on a peer.
+import RemoteChat from './RemoteChat';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiPost } from '../api/client';
 import { useT } from '../i18n/LanguageContext';
@@ -78,6 +79,9 @@ export default function Remote({ unlocked, onUnlock }) {
   useEffect(() => { if (unlocked && hop?.then) window.location.replace(hop.then); }, [unlocked, hop]);
   if (!unlocked) return <PairScreen onUnlock={onUnlock} hop={hop} />;
   if (hop?.then) return <div className="remote remote--pair"><p className="remote__lead">{t('remote.hopping')}</p></div>;
+  // /remote?chat=<repoId>: only the conversation with that one agent (the Android app's Claude tab)
+  const chatRepo = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('chat');
+  if (chatRepo) return <RemoteChat repoId={chatRepo} t={t} />;
   return <RemotePanel t={t} />;
 }
 
@@ -88,9 +92,50 @@ function RemotePanel({ t }) {
   const [fleet, setFleet] = useState(null);           // GET /api/arch/fleet/status (machines + agents)
   const [peerDock, setPeerDock] = useState([]);       // the relayed dock of the target's peer (session ids)
   const [repos, setRepos] = useState([]); // for the opened repo's local apps (the Apps row)
+  // The three slides (openspec remote-slides): 0 agents · 1 dashboards (the saved view presets) · 2 controls.
+  const [slide, setSlide] = useState(0);
+  const slidesRef = useRef(null);
+  const goSlide = useCallback((i) => { const el = slidesRef.current; if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' }); setSlide(i); }, []);
+  const onSlideScroll = (e) => { const el = e.currentTarget; if (el.clientWidth) setSlide(Math.round(el.scrollLeft / el.clientWidth)); };
+  // Dictation on the Message slide: the Android app (Glasses Desk) offers the phone's own speech recognition through a
+  // bridge, a browser its SpeechRecognition; with neither the button is not shown. What was heard is added to the box.
+  const [listening, setListening] = useState(false);
+  const canDictate = typeof window !== 'undefined' && !!(window.GlassesDesk?.dictate || window.SpeechRecognition || window.webkitSpeechRecognition);
+  useEffect(() => {
+    window.__remoteDictated = (said) => { setListening(false); if (said) setText((cur) => (cur ? `${cur.replace(/\s+$/, '')} ` : '') + said); };
+    return () => { delete window.__remoteDictated; };
+  }, []);
+  const dictate = () => {
+    if (window.GlassesDesk?.dictate) { setListening(true); window.GlassesDesk.dictate(); setTimeout(() => setListening(false), 20000); return; }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return;
+    const r = new SR(); r.lang = navigator.language; r.interimResults = false;
+    r.onresult = (e) => window.__remoteDictated?.(e.results?.[0]?.[0]?.transcript || '');
+    r.onerror = () => setListening(false); r.onend = () => setListening(false);
+    setListening(true);
+    try { r.start(); } catch { setListening(false); }
+  };
+  // Inside the Android app (Glasses Desk) the swiping surface is the app's own bar, docked under this page on every
+  // tab: a sideways swipe there asks for the previous / next slide through this hook.
+  const slideRef = useRef(0); slideRef.current = slide;
+  useEffect(() => {
+    window.__remoteSlide = (d) => goSlide(Math.max(0, Math.min(3, slideRef.current + (d > 0 ? 1 : -1))));
+    return () => { delete window.__remoteSlide; };
+  }, [goSlide]);
+  const [presets, setPresets] = useState([]);   // GET /api/settings/view-presets: the Management App's saved views
+  const [presetOn, setPresetOn] = useState('');
+  useEffect(() => {
+    let stop = false;
+    const poll = () => apiGet('/settings/view-presets').then((r) => { if (!stop) setPresets(Array.isArray(r?.presets) ? r.presets.filter((x) => x && x.id && x.name) : []); }).catch(() => {});
+    poll();
+    const id = setInterval(poll, 30000);
+    return () => { stop = true; clearInterval(id); };
+  }, []);
   useEffect(() => { apiGet('/repos').then((r) => setRepos(Array.isArray(r) ? r : [])).catch(() => {}); }, []);
   // { kind: 'agent', sourceId, machine, tabId, repoId, name, sessionId } | { kind: 'arch' }
-  const [target, setTarget] = useState(null);
+  // Kept on this device: reopening the remote (the Android app reloads it) lands on the same agent, not on an empty slide.
+  const [target, setTarget] = useState(() => { try { const v = JSON.parse(localStorage.getItem('remote.target') || 'null'); return v && (v.kind === 'arch' || (v.kind === 'agent' && v.repoId)) ? v : null; } catch { return null; } });
+  useEffect(() => { try { if (target) localStorage.setItem('remote.target', JSON.stringify(target)); else localStorage.removeItem('remote.target'); } catch { /* private mode */ } }, [target]);
   const [screenOn, setScreenOnState] = useState(() => { try { return sessionStorage.getItem(SCREEN_ON_KEY) || 'self'; } catch { return 'self'; } });
   // The hop in flight: when the screen was sent to a peer, and whether that peer has shown it since —
   // the home harness keeps the departed tab's heartbeat for 20 s, which must not read as "it is home".
@@ -124,6 +169,8 @@ function RemotePanel({ t }) {
       setScreens(here); setPeerScreens(there);
       if (there.length) hopRef.current.seenThere = true;
       const next = followScreen(on, here, there, { seenThere: hopRef.current.seenThere, sinceHopMs: Date.now() - hopRef.current.at });
+      // came back without ever being seen there: the screen could not reach that machine and stayed here
+      if (next !== on && next === 'self' && !hopRef.current.seenThere) setNotice(t('remote.screenStayed'));
       if (next !== on) setScreenOn(next);
     };
     const dockPoll = () => apiGet('/dock').then((d) => { if (!stop) setTabs(Array.isArray(d) ? d : []); }).catch(() => {});
@@ -184,6 +231,7 @@ function RemotePanel({ t }) {
     if (!group.reachable) { setNotice(t('remote.machineDark').replace('{machine}', group.machine)); return; }
     setTarget({ kind: 'agent', sourceId: group.sourceId, machine: group.machine, tabId: a.tabId, repoId: a.repoId, name: a.name, sessionId: a.sessionId });
     setAnswered(''); setPeekOpen(false); setNotice('');
+    goSlide(2);
     cmd('open-agent', group.sourceId === 'self' ? { repoId: a.repoId } : { repoId: a.repoId, sourceId: group.sourceId }).then((r) => {
       if (!r?.ok) return;
       // The screen is where the agent lives now (a navigate takes a moment; the screens poll confirms).
@@ -191,8 +239,14 @@ function RemotePanel({ t }) {
       if (r.note && /login page/.test(r.note)) setNotice(t('remote.hopNoCredential').replace('{machine}', group.machine));
     });
   };
+  const tapPreset = async (p) => {
+    setPresetOn(p.id);
+    if (screenOnRef.current !== 'self') { await cmd('navigate', {}); setScreenOn('self'); screenOnRef.current = 'self'; }
+    cmd('open-view', { view: 'status', preset: p.id });
+  };
   const tapView = async (view) => {
-    if (view === 'arch') { setTarget({ kind: 'arch' }); setAnswered(''); setPeekOpen(false); }
+    setPresetOn('');
+    if (view === 'arch') { setTarget({ kind: 'arch' }); setAnswered(''); setPeekOpen(false); goSlide(2); }
     // The views are this harness's: a screen that shows a peer comes home first, then opens the view —
     // the returning listener catches the command up from its own seq.
     if (screenOnRef.current !== 'self') { await cmd('navigate', {}); setScreenOn('self'); screenOnRef.current = 'self'; }
@@ -250,7 +304,7 @@ function RemotePanel({ t }) {
   const onAgent = (a) => target?.kind === 'agent' && target.sourceId === a.sourceId && (a.sourceId === 'self' ? target.tabId === a.tabId : target.repoId === a.repoId);
 
   return (
-    <div className="remote">
+    <div className="remote remote--slides">
       <header className="remote__head">
         <div className="remote__title">📺 {t('remote.title')}</div>
         <div className={`remote__showing${showing ? '' : ' remote__showing--none'}`}>
@@ -258,6 +312,54 @@ function RemotePanel({ t }) {
         </div>
       </header>
 
+      <nav className="remote__tabs" aria-label={t('remote.slides')}>
+        {['agents', 'dashboards', 'message', 'controls'].map((k, i) => (
+          <button key={k} type="button" className={`remote__tab${slide === i ? ' is-on' : ''}`} onClick={() => goSlide(i)} data-slide-tab={k}>{t(`remote.slide.${k}`)}</button>
+        ))}
+      </nav>
+
+      <div className="remote__slides" ref={slidesRef} onScroll={onSlideScroll}>
+        <section className="remote__slide" data-slide="agents">
+      {/* The agents, grouped by machine (openspec remote-fleet-agents): this harness first, then each peer. */}
+      {groups.map((g) => (
+        <section key={g.sourceId} className={`remote__machine${g.reachable ? '' : ' is-dark'}${screenOn === g.sourceId ? ' is-screen' : ''}`} data-source={g.sourceId}>
+          {(groups.length > 1 || g.machine) && (
+            <h2 className="remote__machinehead">
+              <span className="remote__machinename">{g.self ? (g.machine || t('remote.thisHarness')) : g.machine}</span>
+              {g.self && <small className="remote__machinetag">{t('remote.thisHarness')}</small>}
+              {!g.reachable && <small className="remote__machinetag remote__machinetag--dark">{t('remote.dark')}</small>}
+              {screenOn === g.sourceId && screenOn !== 'self' && <small className="remote__machinetag remote__machinetag--screen">📺</small>}
+            </h2>
+          )}
+          <ul className="remote__agents">
+            {g.agents.map((a) => (
+              <li key={a.key}>
+                <button type="button" className={`remote__agent${onAgent(a) ? ' is-on' : ''}`} onClick={() => tapAgent(g, a)} disabled={!g.reachable} data-source={a.sourceId} data-repo={a.repoId}>
+                  <i className="remote__dot" style={{ background: a.color || (g.self ? '#999' : '#b7a98f') }} />
+                  <b>{a.name}</b>
+                  {a.badge && <small className={`remote__badge remote__badge--${a.badge}`}>{t(`remote.badge.${a.badge}`)}</small>}
+                </button>
+              </li>
+            ))}
+            {!g.agents.length && <li className="remote__empty">{g.self ? t('remote.noAgents') : t('remote.noPeerAgents')}</li>}
+          </ul>
+        </section>
+      ))}
+        </section>
+
+        <section className="remote__slide" data-slide="dashboards">
+          <h2 className="remote__slidehead">{t('remote.presets')}</h2>
+          <ul className="remote__agents">
+            {presets.map((p) => (
+              <li key={p.id}>
+                <button type="button" className={`remote__agent remote__preset${presetOn === p.id ? ' is-on' : ''}`} onClick={() => tapPreset(p)} data-preset={p.id}>
+                  <span className="remote__preseticon">📌</span><b>{p.name}</b>
+                </button>
+              </li>
+            ))}
+            {!presets.length && <li className="remote__empty">{t('remote.noPresets')}</li>}
+          </ul>
+          <h2 className="remote__slidehead">{t('remote.otherViews')}</h2>
       <div className="remote__views">
         {REMOTE_VIEWS.map((v) => (
           <button key={v} type="button" className={`remote__chip${target?.kind === 'arch' && v === 'arch' ? ' is-on' : ''}`} onClick={() => tapView(v)}>
@@ -265,7 +367,59 @@ function RemotePanel({ t }) {
           </button>
         ))}
       </div>
+        </section>
 
+        <section className="remote__slide" data-slide="message">
+          {!target && <div className="remote__empty remote__empty--big">{t('remote.pickFirst')}</div>}
+          {target && (
+        <div className="remote__msg">
+          <div className="remote__msgto">{t('remote.writeTo').replace('{who}', target.kind === 'agent' && target.sourceId !== 'self' ? `${label} @ ${target.machine}` : label)}</div>
+          {question && (
+            <div className="remote__question">
+              {question.header && <span className="remote__qtag">{question.header}</span>}
+              <div className="remote__qtext">{question.question}</div>
+              {question.options.map((o) => (
+                <button key={o.label} type="button" className="remote__opt" onClick={() => answer(o.label)} disabled={sending}>
+                  <b>{o.label}</b>{o.description && <small>{o.description}</small>}
+                </button>
+              ))}
+            </div>
+          )}
+          <textarea
+            className="remote__compose remote__compose--big"
+            rows={7}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={t('remote.placeholder').replace('{who}', label)}
+            disabled={sending}
+          />
+          <div className="remote__msgrow">
+            {canDictate && (
+              <button type="button" className={`remote__btn remote__mic${listening ? ' is-on' : ''}`} onClick={dictate} data-dictate>🎤 {listening ? t('remote.listening') : t('remote.dictate')}</button>
+            )}
+            <button type="button" className="remote__btn" onClick={() => setText('')} disabled={!text}>✕ {t('remote.clear')}</button>
+          </div>
+          <button type="button" className="remote__btn remote__btn--primary remote__sendbig" onClick={() => send()} disabled={sending || !text.trim()} data-send>
+            {sending ? t('remote.sending') : t('remote.send')}
+          </button>
+          <div className="remote__sendrow">
+            <button type="button" className="remote__btn remote__btn--danger" onClick={stopRun} disabled={!running && target.kind === 'agent'}>{t('remote.stop')}</button>
+            <span className={`remote__state${running ? ' is-running' : ''}`}>{running ? t('remote.running') : t('remote.idle')}</span>
+          </div>
+          {peek && (
+            <div className={`remote__peek${peekOpen ? ' is-open' : ''}`}>
+              <button type="button" className="remote__peektoggle" onClick={() => setPeekOpen((o) => !o)}>
+                {peekOpen ? '▾' : '▸'} {t('remote.peek')}
+              </button>
+              {peekOpen && <div className="remote__peektext">{peek.text.replace(/\*\*|`/g, '')}</div>}
+            </div>
+          )}
+        </div>
+          )}
+        </section>
+
+        <section className="remote__slide" data-slide="controls">
+          {!target && <div className="remote__empty remote__empty--big">{t('remote.pickFirst')}</div>}
       {target && (
         <section className="remote__target">
           <div className="remote__targethead">
@@ -294,75 +448,9 @@ function RemotePanel({ t }) {
               )}
             </div>
           )}
-          {question && (
-            <div className="remote__question">
-              {question.header && <span className="remote__qtag">{question.header}</span>}
-              <div className="remote__qtext">{question.question}</div>
-              {question.options.map((o) => (
-                <button key={o.label} type="button" className="remote__opt" onClick={() => answer(o.label)} disabled={sending}>
-                  <b>{o.label}</b>{o.description && <small>{o.description}</small>}
-                </button>
-              ))}
-            </div>
-          )}
-          <textarea
-            className="remote__compose"
-            rows={3}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={t('remote.placeholder').replace('{who}', label)}
-            disabled={sending}
-          />
-          <div className="remote__sendrow">
-            <button type="button" className="remote__btn remote__btn--primary" onClick={() => send()} disabled={sending || !text.trim()}>
-              {sending ? t('remote.sending') : t('remote.send')}
-            </button>
-            <button type="button" className="remote__btn remote__btn--danger" onClick={stopRun} disabled={!running && target.kind === 'agent'}>{t('remote.stop')}</button>
-            <span className={`remote__state${running ? ' is-running' : ''}`}>{running ? t('remote.running') : t('remote.idle')}</span>
-          </div>
-          {peek && (
-            <div className={`remote__peek${peekOpen ? ' is-open' : ''}`}>
-              <button type="button" className="remote__peektoggle" onClick={() => setPeekOpen((o) => !o)}>
-                {peekOpen ? '▾' : '▸'} {t('remote.peek')}
-              </button>
-              {peekOpen && <div className="remote__peektext">{peek.text.replace(/\*\*|`/g, '')}</div>}
-            </div>
-          )}
         </section>
       )}
-
-      {/* The agents, grouped by machine (openspec remote-fleet-agents): this harness first, then each peer. */}
-      {groups.map((g) => (
-        <section key={g.sourceId} className={`remote__machine${g.reachable ? '' : ' is-dark'}${screenOn === g.sourceId ? ' is-screen' : ''}`} data-source={g.sourceId}>
-          {(groups.length > 1 || g.machine) && (
-            <h2 className="remote__machinehead">
-              <span className="remote__machinename">{g.self ? (g.machine || t('remote.thisHarness')) : g.machine}</span>
-              {g.self && <small className="remote__machinetag">{t('remote.thisHarness')}</small>}
-              {!g.reachable && <small className="remote__machinetag remote__machinetag--dark">{t('remote.dark')}</small>}
-              {screenOn === g.sourceId && screenOn !== 'self' && <small className="remote__machinetag remote__machinetag--screen">📺</small>}
-            </h2>
-          )}
-          <ul className="remote__agents">
-            {g.agents.map((a) => (
-              <li key={a.key}>
-                <button type="button" className={`remote__agent${onAgent(a) ? ' is-on' : ''}`} onClick={() => tapAgent(g, a)} disabled={!g.reachable} data-source={a.sourceId} data-repo={a.repoId}>
-                  <i className="remote__dot" style={{ background: a.color || (g.self ? '#999' : '#b7a98f') }} />
-                  <b>{a.name}</b>
-                  {a.badge && <small className={`remote__badge remote__badge--${a.badge}`}>{t(`remote.badge.${a.badge}`)}</small>}
-                </button>
-              </li>
-            ))}
-            {!g.agents.length && <li className="remote__empty">{g.self ? t('remote.noAgents') : t('remote.noPeerAgents')}</li>}
-          </ul>
         </section>
-      ))}
-
-      <div className="remote__ctl">
-        <button type="button" className="remote__btn" onClick={() => cmd('scroll', { dir: 'up' })} aria-label={t('remote.pageUp')}>▲</button>
-        <button type="button" className="remote__btn" onClick={() => cmd('scroll', { dir: 'down' })} aria-label={t('remote.pageDown')}>▼</button>
-        <button type="button" className="remote__btn" onClick={() => cmd('scroll', { dir: 'latest' })}>{t('remote.latest')}</button>
-        <button type="button" className="remote__btn" onClick={() => cmd('zoom', { dir: 'out' })} aria-label={t('remote.zoomOut')}>A−</button>
-        <button type="button" className="remote__btn" onClick={() => cmd('zoom', { dir: 'in' })} aria-label={t('remote.zoomIn')}>A+</button>
       </div>
 
       {notice && <div className="remote__notice" role="status">{notice}</div>}

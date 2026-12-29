@@ -26,6 +26,19 @@ function screenId() {
  * `navigate`: the SPA router's navigate when the page is the studio (null in the Management App).
  * Returns { on, name, setOn, health, lastOutcome, pairNew }.
  */
+/**
+ * The heartbeat's url carries how the page is really shown, as a #vp= fragment the server passes through untouched:
+ * `#vp=<css width>x<css height>@<device pixel ratio>z<page zoom><d|m>` (d = desktop site, m = mobile). The phone app
+ * (Glasses Desk, its Display tab) reads it to check the screen in the glasses looks like the desktop, and to repair it.
+ */
+export function withViewport(href, win = window, doc = document) {
+  try {
+    const zoom = Number(doc.body?.style?.zoom) || 1;
+    const mobile = /Mobile|Android/.test(win.navigator?.userAgent || '') ? 'm' : 'd';
+    return `${String(href).split('#')[0]}#vp=${Math.round(win.innerWidth)}x${Math.round(win.innerHeight)}@${Math.round(win.devicePixelRatio * 100) / 100}z${zoom}${mobile}`;
+  } catch { return href; }
+}
+
 export function useBigScreen({ activeAgent = null, activeRepoId = null, view = null, navigate = null, layout = null } = {}) {
   const [{ on, name }, setState] = useState(() => (typeof window === 'undefined' ? { on: false, name: '' } : readBigScreen(window.localStorage, window.location.search)));
   const [health, setHealth] = useState('ok'); // ok | warn
@@ -67,7 +80,7 @@ export function useBigScreen({ activeAgent = null, activeRepoId = null, view = n
     try { const s = Number(sessionStorage.getItem(SEQ_KEY)); if (Number.isFinite(s) && s >= 0) seq = s; } catch { /* private mode */ }
     const id = screenId();
     const beat = () => apiPost('/remote/screens', {
-      id, name: name || 'big screen', url: window.location.href,
+      id, name: name || 'big screen', url: withViewport(window.location.href),
       activeAgent: live.current.activeAgent, view: live.current.view, layout: live.current.layout,
     }).catch(() => {});
     const poll = async () => {
@@ -94,9 +107,12 @@ export function useBigScreen({ activeAgent = null, activeRepoId = null, view = n
     };
     beat();
     poll();
+    // a change of the screen's scale or the page's zoom is reported at once, not at the next beat (the phone waits on it)
+    const onResize = () => { clearTimeout(onResize.t); onResize.t = setTimeout(beat, 400); };
+    window.addEventListener('resize', onResize);
     const pollTimer = setInterval(poll, POLL_MS);
     const beatTimer = setInterval(beat, HEARTBEAT_MS);
-    return () => { stopped = true; clearInterval(pollTimer); clearInterval(beatTimer); };
+    return () => { stopped = true; clearInterval(pollTimer); clearInterval(beatTimer); window.removeEventListener('resize', onResize); clearTimeout(onResize.t); };
   }, [on, name]);
 
   const setOn = useCallback((next, nextName) => {

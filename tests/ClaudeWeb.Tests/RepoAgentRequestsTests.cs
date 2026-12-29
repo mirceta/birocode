@@ -217,8 +217,8 @@ public sealed class RepoAgentRequestsTests : IDisposable
         Assert.Equal(new[] { "my_effort", "report_leg", "harness_help", "stash_prompt", "arm_my_loop", "hub_upload", "hub_download", "hub_files", "my_local_apps", "register_local_app", "update_local_app", "remove_local_app", "export_local_apps", "import_local_apps", "request_arch", "my_peers", "my_requests", "start_goal_conversation", "list_goal_conversations", "stop_goal_conversation", "message_goal_conversation", "mark_step", "edit_goal_plan" }, names);
         var tool = RepoAgentMcpServer.ToolsList().First(t => t!["name"]!.GetValue<string>() == "request_arch")!;
         Assert.Contains("NOT woken", tool["description"]!.GetValue<string>());
-        Assert.Equal(new[] { "text" }, tool["inputSchema"]!["required"]!.AsArray().Select(n => n!.GetValue<string>()));
-        Assert.Equal(6, tool["inputSchema"]!["properties"]!.AsObject().Count);   // text, title + probe / ifFits / ifNone / meanwhile (openspec repo-agent-arch-picture)
+        Assert.Null(tool["inputSchema"]!["required"]);                            // text OR tasks (openspec send-as-written)
+        Assert.Equal(7, tool["inputSchema"]!["properties"]!.AsObject().Count);   // text, title + probe / ifFits / ifNone / meanwhile (openspec repo-agent-arch-picture)
 
         var store = Store();
         var server = new RepoAgentMcpServer(Toolbox(store));

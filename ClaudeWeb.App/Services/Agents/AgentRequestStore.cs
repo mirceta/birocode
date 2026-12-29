@@ -44,7 +44,62 @@ public sealed class AgentRequestStore
         bool DecisionSynced = false, string? ConversationId = null, string? Mode = null, string? GoalId = null,
         // The structured fields (openspec repo-agent-arch-picture), all optional beside the free text:
         // the question for peers, the task for a fitting peer, what to send back when none fits, what the asker does meanwhile.
-        string? Probe = null, string? IfFits = null, string? IfNone = null, string? Meanwhile = null);
+        string? Probe = null, string? IfFits = null, string? IfNone = null, string? Meanwhile = null,
+        // A task for a NAMED agent (openspec send-as-written): who should do it, the exact text for it, and the
+        // group the tasks of one request_arch call share. Text == Brief on such a row.
+        string? To = null, string? Brief = null, string? GroupId = null,
+        // Pinned when the Operator approves it as "send as written": the resolved target and the branch it was on.
+        string? TargetSourceId = null, string? TargetRepoId = null, string? TargetLabel = null, string? TargetBranch = null,
+        // Delivery of a send-as-written row, beside the (final) decision: waiting | delivered | reconfirm | failed | cancelled.
+        string? Delivery = null, string? DeliveryDetail = null, long? DeliveryAt = null, long? ConfirmedAt = null,
+        // The receiving agent's reply, and its way back to the asker: waiting | delivered | failed.
+        string? Answer = null, long? AnswerAt = null, string? AnswerRelay = null, string? AnswerRelayDetail = null, long? AnswerRelayAt = null,
+        // Hub side, for a row pulled from a peer: the progress last pushed to the asker's machine.
+        string? PushedSig = null,
+        // The asking agent was told that the brief is not through (which delivery state it was told about), and may withdraw.
+        string? NoticeFor = null, long? NoticeAt = null, long? WithdrawnAt = null,
+        // Why the approval switch did not let this task through by itself (it then waits for the Operator).
+        string? AutoNote = null)
+    {
+        /// <summary>What the asker's machine should know beyond the decision.</summary>
+        public Progress ProgressView => new(Mode, Delivery, DeliveryDetail, TargetLabel, Answer, AnswerAt);
+        public string ProgressSig => Mode != ModeSend ? "" : $"{Delivery}|{DeliveryDetail}|{TargetLabel}|{AnswerAt}";
+        /// <summary>A request that names a recipient and the exact text for it.</summary>
+        public bool IsTask => !string.IsNullOrWhiteSpace(To) && !string.IsNullOrWhiteSpace(Brief);
+        /// <summary>Approved by the switch, not by the Operator.</summary>
+        public bool IsAuto => DecidedBy is { } by && by.StartsWith(AutoPrefix, StringComparison.Ordinal);
+    }
+
+    /// <summary>The progress of a send-as-written request, as the hub pushes it to the asker's machine.</summary>
+    public sealed record Progress(string? Mode, string? Delivery, string? DeliveryDetail, string? TargetLabel, string? Answer, long? AnswerAt);
+
+    /// <summary>The approval switch (openspec send-as-written): off = the Operator approves every
+    /// brief; on = briefs between agents in scope go by themselves, up to <see cref="MaxPerHour"/>
+    /// per asking agent per hour.</summary>
+    public sealed record AutoSend(bool Enabled = false, int MaxPerHour = DefaultAutoPerHour, long? ChangedAt = null, string? ChangedBy = null);
+    public const int DefaultAutoPerHour = 6;
+    public const string AutoPrefix = "auto@";
+    public const long AutoWindowMs = 3_600_000;
+
+    /// <summary>Why a pending task may NOT be sent without approval, or null when it may. Pure:
+    /// the cap per asking agent per hour, and no return leg of an automatic brief within the hour.
+    /// Scope is the caller's check (it needs the arch's managed set).</summary>
+    public static string? AutoRefusal(AgentRequest row, string targetSourceId, string targetRepoId, IEnumerable<AgentRequest> all, long now, int maxPerHour)
+    {
+        static string Src(string? s) => string.IsNullOrWhiteSpace(s) ? "self" : s;
+        var recent = all.Where(r => r.IsAuto && r.Mode == ModeSend && now - (r.DecidedAt ?? 0) < AutoWindowMs).ToList();
+        var mine = recent.Count(r => Src(r.SourceId) == Src(row.SourceId) && r.RepoId == row.RepoId);
+        if (mine >= maxPerHour) return $"the cap was reached: {mine} brief(s) from this agent went without approval in the last hour (cap {maxPerHour})";
+        var back = recent.FirstOrDefault(r => Src(r.SourceId) == Src(targetSourceId) && r.RepoId == targetRepoId
+            && Src(r.TargetSourceId) == Src(row.SourceId) && r.TargetRepoId == row.RepoId);
+        if (back is not null) return $"it answers an automatic brief from {back.Machine}/{back.Agent} (request {back.Id}) sent within the last hour; two agents replying to each other need you";
+        return null;
+    }
+
+    public const string RelayWaiting = "waiting";
+    public const string RelayDelivered = "delivered";
+    public const string RelayFailed = "failed";
+    public const int MaxAnswerChars = 4000;
 
     /// <summary>The optional structured fields of a request; each capped at <see cref="MaxFieldChars"/>.</summary>
     public sealed record Fields(string? Probe = null, string? IfFits = null, string? IfNone = null, string? Meanwhile = null)
@@ -57,8 +112,87 @@ public sealed class AgentRequestStore
 
     public const string ModeMessage = "message";
     public const string ModeGoal = "goal";
+    /// <summary>Delivered word for word to the named agent, no arch turn (openspec send-as-written).</summary>
+    public const string ModeSend = "send";
+    public const string DeliveryWaiting = "waiting";
+    public const string DeliveryDelivered = "delivered";
+    public const string DeliveryReconfirm = "reconfirm";
+    public const string DeliveryFailed = "failed";
+    public const string DeliveryCancelled = "cancelled";
+    public const int MaxBriefChars = 3000;
+    public const int MaxTasksPerRequest = 5;
 
-    private sealed record Persisted(List<AgentRequest> Requests);
+    private sealed record Persisted(List<AgentRequest> Requests, AutoSend? Auto = null);
+    private AutoSend _auto = new();
+
+    public AutoSend Auto { get { lock (_gate) return _auto; } }
+
+    public AutoSend SetAuto(bool? enabled, int? maxPerHour, string by)
+    {
+        lock (_gate)
+        {
+            _auto = new AutoSend(enabled ?? _auto.Enabled, Math.Clamp(maxPerHour ?? _auto.MaxPerHour, 1, 60), _now(), by);
+            Save();
+            return _auto;
+        }
+    }
+
+    /// <summary>The asking agent takes its own request back: a pending one is closed, an approved
+    /// brief that has not been delivered will not be. A delivered brief cannot be taken back, and
+    /// a request the arch already has is the arch's.</summary>
+    public (AgentRequest? Row, string? Error) Withdraw(string repoId, string? id, string by)
+    {
+        lock (_gate)
+        {
+            var i = _rows.FindIndex(r => r.Id == id && r.SourceId is null && r.RepoId == repoId);
+            if (i < 0) return (null, $"no request {id} of yours on this harness");
+            var r = _rows[i];
+            var now = _now();
+            if (r.WithdrawnAt is not null) return (r, null);
+            if (r.Status == Pending)
+                _rows[i] = r with { Status = Dismissed, DecidedAt = now, DecidedBy = by, DecisionSynced = true, WithdrawnAt = now, AutoNote = null };
+            else if (r.Status == Approved && r.Mode == ModeSend && r.Delivery != DeliveryDelivered && r.Delivery != DeliveryCancelled)
+                _rows[i] = r with { Delivery = DeliveryCancelled, DeliveryDetail = $"withdrawn by {by}; not sent", DeliveryAt = now, WithdrawnAt = now };
+            else if (r.Status == Approved && r.Mode == ModeSend && r.Delivery == DeliveryDelivered) return (null, $"request {id} was already delivered to {r.TargetLabel}; it cannot be taken back");
+            else if (r.Status == Approved && r.Mode != ModeSend) return (null, $"request {id} is already with the arch; tell the arch if it is no longer needed");
+            else return (null, $"request {id} is already closed ({(r.Delivery ?? r.Status)})");
+            Save();
+            return (_rows[i], null);
+        }
+    }
+
+    /// <summary>Approved briefs that are not through and whose asker has not been told about this state yet.</summary>
+    public IReadOnlyList<AgentRequest> BriefsToReport(long now, long waitingAfterMs)
+    {
+        lock (_gate) return _rows.Where(r => r.Status == Approved && r.Mode == ModeSend && r.WithdrawnAt is null
+            && (r.Delivery is DeliveryFailed or DeliveryReconfirm || (r.Delivery == DeliveryWaiting && now - (r.ConfirmedAt ?? r.DecidedAt ?? now) > waitingAfterMs))
+            && r.NoticeFor != r.Delivery).OrderBy(r => r.DeliveryAt).ToList();
+    }
+
+    /// <summary>Close failed / re-confirm deliveries nobody acted on for <paramref name="lifeMs"/>. Returns how many.</summary>
+    public int ExpireUndelivered(long lifeMs)
+    {
+        lock (_gate)
+        {
+            var now = _now(); var n = 0;
+            for (var i = 0; i < _rows.Count; i++)
+            {
+                var r = _rows[i];
+                if (r.Status != Approved || r.Mode != ModeSend || r.Delivery is not (DeliveryFailed or DeliveryReconfirm)) continue;
+                if (now - (r.DeliveryAt ?? r.DecidedAt ?? now) <= lifeMs) continue;
+                _rows[i] = r with { Delivery = DeliveryCancelled, DeliveryDetail = $"expired: not delivered and nobody acted for {lifeMs / 3_600_000} hours; not sent (was: {r.DeliveryDetail})", DeliveryAt = now };
+                n++;
+            }
+            if (n > 0) Save();
+            return n;
+        }
+    }
+
+    /// <summary>Pending tasks, oldest first: what the approval switch looks at.</summary>
+    public IReadOnlyList<AgentRequest> PendingTasks()
+    {
+        lock (_gate) return _rows.Where(r => r.Status == Pending && r.IsTask).OrderBy(r => r.CreatedAt).ToList();
+    }
 
     private static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };
 
@@ -101,13 +235,34 @@ public sealed class AgentRequestStore
     /// <summary>Approved rows not yet delivered into the arch conversation, oldest first.</summary>
     public IReadOnlyList<AgentRequest> ApprovedUndelivered()
     {
-        lock (_gate) return _rows.Where(r => r.Status == Approved && r.DeliveredAt is null).OrderBy(r => r.DecidedAt ?? r.CreatedAt).ToList();
+        // A send-as-written row goes to its named agent, never into the arch chat (openspec send-as-written).
+        lock (_gate) return _rows.Where(r => r.Status == Approved && r.DeliveredAt is null && r.Mode != ModeSend).OrderBy(r => r.DecidedAt ?? r.CreatedAt).ToList();
+    }
+
+    /// <summary>Approved send-as-written rows still waiting for their target, oldest first.</summary>
+    public IReadOnlyList<AgentRequest> BriefsWaiting()
+    {
+        lock (_gate) return _rows.Where(r => r.Status == Approved && r.Mode == ModeSend && r.Delivery == DeliveryWaiting).OrderBy(r => r.DeliveryAt ?? r.DecidedAt ?? r.CreatedAt).ToList();
+    }
+
+    /// <summary>Apply a change to one row (the delivery state of a send-as-written request). Null when the row is gone.</summary>
+    public AgentRequest? Change(string id, Func<AgentRequest, AgentRequest> change)
+    {
+        lock (_gate)
+        {
+            var i = _rows.FindIndex(r => r.Id == id);
+            if (i < 0) return null;
+            _rows[i] = change(_rows[i]);
+            Save();
+            return _rows[i];
+        }
     }
 
     /// <summary>Pulled rows whose decision has not reached the agent's harness yet.</summary>
     public IReadOnlyList<AgentRequest> DecisionsToPush()
     {
-        lock (_gate) return _rows.Where(r => r.SourceId is not null && r.Status != Pending && !r.DecisionSynced).ToList();
+        // Also when a send-as-written row's progress changed since the last push (openspec send-as-written).
+        lock (_gate) return _rows.Where(r => r.SourceId is not null && r.Status != Pending && (!r.DecisionSynced || (r.PushedSig ?? "") != r.ProgressSig)).ToList();
     }
 
     public int PendingCount(string? repoId = null)
@@ -120,7 +275,8 @@ public sealed class AgentRequestStore
     /// <summary>Record a request from an agent on this harness. Returns the row, or the refusal.
     /// An identical pending text from the same agent is answered with the existing row
     /// (<c>duplicate</c>) rather than a second one.</summary>
-    public (AgentRequest? Row, string Status, string? Error) Record(string repoId, string agent, string machine, string? title, string? text, Fields? fields = null)
+    public (AgentRequest? Row, string Status, string? Error) Record(string repoId, string agent, string machine, string? title, string? text, Fields? fields = null,
+        string? to = null, string? brief = null, string? groupId = null)
     {
         var f = (fields ?? new Fields()).Trimmed();
         if (string.IsNullOrWhiteSpace(repoId)) return (null, "error", "repoId is required");
@@ -132,12 +288,15 @@ public sealed class AgentRequestStore
         lock (_gate)
         {
             var mine = _rows.Where(r => r.SourceId is null && r.RepoId == repoId && r.Status == Pending).ToList();
-            var same = mine.FirstOrDefault(r => string.Equals(r.Text, body, StringComparison.Ordinal));
+            // The same text for another recipient is another task (a fan-out of one brief), not a duplicate.
+            var recipient = string.IsNullOrWhiteSpace(to) ? null : to.Trim();
+            var same = mine.FirstOrDefault(r => string.Equals(r.Text, body, StringComparison.Ordinal) && string.Equals(r.To, recipient, StringComparison.OrdinalIgnoreCase));
             if (same is not null) return (same, "duplicate", null);
             if (mine.Count >= MaxPendingPerAgent)
                 return (null, "too-many", $"you already have {mine.Count} pending requests; wait for the Operator to decide on them");
             var row = new AgentRequest(Guid.NewGuid().ToString("N")[..16], null, machine, repoId, agent, head, body, _now(), Pending,
-                Probe: f.Probe, IfFits: f.IfFits, IfNone: f.IfNone, Meanwhile: f.Meanwhile);
+                Probe: f.Probe, IfFits: f.IfFits, IfNone: f.IfNone, Meanwhile: f.Meanwhile,
+                To: string.IsNullOrWhiteSpace(to) ? null : to.Trim(), Brief: string.IsNullOrWhiteSpace(brief) ? null : brief.Trim(), GroupId: groupId);
             _rows.Add(row);
             Save();
             _logger.Info($"[REQUESTS] {agent}@{machine} recorded request {row.Id} ({body.Length} chars) — pending the Operator");
@@ -149,7 +308,7 @@ public sealed class AgentRequestStore
 
     /// <summary>Approve or dismiss a pending row. A row already decided the same way is a no-op
     /// success; decided the other way is refused — a decision is final.</summary>
-    public (AgentRequest? Row, string? Error) Decide(string? id, string status, string decidedBy, long? decidedAt = null, string? conversationId = null)
+    public (AgentRequest? Row, string? Error) Decide(string? id, string status, string decidedBy, long? decidedAt = null, string? conversationId = null, string? mode = null)
     {
         if (status != Approved && status != Dismissed) return (null, $"status must be {Approved} or {Dismissed}");
         lock (_gate)
@@ -164,6 +323,7 @@ public sealed class AgentRequestStore
                 Status = status, DecidedAt = decidedAt ?? _now(), DecidedBy = decidedBy,
                 // A local row decided here needs no sync; a pulled row's decision travels back.
                 DecisionSynced = row.SourceId is null, ConversationId = conversationId ?? row.ConversationId,
+                Mode = mode ?? row.Mode,   // fixed with the decision, so the arch-chat delivery never picks up a send-as-written row
             };
             _rows[i] = decided;
             Trim();
@@ -192,8 +352,8 @@ public sealed class AgentRequestStore
         lock (_gate)
         {
             var i = _rows.FindIndex(r => r.Id == id);
-            if (i < 0 || _rows[i].DecisionSynced) return;
-            _rows[i] = _rows[i] with { DecisionSynced = true };
+            if (i < 0 || (_rows[i].DecisionSynced && (_rows[i].PushedSig ?? "") == _rows[i].ProgressSig)) return;
+            _rows[i] = _rows[i] with { DecisionSynced = true, PushedSig = _rows[i].ProgressSig };
             Save();
         }
     }
@@ -223,7 +383,14 @@ public sealed class AgentRequestStore
                 if (mine.SourceId is null) continue;                       // a local row never takes a peer's view of it
                 if (mine.Status == Pending && p.Status != Pending)
                 {
-                    _rows[i] = mine with { Status = p.Status, DecidedAt = p.DecidedAt, DecidedBy = p.DecidedBy ?? machine, DecisionSynced = true };
+                    _rows[i] = mine with { Status = p.Status, DecidedAt = p.DecidedAt, DecidedBy = p.DecidedBy ?? machine, DecisionSynced = true, WithdrawnAt = p.WithdrawnAt };
+                    changed++;
+                }
+                // The asking agent withdrew a brief this hub approved but has not delivered: it must not go out.
+                else if (p.WithdrawnAt is not null && mine.WithdrawnAt is null && mine.Status == Approved && mine.Mode == ModeSend
+                         && mine.Delivery is not (DeliveryDelivered or DeliveryCancelled))
+                {
+                    _rows[i] = mine with { Delivery = DeliveryCancelled, DeliveryDetail = $"withdrawn by {mine.Machine}/{mine.Agent}; not sent", DeliveryAt = _now(), WithdrawnAt = p.WithdrawnAt };
                     changed++;
                 }
             }
@@ -233,19 +400,48 @@ public sealed class AgentRequestStore
     }
 
     /// <summary>Apply a decision a hub pushed for a row recorded here (the peer side).</summary>
-    public (AgentRequest? Row, string? Error) ApplyPushedDecision(string? id, string? status, string decidedBy, long? decidedAt)
+    public (AgentRequest? Row, string? Error) ApplyPushedDecision(string? id, string? status, string decidedBy, long? decidedAt, Progress? progress = null)
     {
         var row = Get(id);
         if (row is null) return (null, $"no request {id} on this harness");
         if (row.SourceId is not null) return (null, $"request {id} was not recorded on this harness");
-        return Decide(id, status ?? "", decidedBy, decidedAt);
+        AgentRequest? decided = row;
+        if (row.Status == Pending)
+        {
+            (decided, var err) = Decide(id, status ?? "", decidedBy, decidedAt, mode: progress?.Mode);
+            if (decided is null) return (null, err);
+        }
+        else if (progress is null) return (null, $"request {id} is already {row.Status}");
+        else if (row.Status != status) return (null, $"request {id} is already {row.Status}");
+        if (progress is null) return (decided, null);
+        // The hub's later news about the same decision: where the brief is, and the answer.
+        var after = Change(row.Id, r => r with
+        {
+            Mode = progress.Mode ?? r.Mode, Delivery = progress.Delivery ?? r.Delivery, DeliveryDetail = progress.DeliveryDetail ?? r.DeliveryDetail,
+            TargetLabel = progress.TargetLabel ?? r.TargetLabel,
+            Answer = progress.Answer is { Length: > MaxAnswerChars } a ? a[..MaxAnswerChars] : progress.Answer ?? r.Answer, AnswerAt = progress.AnswerAt ?? r.AnswerAt,
+        });
+        return (after ?? decided, null);
+    }
+
+    /// <summary>Delivered briefs whose receiver has not answered yet, oldest delivery first.</summary>
+    public IReadOnlyList<AgentRequest> BriefsAwaitingAnswer(long notBefore)
+    {
+        lock (_gate) return _rows.Where(r => r.Status == Approved && r.Mode == ModeSend && r.Delivery == DeliveryDelivered && r.Answer is null && (r.DeliveryAt ?? 0) >= notBefore).OrderBy(r => r.DeliveryAt).ToList();
+    }
+
+    /// <summary>Answers still to be passed to the asker.</summary>
+    public IReadOnlyList<AgentRequest> AnswersToRelay()
+    {
+        lock (_gate) return _rows.Where(r => r.Mode == ModeSend && r.Answer is not null && r.AnswerRelay == RelayWaiting).OrderBy(r => r.AnswerRelayAt ?? r.AnswerAt).ToList();
     }
 
     // ---- persistence ---------------------------------------------------------------------------
 
     private void Trim()
     {
-        var decided = _rows.Where(r => r.Status != Pending).OrderByDescending(r => r.DecidedAt ?? r.CreatedAt).Skip(MaxDecidedKept).ToList();
+        // A brief still on its way is not history yet (openspec send-as-written).
+        var decided = _rows.Where(r => r.Status != Pending && !(r.Mode == ModeSend && r.Delivery is DeliveryWaiting or DeliveryReconfirm)).OrderByDescending(r => r.DecidedAt ?? r.CreatedAt).Skip(MaxDecidedKept).ToList();
         foreach (var d in decided) _rows.Remove(d);
     }
 
@@ -256,6 +452,7 @@ public sealed class AgentRequestStore
             if (!File.Exists(_path)) return;
             var p = JsonSerializer.Deserialize<Persisted>(File.ReadAllText(_path), JsonOpts);
             _rows = p?.Requests?.Where(r => r is { Id.Length: > 0 }).ToList() ?? new List<AgentRequest>();
+            _auto = p?.Auto ?? new AutoSend();
         }
         catch (Exception ex)
         {
@@ -270,7 +467,7 @@ public sealed class AgentRequestStore
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             var tmp = _path + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(new Persisted(_rows), JsonOpts));
+            File.WriteAllText(tmp, JsonSerializer.Serialize(new Persisted(_rows, _auto), JsonOpts));
             File.Move(tmp, _path, overwrite: true);
         }
         catch (Exception ex) { _logger.Error($"[REQUESTS] could not write {_path}: {ex.Message}"); }

@@ -6,6 +6,20 @@
 // lane, stop) with the code the UI already has — nothing new is rendered. Pure parts are node-tested.
 import { OPEN_AGENT_MESSAGE } from '../shared/agentLink.js';
 
+/** Can this page load another harness's address? Same origin: yes. Another origin: its /api/health must answer in time. */
+export async function reachableFrom(win, url, ms = 3500) {
+  try {
+    const target = new URL(url, win.location.href);
+    if (target.origin === win.location.origin || typeof win.fetch !== 'function') return true;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ms);
+    try { await win.fetch(`${target.origin}/api/health`, { mode: 'no-cors', cache: 'no-store', signal: ctl.signal }); return true; }
+    finally { clearTimeout(timer); }
+  } catch { return false; }
+}
+
+/** Fired on the Management App's window to apply a saved view preset by id (detail: { id }). */
+export const PRESET_EVENT = 'claudeweb:apply-preset';
 export const REMOTE_TYPES = ['open-agent', 'open-view', 'scroll', 'zoom', 'lane', 'stop', 'layout', 'push-app', 'pair', 'navigate'];
 
 /** `navigate { url }` (openspec remote-fleet-agents): the big screen leaves for another harness of the
@@ -84,10 +98,11 @@ export function detectBundle(pathname) {
 }
 
 /** The Management App's URL for a tab, carrying the screen name so the listener stays on after the hop. */
-export function manageUrl(root, selfRepoId, tab, screenName) {
+export function manageUrl(root, selfRepoId, tab, screenName, preset) {
   if (!selfRepoId) return null;
   const q = new URLSearchParams({ tab });
   if (screenName) q.set('screen', screenName);
+  if (preset) q.set('preset', preset);
   return `${root || ''}/api/localview/${encodeURIComponent(selfRepoId)}/app/events-feed/manage/index.html?${q}`;
 }
 
@@ -217,7 +232,14 @@ export function createDispatcher(env) {
         }
         // Awaited: right after a page load the first poll can run before /repos has answered — a
         // sync read would consume the command (its seq advances) and lose it (seen on the hop home).
-        const url = manageUrl(env.root, await env.selfRepoId?.(), target.tab, env.screenName);
+        // A saved dashboard preset (openspec remote-slides): already in the Management App it is applied in
+        // place (the presets bar listens); from the studio the hop carries it as ?preset= and the bar applies it on load.
+        const preset = typeof args.preset === 'string' ? args.preset.trim() : '';
+        if (preset && env.bundle === 'manage') {
+          try { win.dispatchEvent(new CustomEvent(PRESET_EVENT, { detail: { id: preset } })); } catch { return describeOutcome(cmd, 'no CustomEvent'); }
+          return describeOutcome(cmd, 'applying the preset');
+        }
+        const url = manageUrl(env.root, await env.selfRepoId?.(), target.tab, env.screenName, preset);
         if (!url) return describeOutcome(cmd, 'this harness has no self repo registered');
         go(url);
         return describeOutcome(cmd, `opening management · ${target.tab}`);
@@ -257,6 +279,10 @@ export function createDispatcher(env) {
       case 'navigate': {
         const url = navigableUrl(args.url);
         if (!url) return describeOutcome(cmd, 'no url');
+        // Never leave for a harness this screen cannot reach (seen 2026-12-28: the glasses on 4G were sent to a peer's
+        // LAN address, the page never loaded, and with it went the listener — the remote was dead until the page was
+        // opened again by hand). The screen stays; the phone notices no screen arrived there and comes back by itself.
+        if (!(await reachableFrom(win, url))) return describeOutcome(cmd, 'cannot reach that harness from this screen; staying here');
         go(url);
         return describeOutcome(cmd, `leaving for ${url}`);
       }

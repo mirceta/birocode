@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiDelete, apiGet, apiPost, apiPut } from '../api/client';
+import { PRESET_EVENT } from '../components/remote/remoteDispatch';
 import { useT } from '../i18n/LanguageContext';
 import { showToast } from '../components/shared/toast';
 import {
@@ -48,6 +49,26 @@ export default function PresetsBar({ view, allTabs, labelOf, sel, onApply }) {
   const load = useCallback(() => apiGet(HUB).then((r) => { take(r); return r; }), [take]);
 
   const activate = useCallback((p) => { setActiveId(p.id); writeActive(p.id); setMenu(null); onApply(p); }, [onApply]);
+
+  // A preset asked for from outside (openspec remote-slides): the phone remote opens the dashboard with
+  // ?preset=<id> (applied once, after the list has loaded) or, when the dashboard is already up, fires the event.
+  const asked = useRef(typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('preset'));
+  useEffect(() => {
+    if (!loaded || !asked.current) return;
+    const p = presets.find((x) => x.id === asked.current);
+    asked.current = null;
+    if (p) activate(p);
+  }, [loaded, presets, activate]);
+  useEffect(() => {
+    const on = (e) => {
+      const id = e?.detail?.id;
+      const p = presets.find((x) => x.id === id);
+      if (p) { activate(p); return; }
+      load().then((r) => { const q = cleanList(r?.presets).find((x) => x.id === id); if (q) activate(q); }).catch(() => {});
+    };
+    window.addEventListener(PRESET_EVENT, on);
+    return () => window.removeEventListener(PRESET_EVENT, on);
+  }, [presets, activate, load]);
 
   // First load + the one-time migration of this browser's old local list.
   useEffect(() => {

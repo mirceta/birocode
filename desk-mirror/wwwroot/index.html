@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC desktop</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0f1318; overflow: hidden; font-family: system-ui, sans-serif; }
+  #view { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #pic { width: 100%; height: 100%; object-fit: contain; cursor: none; user-select: none; -webkit-user-drag: none; touch-action: none; display: block; }
+  #bar { position: fixed; left: 50%; top: 0; transform: translateX(-50%); display: flex; gap: 6px; align-items: center; padding: 4px 10px; border-radius: 0 0 10px 10px; background: rgba(15,19,24,.82); color: #cfd8e3; font-size: 12px; opacity: .35; transition: opacity .15s; z-index: 2; }
+  #bar:hover { opacity: 1; }
+  #bar button { font: inherit; padding: 3px 9px; border-radius: 6px; border: 1px solid #3a4658; background: #1b2533; color: #e6ebf1; cursor: pointer; }
+  #bar button.on { background: #1f4f7d; border-color: #4da3ff; }
+  #note { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: #7f1d1d; color: #fff; font-size: 14px; display: none; z-index: 2; }
+</style>
+</head>
+<body>
+<div id="bar"><b>PC desktop</b><span id="mons"></span><span id="stat"></span></div>
+<div id="view"><img id="pic" alt="the PC's desktop" draggable="false"></div>
+<div id="note"></div>
+<script src="./mirror.js"></script>
+</body>
+</html>
