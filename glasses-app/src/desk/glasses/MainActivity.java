@@ -174,14 +174,15 @@ public class MainActivity extends Activity {
         tabChat = button("Claude", 0xFF24303D, v -> tab(7));
         ui.postDelayed(() -> doExtra(getIntent()), 1500);
         tv = new Tv(this); tvView = tv.build(); tabTv = button("TV", 0xFF24303D, v -> tab(8));
+        pc = new Pc(this); pcView = pc.build(); tabPc = button("PC", 0xFF24303D, v -> tab(9));
         // one row of seven, thin: the room belongs to the content in the middle. The label shrinks to fit its button.
-        for (Button tb : new Button[] { tabRemote, tabTv, tabMouse, tabChat, tabHarness, tabDisplay, tabOne, tabAway }) {
+        for (Button tb : new Button[] { tabRemote, tabTv, tabPc, tabMouse, tabChat, tabHarness, tabDisplay, tabOne, tabAway }) {
             tb.setPadding(dp(1), dp(9), dp(1), dp(9)); tb.setMinHeight(0); tb.setMinimumHeight(0); tb.setMinWidth(0); tb.setMinimumWidth(0); tb.setMaxLines(1);
             tb.setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         }
         LinearLayout tabs = new LinearLayout(this); tabs.setOrientation(LinearLayout.HORIZONTAL);
-        for (Button tb : new Button[] { tabRemote, tabTv, tabMouse, tabChat, tabHarness, tabDisplay, tabOne, tabAway }) { LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1); tp.setMargins(dp(2), dp(2), dp(2), dp(2)); tabs.addView(tb, tp); } tabs.setPadding(dp(8), android.os.Build.VERSION.SDK_INT >= 30 ? dp(4) : dp(34), dp(8), dp(2)); tabs.setBackgroundColor(BG);
-        android.widget.FrameLayout body = new android.widget.FrameLayout(this); body.addView(sv); body.addView(oneView); body.addView(mouseView); body.addView(awayView); body.addView(harnessView); body.addView(displayView); body.addView(chat); body.addView(tvView); body.addView(web); deskView = sv; deskLog = log;
+        for (Button tb : new Button[] { tabRemote, tabTv, tabPc, tabMouse, tabChat, tabHarness, tabDisplay, tabOne, tabAway }) { LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1); tp.setMargins(dp(2), dp(2), dp(2), dp(2)); tabs.addView(tb, tp); } tabs.setPadding(dp(8), android.os.Build.VERSION.SDK_INT >= 30 ? dp(4) : dp(34), dp(8), dp(2)); tabs.setBackgroundColor(BG);
+        android.widget.FrameLayout body = new android.widget.FrameLayout(this); body.addView(sv); body.addView(oneView); body.addView(mouseView); body.addView(awayView); body.addView(harnessView); body.addView(displayView); body.addView(chat); body.addView(tvView); body.addView(pcView); body.addView(web); deskView = sv; deskLog = log;
         LinearLayout all = new LinearLayout(this); all.setOrientation(LinearLayout.VERTICAL); all.setBackgroundColor(BG); all.addView(tabs);
         all.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         // One swiping surface, always in the same place on every tab, big enough to hit without looking:
@@ -208,7 +209,7 @@ public class MainActivity extends Activity {
         }
         tab(prefs.getInt("tab", 0) == 2 ? 0 : prefs.getInt("tab", 0));
     }
-    android.webkit.WebView web; View deskView; ScrollView oneView; LinearLayout oneLog, deskLog; Button tabRemote, tabOne, tabGlasses, tabMouse, tabAway, tabHarness; ScrollView harnessView, displayView; LinearLayout harnessLog, displayLog; Button tabDisplay, tabChat, tabTv; Tv tv; View tvView; android.webkit.WebView chat; String chatLoaded; ScrollView awayView; LinearLayout awayLog; TextView swipeBar; int cur; String remoteLoaded; Mouse mouse; View mouseView;
+    android.webkit.WebView web; View deskView; ScrollView oneView; LinearLayout oneLog, deskLog; Button tabRemote, tabOne, tabGlasses, tabMouse, tabAway, tabHarness; ScrollView harnessView, displayView; LinearLayout harnessLog, displayLog; Button tabDisplay, tabChat, tabTv, tabPc; Tv tv; View tvView; Pc pc; View pcView; android.webkit.WebView chat; String chatLoaded; ScrollView awayView; LinearLayout awayLog; TextView swipeBar; int cur; String remoteLoaded; Mouse mouse; View mouseView;
     /** Remote = the harness's /remote page (it pairs once with the PIN a signed-in harness window shows; this app never sees a password). */
     void tab(int which) {
         final boolean remote = which == 0; cur = which; prefs.edit().putInt("tab", which).apply();
@@ -217,7 +218,8 @@ public class MainActivity extends Activity {
         if (!busy) log = which == 1 ? oneLog : which == 4 ? awayLog : which == 5 ? harnessLog : which == 6 ? displayLog : deskLog;
         tabRemote.setBackground(box(remote ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabOne.setBackground(box(which == 1 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabHarness.setBackground(box(which == 5 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); harnessView.setVisibility(which == 5 ? View.VISIBLE : View.GONE); displayView.setVisibility(which == 6 ? View.VISIBLE : View.GONE); tabDisplay.setBackground(box(which == 6 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
         tvView.setVisibility(which == 8 ? View.VISIBLE : View.GONE); tabTv.setBackground(box(which == 8 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); applyInsets();
-        if (which == 8) tv.show(); swipeBar.setVisibility(which == 8 ? View.GONE : View.VISIBLE);   // the TV tab uses that room for its message box
+        pcView.setVisibility(which == 9 ? View.VISIBLE : View.GONE); tabPc.setBackground(box(which == 9 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 9) pc.show();
+        if (which == 8) tv.show(); swipeBar.setVisibility(which == 8 || which == 9 ? View.GONE : View.VISIBLE);   // the TV tab uses that room for its message box
         chat.setVisibility(which == 7 ? View.VISIBLE : View.GONE); tabChat.setBackground(box(which == 7 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
         if (which == 7) { final String cb = addr(); final String want = cb + (signedIn(cb) ? "/remote?chat=" + REPO : "/studio"); if (!want.equals(chatLoaded)) { chatLoaded = want; chat.loadUrl(want); } } tabGlasses.setBackground(box(which == 2 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
         if (remote) {
@@ -539,7 +541,7 @@ public class MainActivity extends Activity {
         }
         return null;
     }
-    void deskNote(String s) { android.util.Log.i("GlassesDesk", "desktop: " + s); if (tv != null) tv.note(s); ui.post(() -> { if (deskChecks != null) { TextView t = text("→  " + s, 14, BLUE, true); t.setPadding(0, dp(3), 0, dp(3)); deskChecks.addView(t); } }); }
+    void deskNote(String s) { android.util.Log.i("GlassesDesk", "desktop: " + s); if (tv != null) tv.note(s); if (pc != null) pc.say(s); ui.post(() -> { if (deskChecks != null) { TextView t = text("→  " + s, 14, BLUE, true); t.setPadding(0, dp(3), 0, dp(3)); deskChecks.addView(t); } }); }
     void desktopCheck() {
         work.execute(() -> {
             final String base = addr(); final List<String[]> c = new ArrayList<>();

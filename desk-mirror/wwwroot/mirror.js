@@ -1,7 +1,7 @@
 // The PC's desktop in a page: frames in, mouse and keys out. Relative URLs only (it is served under the harness's proxy path).
 (() => {
   const pic = document.getElementById('pic'), stat = document.getElementById('stat'), note = document.getElementById('note'), mons = document.getElementById('mons');
-  let leave = null, mon = Number(localStorage.getItem('mirror.mon') || 0), tag = '', busy = false, fails = 0, last = 0, frames = 0;
+  let leave = null, view = -1, mon = Number(localStorage.getItem('mirror.mon') || 0), tag = '', busy = false, fails = 0, last = 0, frames = 0;
   const say = (s) => { note.textContent = s || ''; note.style.display = s ? 'block' : 'none'; };
 
   fetch('./info').then((r) => r.json()).then((i) => {
@@ -22,6 +22,8 @@
       const r = await fetch(`./frame?m=${mon}&w=${w}&q=45&since=${tag}`, { cache: 'no-store' });
       const lv = r.headers.get('X-Leave');
       if (lv !== null) { if (leave === null) leave = lv; else if (lv !== leave) { const at = location.pathname.indexOf('/api/localview/'); location.href = (at > 0 ? location.pathname.slice(0, at) : '') + '/studio?screen=glasses'; return; } }
+      const vw = Number(r.headers.get('X-View') ?? -1);
+      if (vw >= 0 && vw !== view) { view = vw; if (vw !== mon) { mon = vw; tag = ''; [...mons.children].forEach((x, k) => x.className = k === mon ? 'on' : ''); busy = false; setTimeout(pump, 0); return; } }
       if (r.status === 200) {
         tag = r.headers.get('X-Frame') || '';
         const url = URL.createObjectURL(await r.blob()), old = pic.src;

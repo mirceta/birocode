@@ -20,7 +20,7 @@ namespace DeskMirror;
 public static class Program
 {
     public const int Port = 5340;
-    static int Leave;
+    static int Leave, Inputs, View = -1;
 
     public static void Main(string[] args)
     {
@@ -37,9 +37,11 @@ public static class Program
         {
             monitors = Screen.AllScreens.Select((s, i) => new { i, w = s.Bounds.Width, h = s.Bounds.Height, primary = s.Primary }),
             locked = Native.InputDesktop() != "Default", desktop = Native.InputDesktop(), error = Capture.Error,
-            saverLocks = Native.SaverLocks(), leave = Leave,
+            saverLocks = Native.SaverLocks(), leave = Leave, inputs = Inputs, view = View,
         }));
         // "Back to the harness": the page in the glasses sees the number change on its next frame and goes back by itself.
+        // Which of the PC's screens the page in the glasses shows: set from the phone, followed by the page.
+        app.MapPost("/view", (int m) => { View = Math.Clamp(m, 0, Screen.AllScreens.Length - 1); return Results.Json(new { view = View }); });
         app.MapPost("/leave", () => Results.Json(new { leave = Interlocked.Increment(ref Leave) }));
         // The screen saver with "on resume, show the sign-in screen" locks the PC after ten idle minutes, and a locked PC shows no desktop.
         app.MapPost("/nolock", () => { Native.NoSaver(); return Results.Json(new { saverLocks = Native.SaverLocks() }); });
@@ -49,6 +51,7 @@ public static class Program
             c.Response.Headers.CacheControl = "no-store";
             c.Response.Headers["X-Frame"] = f.Tag;
             c.Response.Headers["X-Leave"] = Leave.ToString();
+            c.Response.Headers["X-View"] = View.ToString();
             c.Response.Headers["X-Size"] = $"{f.SrcW}x{f.SrcH}";
             if (since == f.Tag) return Results.StatusCode(204);
             return Results.Bytes(f.Jpeg, "image/jpeg");
@@ -56,7 +59,9 @@ public static class Program
         app.MapPost("/input", async (HttpContext c) =>
         {
             using var doc = await JsonDocument.ParseAsync(c.Request.Body);
-            Input.Apply(doc.RootElement);
+            // one event, or a list of them in order (the phone sends what gathered while the last request was on its way)
+            if (doc.RootElement.ValueKind == JsonValueKind.Array) foreach (var e in doc.RootElement.EnumerateArray()) Input.Apply(e); else Input.Apply(doc.RootElement);
+            Interlocked.Increment(ref Inputs);
             return Results.Ok(new { ok = true });
         });
         app.Run();
@@ -153,6 +158,18 @@ public static class Input
         }
         switch (t)
         {
+            case "r":   // a trackpad's move: by dx, dy pixels from where the pointer is
+                Native.MouseMove((int)Math.Round(e.GetProperty("dx").GetDouble()), (int)Math.Round(e.GetProperty("dy").GetDouble()));
+                break;
+            case "click":   // b: button, n: how many times
+                int cb = e.TryGetProperty("b", out var cbe) ? cbe.GetInt32() : 0, cn = e.TryGetProperty("n", out var cne) ? cne.GetInt32() : 1;
+                for (int i = 0; i < cn; i++) { Native.Mouse(cb == 2 ? 0x0008u : cb == 1 ? 0x0020u : 0x0002u, 0); Native.Mouse(cb == 2 ? 0x0010u : cb == 1 ? 0x0040u : 0x0004u, 0); }
+                break;
+            case "combo":   // keys: virtual keys pressed together, e.g. [17, 67] = Ctrl+C
+                var keys = e.GetProperty("keys").EnumerateArray().Select(k => (ushort)k.GetInt32()).ToArray();
+                foreach (var k in keys) Native.Key(k, true);
+                foreach (var k in keys.Reverse()) Native.Key(k, false);
+                break;
             case "d": case "u":
                 int b = e.TryGetProperty("b", out var be) ? be.GetInt32() : 0;
                 uint flag = t == "d" ? (b == 2 ? 0x0008u : b == 1 ? 0x0020u : 0x0002u) : (b == 2 ? 0x0010u : b == 1 ? 0x0040u : 0x0004u);
@@ -207,9 +224,15 @@ static class Native
         var i = new INPUT { type = 0, u = new UNION { mi = new MOUSEINPUT { dwFlags = flags, mouseData = data } } };
         SendInput(1, new[] { i }, Marshal.SizeOf<INPUT>());
     }
+    public static void MouseMove(int dx, int dy)
+    {
+        var i = new INPUT { type = 0, u = new UNION { mi = new MOUSEINPUT { dx = dx, dy = dy, dwFlags = 0x0001 } } };
+        SendInput(1, new[] { i }, Marshal.SizeOf<INPUT>());
+    }
     public static void Key(ushort vk, bool down)
     {
-        var i = new INPUT { type = 1, u = new UNION { ki = new KEYBDINPUT { wVk = vk, dwFlags = down ? 0u : 2u } } };
+        bool ext = vk is >= 33 and <= 46 or 91 or 92;   // arrows, Home / End, Page keys, Insert, Delete, the Windows keys
+        var i = new INPUT { type = 1, u = new UNION { ki = new KEYBDINPUT { wVk = vk, dwFlags = (down ? 0u : 2u) | (ext ? 1u : 0u) } } };
         SendInput(1, new[] { i }, Marshal.SizeOf<INPUT>());
     }
     public static void Unicode(char ch, bool down)

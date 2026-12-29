@@ -48,7 +48,7 @@ final class Tv {
         LinearLayout two = new LinearLayout(a); two.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams h1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3); h1.setMargins(0, 0, a.dp(6), 0); two.addView(home, h1);
         // the other thing the glasses can show: the PC's own desktop (remote desktop). One press there, one press back.
-        pcBtn = a.button("🖥 PC", 0xFF1F4F7D, v -> { note(a.desktopShowing ? "Back to the harness…" : "Opening the PC's desktop…"); a.showDesktop(!a.desktopShowing); }); pcBtn.setTextSize(14);
+        pcBtn = a.button("🖥 PC", 0xFF1F4F7D, v -> { note(a.desktopShowing ? "Back to the harness…" : "Opening the PC's desktop…"); boolean to = !a.desktopShowing; a.showDesktop(to); if (to) a.tab(9); }); pcBtn.setTextSize(14);
         LinearLayout.LayoutParams pb = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2); pb.setMargins(0, 0, a.dp(6), 0); two.addView(pcBtn, pb);
         two.addView(reset, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2));
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(52)); hl.setMargins(a.dp(3), a.dp(6), a.dp(3), 0); root.addView(two, hl);
@@ -468,7 +468,7 @@ final class Tv {
         return screenOn;
     }
     android.widget.Button pcBtn;
-    void desktopBtn() { a.ui.post(() -> { if (pcBtn != null) { pcBtn.setText(a.desktopShowing ? "⬅ Harness" : "🖥 PC"); pcBtn.setBackground(a.box(a.desktopShowing ? 0xFF238636 : 0xFF1F4F7D, 0, 12)); } }); }
+    void desktopBtn() { if (a.pc != null) a.pc.button(); a.ui.post(() -> { if (pcBtn != null) { pcBtn.setText(a.desktopShowing ? "⬅ Harness" : "🖥 PC"); pcBtn.setBackground(a.box(a.desktopShowing ? 0xFF238636 : 0xFF1F4F7D, 0, 12)); } }); }
     /** A short word to the user, where the eye already is on this tab: the message box's hint. */
     void note(String s) { a.ui.post(() -> { if (box != null) box.setHint(s); }); }
     void moved(String to) { screenOn = to; movedAt = System.currentTimeMillis(); }
