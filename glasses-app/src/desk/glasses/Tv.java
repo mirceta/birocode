@@ -464,7 +464,18 @@ final class Tv {
         archTarget = !isAgents; box.setHint(isAgents ? "Message " + list.get(i)[1] + "…" : ARCH_HINT);
         final String[] it = list.get(i); final String base = a.addr();
         a.work.execute(() -> {
+            // the glasses show the PC's desktop: that page listens to nothing, so the harness page is brought back first
+            if (a.desktopShowing) {
+                MainActivity.trace("tv: the PC's desktop was showing, bringing the harness back first");
+                a.post(base + MainActivity.MIRROR + "leave", base, "{}");
+                boolean back = a.listening(base, 8); a.desktopShowing = !back; desktopBtn(); if (back) { moved("self"); Phone.pause(1500); }
+            }
             boolean ok; screenOn = locate(base);
+            if (!lastFound) {
+                MainActivity.trace("tv open: NOT sent, no page is listening in the glasses (" + it[1] + ")");
+                a.ui.post(() -> (isAgents ? agentLbl : viewLbl).setText(it[1] + "\n(nothing is listening in the glasses: ⟲ Reset screen)"));
+                return;
+            }
             if (isAgents) {
                 final boolean peer = !"self".equals(it[3]);
                 // one of this harness's own agents while the screen is on another machine: the screen comes home first, then is told the agent
@@ -490,14 +501,17 @@ final class Tv {
     volatile String screenOn = "self"; volatile long movedAt; final List<String> sources = new ArrayList<>();
     boolean listens(String json) { return json.contains("\"name\":\"glasses\""); }
     String locate(String base) {
+        lastFound = true;
         if (System.currentTimeMillis() - movedAt < 30000) return screenOn;       // the old harness still lists a screen for 20 s after it left
         try {
             if (listens(a.body(base + "/api/remote/screens", base))) return "self";
             List<String> order = new ArrayList<>(); if (!"self".equals(screenOn)) order.add(screenOn); synchronized (sources) { for (String x : sources) if (!order.contains(x)) order.add(x); }
             for (String src : order) if (listens(a.body(base + "/api/remote/relay/" + java.net.URLEncoder.encode(src, "UTF-8") + "/remote/screens", base))) return src;
         } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv locate", e); }
+        lastFound = false;   // no page is listening anywhere: a command sent now would only wait in a queue and run later, out of the blue
         return screenOn;
     }
+    volatile boolean lastFound = true;
     /** The newest sign of life of a screen named "glasses" on this harness (its own clock), 0 when none is listed. */
     long homeSeen(String base) {
         long best = 0;
