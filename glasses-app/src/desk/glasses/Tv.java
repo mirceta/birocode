@@ -448,7 +448,7 @@ final class Tv {
     /** The list is closed and the choice goes back to where it started: nothing is opened. */
     void cancel() {
         a.ui.removeCallbacks(giveUp); hideBanner();
-        if (!pending) return; pending = false;
+        if (!pending) return; pending = false; MainActivity.trace("tv: choice closed without opening (" + (pendAgents ? "agents" : "views") + ")");
         final List<String[]> list = pendAgents ? agents : views;
         if (pendAgents) ai = pendFrom; else vi = pendFrom;
         final int i = pendFrom;
@@ -459,8 +459,8 @@ final class Tv {
         a.ui.removeCallbacks(giveUp); hideBanner();
         if (!pending) return; pending = false;
         final boolean isAgents = pendAgents; final List<String[]> list = isAgents ? agents : views; final int i = isAgents ? ai : vi;
-        if (i < 0 || i >= list.size()) return;
-        if (i == pendFrom && archTarget == !isAgents) return;                    // already showing exactly this
+        if (i < 0 || i >= list.size()) { MainActivity.trace("tv tap: nothing picked (" + (isAgents ? "agents" : "views") + ", index " + i + " of " + list.size() + ")"); return; }
+        if (i == pendFrom && archTarget == !isAgents) { MainActivity.trace("tv tap: already showing " + list.get(i)[1]); return; }                    // already showing exactly this
         archTarget = !isAgents; box.setHint(isAgents ? "Message " + list.get(i)[1] + "…" : ARCH_HINT);
         final String[] it = list.get(i); final String base = a.addr();
         a.work.execute(() -> {
