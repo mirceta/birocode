@@ -81,7 +81,7 @@ final class Tv {
                     a.ui.removeCallbacks(again);
                     if (holding) { talking(false); talkEnd(); }
                     else if (draft != null) { float dx = e.getRawX() - x0, dy = e.getRawY() - y0;
-                        if (dx > a.dp(40) && Math.abs(dx) > Math.abs(dy)) decide(1); else if (dx < -a.dp(40) && Math.abs(dx) > Math.abs(dy)) decide(-1); else if (dy < -a.dp(40)) decide(0); }
+                        if (dx > a.dp(40) && Math.abs(dx) > Math.abs(dy)) decide(1); else if (dx < -a.dp(40) && Math.abs(dx) > Math.abs(dy)) undoPart(); else if (dy < -a.dp(40)) decide(0); else if (dy > a.dp(40)) decide(-1); }
                     break;
             }
             return true; } });
@@ -96,7 +96,7 @@ final class Tv {
     /** The bar's two modes: the text box (with ⚑ and Send), or one big hold-to-talk area. The microphone button switches. */
     void talkMode(boolean on, boolean announce) {
         talkMode = on; a.prefs.edit().putBoolean("tvTalk", on).apply();
-        if (draft != null && !on) draft = null;
+        if (draft != null && !on) { draft = null; parts.clear(); }
         mic.setText(on ? "⌨" : "🎤"); mic.setBackground(a.box(on ? 0xFF24303D : 0xFF6D28D9, 0, 12));
         padOff();
         if (announce) { msgBanner(on ? "TALK MODE" : "TEXT MODE", on ? "Hold the bar and speak" : "The text box is back", "", on ? "release to see it here   ·   then swipe right: send   ·   left: cancel   ·   up: keep ⚑" : ""); a.ui.removeCallbacks(hide); a.ui.postDelayed(hide, 2200); }
@@ -108,7 +108,7 @@ final class Tv {
     String who() { return ai >= 0 && ai < agents.size() ? agents.get(ai)[1] : "the agent"; }
     void talkStart() {
         if (a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) { a.requestPermissions(new String[] { android.Manifest.permission.RECORD_AUDIO }, 11); note("Allow the microphone, then hold the button again"); return; }
-        holding = true; settled = false; said.setLength(0); draft = null;
+        holding = true; settled = false; said.setLength(0);   // the message so far (parts) stays: this hold adds to it
         if (!a.prefs.getString("openaiKey", "").isEmpty()) { record(); return; }          // OpenAI's speech-to-text when its key is in the app (Harness tab)
         msgBanner("LISTENING", "Speak…", "", "release the button when you are done");
         listen();
@@ -172,7 +172,7 @@ final class Tv {
                 else err = code == 401 ? "OpenAI refused the key (401). Check the key and the billing at platform.openai.com." : "OpenAI answered " + code + ": " + new org.json.JSONObject(body).optJSONObject("error").optString("message");
             } catch (Throwable e) { err = "Could not reach OpenAI: " + e.getMessage(); }
             final String t = text, er = err;
-            a.ui.post(() -> { if (!er.isEmpty()) { settled = true; draft = null; msgBanner("SPEECH FAILED", "Not written down", er, "hold the mic to try again"); a.ui.removeCallbacks(hide); a.ui.postDelayed(hide, 5000); } else { said.setLength(0); said.append(t); settle(); } });
+            a.ui.post(() -> { if (!er.isEmpty()) { settled = true; msgBanner("SPEECH FAILED", "Not written down", er, "hold the bar to try again"); a.ui.removeCallbacks(hide); if (parts.isEmpty()) { draft = null; padOff(); a.ui.postDelayed(hide, 5000); } else a.ui.postDelayed(() -> showDraft("That part was not written down: the message is as it was"), 3500); } else { said.setLength(0); said.append(t); settle(); } });
         });
     }
     void talkEnd() {
@@ -184,10 +184,25 @@ final class Tv {
     /** The talking is over: what was heard waits, shown in the glasses, for the swipe that decides. */
     void settle() {
         if (settled || holding) return; settled = true;
-        draft = said.toString().trim();
-        if (draft.isEmpty()) { draft = null; padOff(); msgBanner("NOTHING HEARD", "Hold the bar and speak", "", ""); a.ui.removeCallbacks(hide); a.ui.postDelayed(hide, 2200); return; }
-        swipePad.setText("→ send     ← cancel     ↑ keep ⚑\nhold: say it again"); swipePad.setBackground(a.box(0xFF1F5F3A, 0xFF3FB97A, 12));
-        msgBanner("MESSAGE TO " + who().toUpperCase(), "Send?", draft, "swipe right: send   ·   left: cancel   ·   up: keep ⚑   ·   hold the mic: say it again");
+        final String take = said.toString().trim();
+        if (!take.isEmpty()) parts.add(take);                 // each hold ADDS a part to the message; nothing spoken before is overwritten
+        if (parts.isEmpty()) { draft = null; padOff(); msgBanner("NOTHING HEARD", "Hold the bar and speak", "", ""); a.ui.removeCallbacks(hide); a.ui.postDelayed(hide, 2200); return; }
+        showDraft(take.isEmpty() ? "Nothing heard this time: the message is as it was" : null);
+    }
+    /** The parts spoken so far, in order. A hold adds one; a swipe left takes the last one away again. */
+    final List<String> parts = new ArrayList<>();
+    void showDraft(String note) {
+        draft = android.text.TextUtils.join(" ", parts);
+        swipePad.setText("→ send     ↑ keep ⚑     hold: add more\n← delete last part     ↓ discard all"); swipePad.setBackground(a.box(0xFF1F5F3A, 0xFF3FB97A, 12));
+        msgBanner("MESSAGE TO " + who().toUpperCase() + (parts.size() > 1 ? "   ·   " + parts.size() + " PARTS" : ""), note != null ? note : "Send?", draft,
+            "right: send   ·   up: keep ⚑   ·   hold: add more   ·   left: delete the last part   ·   down: discard all");
+    }
+    /** Takes the last spoken part away; with none left the message is gone. */
+    void undoPart() {
+        if (parts.isEmpty()) return;
+        parts.remove(parts.size() - 1);
+        if (parts.isEmpty()) { decide(-1); return; }
+        showDraft("Last part deleted");
     }
     /** The bar back to its mode's resting state. */
     void padOff() {
@@ -197,8 +212,8 @@ final class Tv {
     }
     /** 1 = send, -1 = cancel, 0 = keep in the agent's stash. */
     void decide(int what) {
-        final String d = draft; draft = null; padOff(); if (d == null) return;
-        if (what < 0) { msgBanner("CANCELLED", "Not sent", "", ""); }
+        final String d = draft; draft = null; parts.clear(); padOff(); if (d == null) return;
+        if (what < 0) { msgBanner("DISCARDED", "Not sent", "", ""); }
         else { box.setText(d); if (what > 0) { send(); msgBanner("SENT", "To " + who(), d, ""); } else { stash(); msgBanner("KEPT ⚑", "In " + who() + "'s stash", d, ""); } }
         a.ui.removeCallbacks(hide); a.ui.postDelayed(hide, 1800);
     }
