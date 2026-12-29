@@ -40,7 +40,9 @@
   // ---- input: positions as a share of the picture, so the PC's own resolution does not matter ----
   let queue = Promise.resolve(), pendingMove = null, moveTimer = 0;
   const post = (o) => { queue = queue.then(() => fetch('./input', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ mon }, o)) }).catch(() => {})); };
-  const at = (e) => { const r = pic.getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) }; };
+  // the picture is fitted inside its box (bars left and right, or above and below): positions count from the picture itself
+  const box = () => { const b = pic.getBoundingClientRect(), a = (pic.naturalWidth || 16) / (pic.naturalHeight || 9); let w = b.width, h = b.width / a; if (h > b.height) { h = b.height; w = h * a; } return { left: b.left + (b.width - w) / 2, top: b.top + (b.height - h) / 2, width: w, height: h }; };
+  const at = (e) => { const r = box(); return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) }; };
   const flushMove = () => { moveTimer = 0; if (pendingMove) { post(Object.assign({ t: 'm' }, pendingMove)); pendingMove = null; } };
   pic.addEventListener('pointermove', (e) => { pendingMove = at(e); if (!moveTimer) moveTimer = setTimeout(flushMove, 40); });
   pic.addEventListener('pointerdown', (e) => { e.preventDefault(); pendingMove = null; post(Object.assign({ t: 'd', b: e.button === 2 ? 2 : e.button === 1 ? 1 : 0 }, at(e))); tag = ''; });

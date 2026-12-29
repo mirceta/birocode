@@ -172,6 +172,7 @@ public class MainActivity extends Activity {
         chat.setWebViewClient(new android.webkit.WebViewClient());
         chat.addJavascriptInterface(new Bridge(), "GlassesDesk");   // its Dictate button
         tabChat = button("Claude", 0xFF24303D, v -> tab(7));
+        ui.postDelayed(() -> doExtra(getIntent()), 1500);
         tv = new Tv(this); tvView = tv.build(); tabTv = button("TV", 0xFF24303D, v -> tab(8));
         // one row of seven, thin: the room belongs to the content in the middle. The label shrinks to fit its button.
         for (Button tb : new Button[] { tabRemote, tabTv, tabMouse, tabChat, tabHarness, tabDisplay, tabOne, tabAway }) {
@@ -508,6 +509,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        doExtra(i);
         if (!"desk.glasses.INSTALL".equals(i.getAction())) return;
         int st = i.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, -99);
         if (st == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) { Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT); if (ask != null) startActivity(ask); }
@@ -581,6 +583,8 @@ public class MainActivity extends Activity {
             desktopCheck();
         });
     }
+    /** Started with an instruction (a shortcut, or the PC's own check after it restarted): "pc" or "harness". */
+    void doExtra(Intent i) { String d = i == null ? null : i.getStringExtra("do"); if ("pc".equals(d)) showDesktop(true); else if ("harness".equals(d)) showDesktop(false); }
     /** Brings the PC's desktop, or the harness again, to the front of the glasses: the same Chrome page goes there and comes back. */
     void showDesktop(boolean desktop) {
         work.execute(() -> {
@@ -595,20 +599,25 @@ public class MainActivity extends Activity {
             }
             org.json.JSONObject info = mirrorInfo(base, true);
             if (info == null) { deskNote("The PC's mirror does not answer: Screens tab → Check"); return; }
-            if (info.optBoolean("locked")) { deskNote("The PC is on its Windows sign-in screen: Screens tab → Check"); ui.post(this::desktopCheck); return; }
+            final boolean locked = info.optBoolean("locked");
             final String url = base + MIRROR;
             boolean sent = listening(base, 1) && command(base, "navigate", "{\"url\":\"" + url + "\"}", tv != null && tv.screenOn != null ? tv.screenOn : "self");
             if (!sent) {
                 final int id = glassesDisplay();
                 if (id < 0) { deskNote("The glasses are not plugged in"); return; }
+                // a link opened from outside does not carry Chrome's harness sign-in (its cookie is same-site only), so the page
+                // is entered through the one-time hand-over code, exactly as the harness page itself is
+                final String pin = mintPin(base);
+                final String open = pin.length() == 6 ? base + "/remote?pin=" + pin + "&then=" + android.net.Uri.encode(MIRROR) : url;
                 ui.post(() -> { try {
-                    Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).setPackage(Phone.CHROME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(open)).setPackage(Phone.CHROME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     i.putExtra("com.android.browser.application_id", "desk.glasses.pc");
                     startActivity(i, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(id).toBundle());
                 } catch (Throwable e) { deskNote("Android refused to open Chrome on the glasses"); } });
             }
             desktopShowing = true; if (tv != null) tv.desktopBtn();
-            deskNote("The PC's desktop is in the glasses. Mouse: the pad. Text: the message box types on the PC.");
+            deskNote(locked ? "The PC is on its Windows sign-in screen: Screens tab → Check" : "The PC's desktop is in the glasses. Mouse: the pad. Text: the message box types on the PC.");
+            if (locked) ui.post(this::desktopCheck);
         });
     }
     /** What was written or said, typed on the PC where its cursor is. */
