@@ -116,14 +116,12 @@ public class MainActivity extends Activity {
         oneLog = new LinearLayout(this); oneLog.setOrientation(LinearLayout.VERTICAL); o1.addView(oneLog); add(one, o1);
         LinearLayout o2 = card("TEXT SIZE");
         o2.addView(row(button("A −   smaller", 0xFF24303D, v -> { log = oneLog; job("Text size", () -> phone.zoom(-20, -1)); }), button("A +   bigger", 0xFF24303D, v -> { log = oneLog; job("Text size", () -> phone.zoom(20, -1)); }))); add(one, o2);
-        // The PC's own desktop in the glasses: Windows' remote desktop, reached through Tailscale, shown by Microsoft's
-        // remote desktop app on the glasses' screen. It and the harness (Chrome) are two things on that screen; the app
-        // brings one or the other to the front. The Mouse tab drives whichever is showing.
+        // The PC's own desktop in the glasses: our mirror on the PC, shown as a page in the same Chrome as the harness.
+        // The Mouse tab and the TV tab's pad drive it; the TV tab's message box types on it.
         LinearLayout o4 = card("THE PC'S DESKTOP IN THE GLASSES");
         deskChecks = new LinearLayout(this); deskChecks.setOrientation(LinearLayout.VERTICAL); o4.addView(deskChecks);
         o4.addView(row(button("▶  Show the PC's desktop", 0xFF238636, v -> showDesktop(true)), button("Back to the harness", 0xFF1F4F7D, v -> showDesktop(false))));
-        o4.addView(row(button("Set it up on the phone first", 0xFF24303D, v -> desktopSetup()), button("Check", 0xFF24303D, v -> desktopCheck())));
-        o4.addView(text("First time: press \"Set it up on the phone first\", add the PC there and sign in to Windows once, with the phone's keyboard. After that the glasses use the saved sign-in.", 12, MUT, false));
+        o4.addView(row(button("Check", 0xFF24303D, v -> desktopCheck())));
         add(one, o4);
         LinearLayout o3 = card("ON THE GLASSES");
         o3.addView(text("Red button once: Anchor (the screen stays in place) / Follow (it moves with your head).\nRocker + / −: brightness.\nRed button twice: the glasses' menu (screen size and distance are there).", 14, TX, false)); add(one, o3);
@@ -515,53 +513,112 @@ public class MainActivity extends Activity {
         if (st == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) { Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT); if (ask != null) startActivity(ask); }
         else if (st != android.content.pm.PackageInstaller.STATUS_SUCCESS) { log = harnessLog; line("fail", "Android did not install it: " + i.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE)); }
     }
-    // ---- the PC's desktop (remote desktop over Tailscale) ----
-    static final String RDP_APP = "com.microsoft.rdc.androidx";
-    LinearLayout deskChecks; volatile boolean desktopShowing;
-    String pcHost() { String h = away().replaceFirst("^https?://", ""); int c = h.indexOf(':'); if (c > 0) h = h.substring(0, c); int sl = h.indexOf('/'); if (sl > 0) h = h.substring(0, sl); return h; }
-    boolean hasRdpApp() { try { getPackageManager().getPackageInfo(RDP_APP, 0); return true; } catch (Exception e) { return false; } }
+    // ---- the PC's desktop in the glasses ----
+    // Our own mirror (desk-mirror on the PC), served by the harness as one of its local apps: a page in the same Chrome
+    // that shows the harness. The harness sign-in is its gate and Tailscale its road: no other app, no Windows password.
+    static final String MIRROR = "/api/localview/" + REPO + "/app/pc-desktop/";
+    LinearLayout deskChecks; volatile boolean desktopShowing; long restartAsked;
+    int post(String url, String base, String json) {
+        try {
+            HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection(); h.setRequestMethod("POST"); h.setConnectTimeout(5000); h.setReadTimeout(8000);
+            String c = android.webkit.CookieManager.getInstance().getCookie(base); if (c != null) h.setRequestProperty("Cookie", c);
+            h.setRequestProperty("Content-Type", "application/json"); h.setRequestProperty("X-Repo-Id", REPO); h.setDoOutput(true);
+            h.getOutputStream().write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8)); h.getOutputStream().close();
+            int code = h.getResponseCode(); h.disconnect(); return code;
+        } catch (Throwable e) { return 0; }
+    }
+    /** What the mirror on the PC says about itself, through the harness. null when it does not answer. Started once when it is down. */
+    org.json.JSONObject mirrorInfo(String base, boolean start) {
+        for (int i = 0; i < 2; i++) {
+            try { String t = body(base + MIRROR + "info", base); if (!t.isEmpty()) return new org.json.JSONObject(t); } catch (Exception ignored) { }
+            if (!start || i > 0) break;
+            post(base + "/api/local-apps/run", base, "{\"port\":5340}");
+            Phone.pause(5000);
+        }
+        return null;
+    }
+    void deskNote(String s) { android.util.Log.i("GlassesDesk", "desktop: " + s); if (tv != null) tv.note(s); ui.post(() -> { if (deskChecks != null) { TextView t = text("→  " + s, 14, BLUE, true); t.setPadding(0, dp(3), 0, dp(3)); deskChecks.addView(t); } }); }
     void desktopCheck() {
-        final String host = pcHost();
         work.execute(() -> {
-            final List<String[]> c = new ArrayList<>();
-            boolean app = hasRdpApp();
-            c.add(new String[] { app ? "ok" : "fail", "Remote desktop app on this phone", app ? "installed" : "not installed: Fix opens it in the Play Store (Microsoft's \"Windows App\")", app ? null : "rdp" });
-            boolean port = false; try (java.net.Socket sk = new java.net.Socket()) { sk.connect(new java.net.InetSocketAddress(host, 3389), 4000); port = true; } catch (Exception ignored) { }
-            c.add(new String[] { port ? "ok" : "fail", "The PC accepts remote desktop through Tailscale", port ? host + " answers" : "no answer from " + host + ":3389. Is Tailscale on (Away tab)? Is the PC on?", null });
-            boolean g = glassesDisplay() >= 0;
-            c.add(new String[] { g ? "ok" : "warn", "Glasses plugged in", g ? "yes" : "no: the desktop would open on the phone's own screen", null });
+            final String base = addr(); final List<String[]> c = new ArrayList<>();
+            boolean in = signedIn(base) && get(base + "/api/dock", base) == 200;
+            c.add(new String[] { in ? "ok" : "fail", "This app is signed in to the harness", in ? base : "no: Harness tab → Fix", null });
+            org.json.JSONObject info = in ? mirrorInfo(base, false) : null;
+            c.add(new String[] { info != null ? "ok" : "fail", "The PC hands out its screen", info != null ? "its mirror answers through the harness" : "the mirror on the PC does not answer. Fix starts it.", info != null || !in ? null : "start" });
+            if (info != null) {
+                boolean locked = info.optBoolean("locked"), saver = info.optBoolean("saverLocks");
+                c.add(new String[] { locked ? "fail" : "ok", "The PC is unlocked", locked ? "it shows its Windows sign-in screen, so there is no desktop to show. Unlock it at the PC, or Fix: restart the PC (it signs itself in). A restart ends running agent work." : info.optJSONArray("monitors").length() + " screen(s)", locked ? "restart" : null });
+                c.add(new String[] { saver ? "warn" : "ok", "The PC does not lock itself", saver ? "its screen saver locks it after some idle minutes. Fix turns that off." : "screen saver lock is off", saver ? "nolock" : null });
+            }
+            boolean g = glassesDisplay() >= 0, l = in && listening(base, 1);
+            c.add(new String[] { g ? "ok" : "fail", "Glasses plugged in", g ? "yes" : "no", null });
+            c.add(new String[] { l || desktopShowing ? "ok" : "warn", "A page in the glasses to show it on", l ? "the harness page is listening" : desktopShowing ? "the desktop is showing" : "the harness page is not listening: Harness tab → Fix", null });
             ui.post(() -> {
                 deskChecks.removeAllViews();
                 for (String[] x : c) {
                     TextView t = text(("ok".equals(x[0]) ? "✓  " : "fail".equals(x[0]) ? "✗  " : "!  ") + x[1] + "\n     " + x[2], 14, "ok".equals(x[0]) ? OK : "fail".equals(x[0]) ? BAD : AMB, false); t.setPadding(0, dp(3), 0, dp(3));
                     if (x[3] == null) { deskChecks.addView(t); continue; }
+                    final String fix = x[3];
                     LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL); r.setGravity(Gravity.CENTER_VERTICAL);
                     r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-                    r.addView(button("Fix", 0xFF238636, v -> { try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + RDP_APP)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { } }), new LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT));
+                    r.addView(button("Fix", 0xFF238636, v -> desktopFix(fix)), new LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT));
                     deskChecks.addView(r);
                 }
             });
         });
     }
-    /** The remote desktop app on the phone's own screen, so the PC is added and Windows signed in to with the phone's keyboard, once. */
-    void desktopSetup() {
-        if (!hasRdpApp()) { desktopCheck(); return; }
-        try { Intent i = getPackageManager().getLaunchIntentForPackage(RDP_APP); if (i != null) startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { android.util.Log.e("GlassesDesk", "rdp setup", e); }
+    void desktopFix(String what) {
+        final String base = addr();
+        if ("restart".equals(what)) {
+            if (System.currentTimeMillis() - restartAsked > 8000) { restartAsked = System.currentTimeMillis(); deskNote("Restart the PC? Everything running on it stops, and the harness is away for a few minutes. Press Fix again within 8 seconds to do it."); return; }
+            restartAsked = 0;
+            work.execute(() -> deskNote(post(base + MIRROR + "restart-pc", base, "{}") == 200 ? "The PC restarts in 20 seconds. Give it about three minutes, then press Check." : "The PC did not take the restart."));
+            return;
+        }
+        work.execute(() -> {
+            if ("start".equals(what)) mirrorInfo(base, true);
+            else if ("nolock".equals(what)) post(base + MIRROR + "nolock", base, "{}");
+            desktopCheck();
+        });
     }
-    /** Brings the PC's desktop, or the harness again, to the front of the glasses. Needs no hold on the phone: Android lets any app open something on a plugged-in screen. */
-    boolean showDesktop(boolean desktop) {
-        try {
-            final int id = glassesDisplay(); Intent i;
-            if (desktop) {
-                if (!hasRdpApp()) { desktopCheck(); return false; }
-                i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("rdp://full%20address=s:" + pcHost() + ":3389")).setPackage(RDP_APP);
-            } else i = getPackageManager().getLaunchIntentForPackage(Phone.CHROME);
-            if (i == null) return false;
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            if (id >= 0) startActivity(i, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(id).toBundle()); else startActivity(i);
-            desktopShowing = desktop; if (tv != null) tv.desktopBtn();
-            return true;
-        } catch (Throwable e) { android.util.Log.e("GlassesDesk", "show desktop", e); return false; }
+    /** Brings the PC's desktop, or the harness again, to the front of the glasses: the same Chrome page goes there and comes back. */
+    void showDesktop(boolean desktop) {
+        work.execute(() -> {
+            final String base = addr();
+            if (!signedIn(base)) { deskNote("Not signed in to the harness: Harness tab → Fix"); return; }
+            if (!desktop) {
+                post(base + MIRROR + "leave", base, "{}");
+                boolean ok = listening(base, 6);
+                desktopShowing = !ok; if (tv != null) { if (ok) tv.moved("self"); tv.desktopBtn(); }
+                deskNote(ok ? "Back on the harness ✓" : "The harness page did not come back: ⟲ Reset screen");
+                return;
+            }
+            org.json.JSONObject info = mirrorInfo(base, true);
+            if (info == null) { deskNote("The PC's mirror does not answer: Screens tab → Check"); return; }
+            if (info.optBoolean("locked")) { deskNote("The PC is on its Windows sign-in screen: Screens tab → Check"); ui.post(this::desktopCheck); return; }
+            final String url = base + MIRROR;
+            boolean sent = listening(base, 1) && command(base, "navigate", "{\"url\":\"" + url + "\"}", tv != null && tv.screenOn != null ? tv.screenOn : "self");
+            if (!sent) {
+                final int id = glassesDisplay();
+                if (id < 0) { deskNote("The glasses are not plugged in"); return; }
+                ui.post(() -> { try {
+                    Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).setPackage(Phone.CHROME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    i.putExtra("com.android.browser.application_id", "desk.glasses.pc");
+                    startActivity(i, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(id).toBundle());
+                } catch (Throwable e) { deskNote("Android refused to open Chrome on the glasses"); } });
+            }
+            desktopShowing = true; if (tv != null) tv.desktopBtn();
+            deskNote("The PC's desktop is in the glasses. Mouse: the pad. Text: the message box types on the PC.");
+        });
+    }
+    /** What was written or said, typed on the PC where its cursor is. */
+    void typeToPc(String text, boolean enter) {
+        final String base = addr();
+        work.execute(() -> { try {
+            int code = post(base + MIRROR + "input", base, new org.json.JSONObject().put("t", "text").put("s", text).toString());
+            if (enter && code == 200) { post(base + MIRROR + "input", base, "{\"t\":\"k\",\"vk\":13,\"down\":true}"); post(base + MIRROR + "input", base, "{\"t\":\"k\",\"vk\":13,\"down\":false}"); }
+            if (tv != null) tv.note(code == 200 ? "Typed on the PC ✓" : "The PC did not take the text");
+        } catch (Exception e) { android.util.Log.e("GlassesDesk", "type to pc", e); } });
     }
     volatile boolean forceNoHold;
     /** The glasses as an ordinary app sees them (no hold on the phone needed): the plugged-in screen's id, or -1. */
