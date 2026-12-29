@@ -47,6 +47,9 @@ final class Tv {
         android.widget.Button reset = a.button("⟲ Reset screen", 0xFF8B3A3A, v -> a.resetScreen()); reset.setTextSize(14);
         LinearLayout two = new LinearLayout(a); two.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams h1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3); h1.setMargins(0, 0, a.dp(6), 0); two.addView(home, h1);
+        // the other thing the glasses can show: the PC's own desktop (remote desktop). One press there, one press back.
+        pcBtn = a.button("🖥 PC", 0xFF1F4F7D, v -> { boolean to = !a.desktopShowing; if (!a.showDesktop(to)) note(to ? "No remote desktop app yet: Screens tab" : "Could not bring the harness back: ⟲ Reset screen"); }); pcBtn.setTextSize(14);
+        LinearLayout.LayoutParams pb = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2); pb.setMargins(0, 0, a.dp(6), 0); two.addView(pcBtn, pb);
         two.addView(reset, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2));
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(52)); hl.setMargins(a.dp(3), a.dp(6), a.dp(3), 0); root.addView(two, hl);
         // where the app's swipe bar sits on the other tabs: on this one, write to the agent that is showing. Dictate or type, then Send.
@@ -463,6 +466,8 @@ final class Tv {
         } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv locate", e); }
         return screenOn;
     }
+    android.widget.Button pcBtn;
+    void desktopBtn() { a.ui.post(() -> { if (pcBtn != null) { pcBtn.setText(a.desktopShowing ? "⬅ Harness" : "🖥 PC"); pcBtn.setBackground(a.box(a.desktopShowing ? 0xFF238636 : 0xFF1F4F7D, 0, 12)); } }); }
     /** A short word to the user, where the eye already is on this tab: the message box's hint. */
     void note(String s) { a.ui.post(() -> { if (box != null) box.setHint(s); }); }
     void moved(String to) { screenOn = to; movedAt = System.currentTimeMillis(); }

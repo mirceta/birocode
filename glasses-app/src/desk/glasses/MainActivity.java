@@ -105,17 +105,26 @@ public class MainActivity extends Activity {
         android.webkit.CookieManager.getInstance().setAcceptCookie(true);
         web.addJavascriptInterface(new Bridge(), "GlassesDesk");   // the remote page's Dictate button: the phone's own speech recognition
         web.setWebViewClient(new android.webkit.WebViewClient() { @Override public void onPageFinished(android.webkit.WebView v, String u) { android.webkit.CookieManager.getInstance().flush(); } });
-        tabRemote = button("Remote", 0xFF24303D, v -> tab(0)); tabMouse = button("Mouse", 0xFF24303D, v -> tab(3)); tabOne = button("One", 0xFF24303D, v -> tab(1)); tabHarness = button("Harness", 0xFF24303D, v -> tab(5)); tabDisplay = button("Display", 0xFF24303D, v -> tab(6)); tabGlasses = button("Two", 0xFF24303D, v -> tab(2)); tabAway = button("Away", 0xFF24303D, v -> tab(4));
+        tabRemote = button("Remote", 0xFF24303D, v -> tab(0)); tabMouse = button("Mouse", 0xFF24303D, v -> tab(3)); tabOne = button("Screens", 0xFF24303D, v -> tab(1)); tabHarness = button("Harness", 0xFF24303D, v -> tab(5)); tabDisplay = button("Display", 0xFF24303D, v -> tab(6)); tabGlasses = button("Two", 0xFF24303D, v -> tab(2)); tabAway = button("Away", 0xFF24303D, v -> tab(4));
         mouse = new Mouse(this); mouseView = mouse.build();
         for (Button tb : new Button[] { tabRemote, tabMouse, tabOne, tabGlasses, tabAway, tabHarness, tabDisplay }) { tb.setTextSize(12); tb.setPadding(dp(2), dp(12), dp(2), dp(12)); }
         LinearLayout one = new LinearLayout(this); one.setOrientation(LinearLayout.VERTICAL); one.setPadding(dp(14), dp(6), dp(14), dp(30)); one.setBackgroundColor(BG);
-        one.addView(text("One screen", 26, TX, true));
+        one.addView(text("Screens", 26, TX, true));
         one.addView(text("The harness on one big screen, held by the glasses themselves. No pocket-xr. Drive it from the Remote tab.", 14, MUT, false));
         LinearLayout o1 = card("SHOW IT");
         o1.addView(row(button("▶  Show the harness on one screen", 0xFF238636, v -> { log = oneLog; withPin(pin -> worker("onescreen", addr(), pin)); })));
         oneLog = new LinearLayout(this); oneLog.setOrientation(LinearLayout.VERTICAL); o1.addView(oneLog); add(one, o1);
         LinearLayout o2 = card("TEXT SIZE");
         o2.addView(row(button("A −   smaller", 0xFF24303D, v -> { log = oneLog; job("Text size", () -> phone.zoom(-20, -1)); }), button("A +   bigger", 0xFF24303D, v -> { log = oneLog; job("Text size", () -> phone.zoom(20, -1)); }))); add(one, o2);
+        // The PC's own desktop in the glasses: Windows' remote desktop, reached through Tailscale, shown by Microsoft's
+        // remote desktop app on the glasses' screen. It and the harness (Chrome) are two things on that screen; the app
+        // brings one or the other to the front. The Mouse tab drives whichever is showing.
+        LinearLayout o4 = card("THE PC'S DESKTOP IN THE GLASSES");
+        deskChecks = new LinearLayout(this); deskChecks.setOrientation(LinearLayout.VERTICAL); o4.addView(deskChecks);
+        o4.addView(row(button("▶  Show the PC's desktop", 0xFF238636, v -> showDesktop(true)), button("Back to the harness", 0xFF1F4F7D, v -> showDesktop(false))));
+        o4.addView(row(button("Set it up on the phone first", 0xFF24303D, v -> desktopSetup()), button("Check", 0xFF24303D, v -> desktopCheck())));
+        o4.addView(text("First time: press \"Set it up on the phone first\", add the PC there and sign in to Windows once, with the phone's keyboard. After that the glasses use the saved sign-in.", 12, MUT, false));
+        add(one, o4);
         LinearLayout o3 = card("ON THE GLASSES");
         o3.addView(text("Red button once: Anchor (the screen stays in place) / Follow (it moves with your head).\nRocker + / −: brightness.\nRed button twice: the glasses' menu (screen size and distance are there).", 14, TX, false)); add(one, o3);
         oneView = new ScrollView(this); oneView.setBackgroundColor(BG); oneView.addView(one);
@@ -205,7 +214,7 @@ public class MainActivity extends Activity {
     void tab(int which) {
         final boolean remote = which == 0; cur = which; prefs.edit().putInt("tab", which).apply();
         swipeBar.setText(which == 0 ? "⌃  swipe up: Mouse\n←  →  swipe sideways: slides" : which == 3 ? "⌃  swipe up: Remote" : "⌃  swipe up: Remote");
-        web.setVisibility(remote ? View.VISIBLE : View.GONE); oneView.setVisibility(which == 1 ? View.VISIBLE : View.GONE); deskView.setVisibility(which == 2 ? View.VISIBLE : View.GONE); mouseView.setVisibility(which == 3 ? View.VISIBLE : View.GONE); awayView.setVisibility(which == 4 ? View.VISIBLE : View.GONE); tabAway.setBackground(box(which == 4 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 4) refreshAway(); tabMouse.setBackground(box(which == 3 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 3) mouse.show();
+        web.setVisibility(remote ? View.VISIBLE : View.GONE); oneView.setVisibility(which == 1 ? View.VISIBLE : View.GONE); if (which == 1) desktopCheck(); deskView.setVisibility(which == 2 ? View.VISIBLE : View.GONE); mouseView.setVisibility(which == 3 ? View.VISIBLE : View.GONE); awayView.setVisibility(which == 4 ? View.VISIBLE : View.GONE); tabAway.setBackground(box(which == 4 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 4) refreshAway(); tabMouse.setBackground(box(which == 3 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 3) mouse.show();
         if (!busy) log = which == 1 ? oneLog : which == 4 ? awayLog : which == 5 ? harnessLog : which == 6 ? displayLog : deskLog;
         tabRemote.setBackground(box(remote ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabOne.setBackground(box(which == 1 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabHarness.setBackground(box(which == 5 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); harnessView.setVisibility(which == 5 ? View.VISIBLE : View.GONE); displayView.setVisibility(which == 6 ? View.VISIBLE : View.GONE); tabDisplay.setBackground(box(which == 6 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
         tvView.setVisibility(which == 8 ? View.VISIBLE : View.GONE); tabTv.setBackground(box(which == 8 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); applyInsets();
@@ -505,6 +514,54 @@ public class MainActivity extends Activity {
         int st = i.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, -99);
         if (st == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) { Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT); if (ask != null) startActivity(ask); }
         else if (st != android.content.pm.PackageInstaller.STATUS_SUCCESS) { log = harnessLog; line("fail", "Android did not install it: " + i.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE)); }
+    }
+    // ---- the PC's desktop (remote desktop over Tailscale) ----
+    static final String RDP_APP = "com.microsoft.rdc.androidx";
+    LinearLayout deskChecks; volatile boolean desktopShowing;
+    String pcHost() { String h = away().replaceFirst("^https?://", ""); int c = h.indexOf(':'); if (c > 0) h = h.substring(0, c); int sl = h.indexOf('/'); if (sl > 0) h = h.substring(0, sl); return h; }
+    boolean hasRdpApp() { try { getPackageManager().getPackageInfo(RDP_APP, 0); return true; } catch (Exception e) { return false; } }
+    void desktopCheck() {
+        final String host = pcHost();
+        work.execute(() -> {
+            final List<String[]> c = new ArrayList<>();
+            boolean app = hasRdpApp();
+            c.add(new String[] { app ? "ok" : "fail", "Remote desktop app on this phone", app ? "installed" : "not installed: Fix opens it in the Play Store (Microsoft's \"Windows App\")", app ? null : "rdp" });
+            boolean port = false; try (java.net.Socket sk = new java.net.Socket()) { sk.connect(new java.net.InetSocketAddress(host, 3389), 4000); port = true; } catch (Exception ignored) { }
+            c.add(new String[] { port ? "ok" : "fail", "The PC accepts remote desktop through Tailscale", port ? host + " answers" : "no answer from " + host + ":3389. Is Tailscale on (Away tab)? Is the PC on?", null });
+            boolean g = glassesDisplay() >= 0;
+            c.add(new String[] { g ? "ok" : "warn", "Glasses plugged in", g ? "yes" : "no: the desktop would open on the phone's own screen", null });
+            ui.post(() -> {
+                deskChecks.removeAllViews();
+                for (String[] x : c) {
+                    TextView t = text(("ok".equals(x[0]) ? "✓  " : "fail".equals(x[0]) ? "✗  " : "!  ") + x[1] + "\n     " + x[2], 14, "ok".equals(x[0]) ? OK : "fail".equals(x[0]) ? BAD : AMB, false); t.setPadding(0, dp(3), 0, dp(3));
+                    if (x[3] == null) { deskChecks.addView(t); continue; }
+                    LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL); r.setGravity(Gravity.CENTER_VERTICAL);
+                    r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                    r.addView(button("Fix", 0xFF238636, v -> { try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + RDP_APP)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { } }), new LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT));
+                    deskChecks.addView(r);
+                }
+            });
+        });
+    }
+    /** The remote desktop app on the phone's own screen, so the PC is added and Windows signed in to with the phone's keyboard, once. */
+    void desktopSetup() {
+        if (!hasRdpApp()) { desktopCheck(); return; }
+        try { Intent i = getPackageManager().getLaunchIntentForPackage(RDP_APP); if (i != null) startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { android.util.Log.e("GlassesDesk", "rdp setup", e); }
+    }
+    /** Brings the PC's desktop, or the harness again, to the front of the glasses. Needs no hold on the phone: Android lets any app open something on a plugged-in screen. */
+    boolean showDesktop(boolean desktop) {
+        try {
+            final int id = glassesDisplay(); Intent i;
+            if (desktop) {
+                if (!hasRdpApp()) { desktopCheck(); return false; }
+                i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("rdp://full%20address=s:" + pcHost() + ":3389")).setPackage(RDP_APP);
+            } else i = getPackageManager().getLaunchIntentForPackage(Phone.CHROME);
+            if (i == null) return false;
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (id >= 0) startActivity(i, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(id).toBundle()); else startActivity(i);
+            desktopShowing = desktop; if (tv != null) tv.desktopBtn();
+            return true;
+        } catch (Throwable e) { android.util.Log.e("GlassesDesk", "show desktop", e); return false; }
     }
     volatile boolean forceNoHold;
     /** The glasses as an ordinary app sees them (no hold on the phone needed): the plugged-in screen's id, or -1. */
