@@ -50,6 +50,13 @@ final class Tv {
         // the other thing the glasses can show: the PC's own desktop (remote desktop). One press there, one press back.
         pcBtn = a.button("🖥 PC", 0xFF1F4F7D, v -> { note(a.desktopShowing ? "Back to the harness…" : "Opening the PC's desktop…"); boolean to = !a.desktopShowing; a.showDesktop(to); if (to) a.tab(9); }); pcBtn.setTextSize(14);
         LinearLayout.LayoutParams pb = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2); pb.setMargins(0, 0, a.dp(6), 0); two.addView(pcBtn, pb);
+        // one tap: a call to the office PC, which answers by itself (Linphone on this phone, straight to the PC over Tailscale).
+        // It is ended in Linphone (its notification, or its red button).
+        android.widget.Button office = a.button("📞 Office", 0xFF6E40C9, v -> {
+            try { a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("sip:office@100.121.47.16")).setPackage("org.linphone").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); note("Calling the office PC… (end it in Linphone)"); }
+            catch (Throwable e) { note("Linphone is not on this phone, or it refused the call"); }
+        }); office.setTextSize(14);
+        LinearLayout.LayoutParams ob = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2); ob.setMargins(0, 0, a.dp(6), 0); two.addView(office, ob);
         two.addView(reset, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2));
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(52)); hl.setMargins(a.dp(3), a.dp(6), a.dp(3), 0); root.addView(two, hl);
         // where the app's swipe bar sits on the other tabs: on this one, write to the agent that is showing. Dictate or type, then Send.
