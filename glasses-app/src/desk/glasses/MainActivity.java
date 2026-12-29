@@ -37,6 +37,17 @@ public class MainActivity extends Activity {
     Adb adb; Phone phone; SharedPreferences prefs;
     LinearLayout checks, awayChecks, log; TextView banner; EditText baseField, awayField; volatile String picked; boolean busy; boolean sendEnter;
 
+    /** The app's own diary (the phone no longer shows this app's lines in its system log): one line per event, in a file
+     *  that can be read from the PC: Android/data/desk.glasses/files/trace.txt. Kept short: started again above 200 KB. */
+    static java.io.File traceFile;
+    static synchronized void trace(String s) {
+        android.util.Log.i("GlassesDesk", s);
+        try {
+            if (traceFile == null) return;
+            if (traceFile.length() > 200000) traceFile.delete();
+            try (java.io.FileWriter w = new java.io.FileWriter(traceFile, true)) { w.write(new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(new java.util.Date()) + "  " + s + "\n"); }
+        } catch (Throwable ignored) { }
+    }
     int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
     GradientDrawable box(int fill, int stroke, int r) { GradientDrawable g = new GradientDrawable(); g.setColor(fill); g.setCornerRadius(dp(r)); if (stroke != 0) g.setStroke(dp(1), stroke); return g; }
     TextView text(String s, int sp, int color, boolean bold) { TextView t = new TextView(this); t.setText(s); t.setTextSize(sp); t.setTextColor(color); if (bold) t.setTypeface(Typeface.DEFAULT_BOLD); return t; }
@@ -47,6 +58,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        try { java.io.File d = getExternalFilesDir(null); if (d != null) traceFile = new java.io.File(d, "trace.txt"); } catch (Throwable ignored) { }
+        trace("app started");
         try { startForegroundService(new android.content.Intent(this, KeepAlive.class)); } catch (Throwable e) { android.util.Log.e("GlassesDesk", "keep-alive failed", e); }
         prefs = getSharedPreferences("desk", MODE_PRIVATE);
         adb = new Adb(getFilesDir(), "127.0.0.1", 5555); phone = new Phone(adb);
@@ -425,6 +438,12 @@ public class MainActivity extends Activity {
     }
     boolean command(String base, String type, String args) { return command(base, type, args, "self"); }
     boolean command(String base, String type, String args, String screenOn) {
+        // over a mobile line one request in a while is lost: a command that did not get through is tried once more
+        if (commandOnce(base, type, args, screenOn)) return true;
+        Phone.pause(700); trace("command " + type + " did not get through, trying once more");
+        return commandOnce(base, type, args, screenOn);
+    }
+    boolean commandOnce(String base, String type, String args, String screenOn) {
         try {
             HttpURLConnection h = (HttpURLConnection) new URL(base + "/api/remote/commands").openConnection(); h.setRequestMethod("POST"); h.setConnectTimeout(4000); h.setReadTimeout(4000);
             String c = android.webkit.CookieManager.getInstance().getCookie(base); if (c != null) h.setRequestProperty("Cookie", c);

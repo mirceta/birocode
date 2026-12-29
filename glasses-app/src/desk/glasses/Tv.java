@@ -469,16 +469,17 @@ final class Tv {
                 final boolean peer = !"self".equals(it[3]);
                 // one of this harness's own agents while the screen is on another machine: the screen comes home first, then is told the agent
                 // (asked in one step it came home to the dashboard and stayed there, seen 28 Dec). The returning page catches the second command up.
-                if (!peer && !"self".equals(screenOn)) { a.command(base, "navigate", "{}", screenOn); moved("self"); }
+                if (!peer && !"self".equals(screenOn)) comeHome(base);
                 // the command goes to wherever the screen is listening now; the hub turns "another machine's agent" into the hop there
                 ok = a.command(base, "open-agent", peer ? "{\"repoId\":\"" + it[0] + "\",\"sourceId\":\"" + it[3] + "\"}" : "{\"repoId\":\"" + it[0] + "\"}", screenOn);
                 if (ok && !it[3].equals(screenOn)) moved(it[3]);
             } else {
                 // the dashboard is this harness's: a screen that is on another machine comes home first
-                if (!"self".equals(screenOn)) { a.command(base, "navigate", "{}", screenOn); moved("self"); }
+                if (!"self".equals(screenOn)) comeHome(base);
                 ok = a.command(base, "open-view", "{\"view\":\"status\",\"preset\":\"" + it[0] + "\"}", "self");
             }
             final boolean sent = ok;
+            MainActivity.trace("tv open: " + (isAgents ? "agent" : "view") + " \"" + it[1] + "\" id " + it[0] + (isAgents ? " on " + it[3] : "") + ", screen was on " + screenOn + " -> " + (sent ? "sent" : "NOT sent"));
             if (!sent) a.ui.post(() -> (isAgents ? agentLbl : viewLbl).setText(it[1] + "\n(not sent: Harness → Fix)"));
         });
     }
@@ -496,6 +497,23 @@ final class Tv {
             for (String src : order) if (listens(a.body(base + "/api/remote/relay/" + java.net.URLEncoder.encode(src, "UTF-8") + "/remote/screens", base))) return src;
         } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv locate", e); }
         return screenOn;
+    }
+    /** The newest sign of life of a screen named "glasses" on this harness (its own clock), 0 when none is listed. */
+    long homeSeen(String base) {
+        long best = 0;
+        try { org.json.JSONArray arr = new org.json.JSONArray(a.body(base + "/api/remote/screens", base)); for (int i = 0; i < arr.length(); i++) { org.json.JSONObject o = arr.getJSONObject(i); if ("glasses".equals(o.optString("name"))) best = Math.max(best, o.optLong("seenAt")); } } catch (Throwable ignored) { }
+        return best;
+    }
+    /**
+     * Brings the screen back from another machine's harness to this one and WAITS until its page is listening here.
+     * A page that has just loaded starts from "now": a command sent while it was still loading is never run (seen
+     * 2026-12-29: from another computer's agent to a dashboard view, the screen came home and stayed on the plain page).
+     */
+    void comeHome(String base) {
+        final long before = homeSeen(base);
+        a.command(base, "navigate", "{}", screenOn); moved("self");
+        for (int i = 0; i < 20; i++) { Phone.pause(1000); if (homeSeen(base) > before) { Phone.pause(1500); MainActivity.trace("tv: the screen is home after " + (i + 1) + " s"); return; } }
+        MainActivity.trace("tv: the screen did not come home within 20 s");
     }
     android.widget.Button pcBtn;
     void desktopBtn() { if (a.pc != null) a.pc.button(); a.ui.post(() -> { if (pcBtn != null) { pcBtn.setText(a.desktopShowing ? "⬅ Harness" : "🖥 PC"); pcBtn.setBackground(a.box(a.desktopShowing ? 0xFF238636 : 0xFF1F4F7D, 0, 12)); } }); }
@@ -585,7 +603,7 @@ final class Tv {
                     boolean changed = rows.size() != pageRows.size(); for (int i = 0; !changed && i < rows.size(); i++) changed = !rows.get(i)[5].equals(pageRows.get(i)[5]);
                     if (changed && !(pending && !pendAgents)) {
                         final String[] was = ai >= 0 && ai < agents.size() ? agents.get(ai) : null, from = pending && pendFrom >= 0 && pendFrom < agents.size() ? agents.get(pendFrom) : null;
-                        pageRows.clear(); pageRows.addAll(rows); applyMode(was); android.util.Log.i("GlassesDesk", "tv rows: " + rows.size() + " for mode " + forMode);
+                        pageRows.clear(); pageRows.addAll(rows); applyMode(was); MainActivity.trace("tv rows: " + rows.size() + " for mode " + forMode);
                         if (pending) {   // a choice is waiting (it no longer ends by itself): the list under it becomes the page's rows now, and the page takes over from the large letters
                             pendFrom = -1; if (from != null) for (int i = 0; i < agents.size(); i++) if (agents.get(i)[0].equals(from[0]) && agents.get(i)[3].equals(from[3])) pendFrom = i;
                             if (ai >= 0 && agents.get(ai).length > 5) showRows(agents.get(ai)[5]); else cancel();
