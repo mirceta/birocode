@@ -108,7 +108,7 @@ final class Tv {
 
     // ---- hold to talk: the phone's own recogniser, no dialog. (The engine is one method, listen(): another one can take its place.) ----
     android.speech.SpeechRecognizer sr; boolean holding, settled; final StringBuilder said = new StringBuilder(); String draft;
-    String who() { return ai >= 0 && ai < agents.size() ? agents.get(ai)[1] : "the agent"; }
+    String who() { return archTarget ? "the arch agent" : ai >= 0 && ai < agents.size() ? agents.get(ai)[1] : "the agent"; }
     void talkStart() {
         if (a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) { a.requestPermissions(new String[] { android.Manifest.permission.RECORD_AUDIO }, 11); note("Allow the microphone, then hold the button again"); return; }
         holding = true; settled = false; said.setLength(0);   // the message so far (parts) stays: this hold adds to it
@@ -234,6 +234,7 @@ final class Tv {
     void heard(String said) { if (said == null || said.isEmpty()) return; String cur = box.getText().toString(); box.setText(cur.isEmpty() ? said : cur.replaceAll("\\s+$", "") + " " + said); box.setSelection(box.getText().length()); }
     void stash() {
         final String msg = box.getText().toString().trim(); if (msg.isEmpty()) { box.setHint("Nothing to keep: dictate or type first"); return; }
+        if (archTarget) { box.setHint("⚑ keeps a message for an agent, not for the arch: swipe the green area first"); return; }
         if (ai < 0 || ai >= agents.size()) { box.setHint("Swipe the green area to an agent first"); return; }
         final String[] ag = agents.get(ai); final String base = a.addr();
         if (!"self".equals(ag[3]) || ag[4].isEmpty()) { box.setHint("⚑ works for this PC's agents only (not " + ag[1] + ")"); return; }
@@ -253,6 +254,7 @@ final class Tv {
     void send() {
         final String msg = box.getText().toString().trim(); if (msg.isEmpty()) return;
         if (a.desktopShowing) { a.typeToPc(msg, false); box.setText(""); return; }
+        if (archTarget) { sendArch(msg); return; }
         if (ai < 0 || ai >= agents.size()) { box.setHint("Swipe the green area to an agent first"); return; }
         final String[] ag = agents.get(ai); final String base = a.addr(); sendBtn.setEnabled(false); sendBtn.setText("…");
         a.work.execute(() -> {
@@ -280,6 +282,20 @@ final class Tv {
             });
         });
     }
+    /** A dashboard view is in the glasses: what was written or said goes to the arch agent (its standing conversation, @arch). */
+    void sendArch(String msg) {
+        final String base = a.addr(); sendBtn.setEnabled(false); sendBtn.setText("…");
+        a.work.execute(() -> {
+            int code = 0;
+            try { code = a.post(base + "/api/arch/send", base, new org.json.JSONObject().put("text", msg).toString()); } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv send arch", e); }
+            final int cd = code; android.util.Log.i("GlassesDesk", "tv: to the arch agent -> HTTP " + cd);
+            a.ui.post(() -> {
+                sendBtn.setEnabled(true); sendBtn.setText("Send");
+                if (cd == 200) { box.setText(""); box.setHint("Sent to the arch agent ✓"); }
+                else box.setHint(cd == 409 ? "The arch agent is busy: not sent" : cd == 401 ? "Not signed in: Harness → Fix" : cd == 403 ? "The arch agent is switched off at the PC (autopilot): not sent" : "Not sent to the arch agent (" + cd + ")");
+            });
+        });
+    }
     interface Swipe { void go(int dir); }
 
     // ---- which agents the green area surfs: a long press on it steps through the modes ----
@@ -295,7 +311,7 @@ final class Tv {
         else for (String[] x : allAgents) if (mode == 0 || (mode == 1 ? working : recurring).contains(key(x[3], x[0]))) agents.add(x);
         ai = -1; if (was != null) for (int i = 0; i < agents.size(); i++) if (agents.get(i)[0].equals(was[0]) && agents.get(i)[3].equals(was[3])) ai = i;
         agentLbl.setText(ai >= 0 ? "⌃\n" + agents.get(ai)[1] + "\n⌄" : "⌃\n" + MODES[mode] + " (" + agents.size() + ")\n⌄");
-        if (ai >= 0) box.setHint("Message " + agents.get(ai)[1] + "…");
+        if (archTarget) box.setHint(ARCH_HINT); else if (ai >= 0) box.setHint("Message " + agents.get(ai)[1] + "…");
     }
     void nextMode() {
         if (pending) { pending = false; a.ui.removeCallbacks(giveUp); }          // a choice that was waiting is dropped: the list under it changes
@@ -401,6 +417,9 @@ final class Tv {
     // quiet seconds that one is opened. Seven swipes and a pause land on the seventh; the six in between are never loaded.
     static final int IDLE_MS = 30000;   // left alone this long, the list closes and nothing is opened (there is no timer that opens)
     boolean pending, pendAgents; int pendFrom;
+    /** What the glasses show was picked on the purple side (a dashboard view): the message box and the talk button then write to the arch agent. */
+    volatile boolean archTarget;
+    static final String ARCH_HINT = "Message the arch agent…";
     final Runnable commit = this::commitNow;
     void step(List<String[]> list, boolean isAgents, int dir) {
         if (list.isEmpty()) { a.work.execute(this::load); return; }
@@ -411,7 +430,7 @@ final class Tv {
         int i = cur < 0 ? (dir >= 0 ? 0 : list.size() - 1) : ((cur + dir) % list.size() + list.size()) % list.size();
         if (isAgents) ai = i; else vi = i;
         final String[] it = list.get(i);
-        (isAgents ? agentLbl : viewLbl).setText("⌃\n" + it[1] + "\n⌄"); if (isAgents) box.setHint("Message " + it[1] + "…");
+        (isAgents ? agentLbl : viewLbl).setText("⌃\n" + it[1] + "\n⌄"); box.setHint(isAgents ? "Message " + it[1] + "…" : ARCH_HINT);
         if (isAgents && mode > 0 && pageMode == mode && bw != null && !pageRows.isEmpty() && it.length > 5) showRows(it[5]); else banner(list, i, isAgents, i == pendFrom);
         a.ui.removeCallbacks(giveUp); a.ui.postDelayed(giveUp, IDLE_MS);
     }
@@ -425,13 +444,15 @@ final class Tv {
         if (pendAgents) ai = pendFrom; else vi = pendFrom;
         final int i = pendFrom;
         (pendAgents ? agentLbl : viewLbl).setText(i >= 0 && i < list.size() ? "⌃\n" + list.get(i)[1] + "\n⌄" : "⌃\n" + (pendAgents ? MODES[Math.max(0, mode)] + " (" + list.size() + ")" : "dashboard views (" + list.size() + ")") + "\n⌄");
-        if (pendAgents && i >= 0 && i < list.size()) box.setHint("Message " + list.get(i)[1] + "…");
+        if (archTarget) box.setHint(ARCH_HINT); else if (ai >= 0 && ai < agents.size()) box.setHint("Message " + agents.get(ai)[1] + "…");
     }
     void commitNow() {
         a.ui.removeCallbacks(giveUp); hideBanner();
         if (!pending) return; pending = false;
         final boolean isAgents = pendAgents; final List<String[]> list = isAgents ? agents : views; final int i = isAgents ? ai : vi;
-        if (i < 0 || i >= list.size() || i == pendFrom) return;
+        if (i < 0 || i >= list.size()) return;
+        if (i == pendFrom && archTarget == !isAgents) return;                    // already showing exactly this
+        archTarget = !isAgents; box.setHint(isAgents ? "Message " + list.get(i)[1] + "…" : ARCH_HINT);
         final String[] it = list.get(i); final String base = a.addr();
         a.work.execute(() -> {
             boolean ok; screenOn = locate(base);
