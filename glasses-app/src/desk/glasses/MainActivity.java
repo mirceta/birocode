@@ -234,7 +234,7 @@ public class MainActivity extends Activity {
         tvView.setVisibility(which == 8 ? View.VISIBLE : View.GONE); tabTv.setBackground(box(which == 8 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); applyInsets();
         stateView.setVisibility(which == 10 ? View.VISIBLE : View.GONE); tabState.setBackground(box(which == 10 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 10) state.show(); else state.hide();
         pcView.setVisibility(which == 9 ? View.VISIBLE : View.GONE); tabPc.setBackground(box(which == 9 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 9) pc.show();
-        if (which == 8) tv.show(); swipeBar.setVisibility(which == 8 || which == 9 ? View.GONE : View.VISIBLE);   // the TV tab uses that room for its message box
+        if (which == 8) tv.show(); swipeBar.setVisibility(which == 8 || which == 9 || which == 10 ? View.GONE : View.VISIBLE);   // the TV tab uses that room for its message box
         chat.setVisibility(which == 7 ? View.VISIBLE : View.GONE); tabChat.setBackground(box(which == 7 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
         if (which == 7) { final String cb = addr(); final String want = cb + (signedIn(cb) ? "/remote?chat=" + REPO : "/studio"); if (!want.equals(chatLoaded)) { chatLoaded = want; chat.loadUrl(want); } } tabGlasses.setBackground(box(which == 2 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
         if (remote) {

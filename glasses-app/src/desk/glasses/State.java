@@ -59,7 +59,7 @@ final class State {
     String agentName(String src, String repoId) {
         if (repoId == null || repoId.isEmpty()) return "";
         try { if (a.tv != null) for (String[] g : new ArrayList<>(a.tv.allAgents)) if (g[0].equals(repoId) && g[3].equals(src)) return g[1]; } catch (Throwable ignored) { }   // the list is rebuilt on another thread now and then
-        return repoId.length() > 8 ? repoId.substring(0, 8) + "…" : repoId;
+        return repoId.matches("[0-9a-f]{32}") ? repoId.substring(0, 8) + "…" : repoId;   // a page reports its agent by name: shown as it is
     }
     String what(Page p) {
         if (p.url.contains("/events-feed/manage")) return "the dashboard";
