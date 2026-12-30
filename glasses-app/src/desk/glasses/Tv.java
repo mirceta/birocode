@@ -39,8 +39,10 @@ final class Tv {
         // the glasses come and go (they switch their screen off when taken off): the list for the banner is built again the
         // moment their screen is back, not at the first swipe, where it would still be loading and the big letters would show
         a.getSystemService(android.hardware.display.DisplayManager.class).registerDisplayListener(new android.hardware.display.DisplayManager.DisplayListener() {
-            public void onDisplayAdded(int id) { a.ui.postDelayed(Tv.this::ensureRows, 800); }
-            public void onDisplayRemoved(int id) { a.ui.post(Tv.this::ensureRows); }
+            // not at once: for a moment after it appears the glasses' screen still changes its size (seen 2026-12-30: a list
+            // laid over it in that moment was never drawn, although the app believed it was showing)
+            public void onDisplayAdded(int id) { MainActivity.trace("screen " + id + " appeared (the glasses are back)"); a.ui.postDelayed(() -> { dropRows(); ensureRows(); }, 4000); }
+            public void onDisplayRemoved(int id) { MainActivity.trace("screen " + id + " went away (glasses off or unplugged)"); hideText(); bn = null; a.ui.post(Tv.this::ensureRows); }
             public void onDisplayChanged(int id) { }
         }, a.ui);
         // the two swipe areas side by side under the pad: purple left (dashboard views), green right (agents). Swipe UP = the next one.
@@ -553,7 +555,7 @@ final class Tv {
             if (bn != null && id != bnDisplay) hideText();
             if (bn == null) {
                 android.view.Display d = a.getSystemService(android.hardware.display.DisplayManager.class).getDisplay(id); if (d == null) return;
-                final boolean acc = Touch.on != null; final int type = acc ? android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY : android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+                final boolean acc = Touch.on != null && !android.provider.Settings.canDrawOverlays(a); /* the touch service only when Android gives no other way: its windows are refused on a screen that appeared after the service started (seen 2026-12-30) */ final int type = acc ? android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY : android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
                 android.content.Context c = (acc ? (android.content.Context) Touch.on : a).createDisplayContext(d); if (android.os.Build.VERSION.SDK_INT >= 30) c = c.createWindowContext(type, null);
                 final float H = d.getMode().getPhysicalHeight();
                 bn = new LinearLayout(c); bn.setOrientation(LinearLayout.VERTICAL); bn.setGravity(Gravity.CENTER_HORIZONTAL); int pad = Math.round(H / 28); bn.setPadding(pad * 2, pad, pad * 2, pad);
@@ -585,7 +587,7 @@ final class Tv {
             }
             bnInfo.setText(info); bnInfo.setVisibility(info.isEmpty() ? View.GONE : View.VISIBLE);
             bnPos.setText((i + 1) + " of " + n + (back ? "   ·   where you are now" : "") + "   ·   tap: open   ·   swipe sideways: close");
-        } catch (Throwable e) { android.util.Log.e("GlassesDesk", "banner", e); }
+        } catch (Throwable e) { MainActivity.trace("tv banner: the big name could not be put over the glasses: " + e.getClass().getSimpleName() + " " + e.getMessage()); bn = null; }
     }
     TextView line(android.content.Context c, float px, int color, boolean bold) { TextView t = new TextView(c); t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px); t.setTextColor(color); t.setGravity(Gravity.CENTER); t.setMaxLines(1); if (bold) t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); t.setPadding(0, Math.round(px / 6), 0, Math.round(px / 6)); return t; }
     // ---- the channel banner in the two Babysitter modes: the dashboard's own rows (its ?banner= page), laid over the glasses.
@@ -601,7 +603,7 @@ final class Tv {
             if (bw != null && id == bwDisplay && pageMode == mode) return;
             dropRows();
             android.view.Display d = a.getSystemService(android.hardware.display.DisplayManager.class).getDisplay(id); if (d == null) return;
-            final boolean acc = Touch.on != null; final int type = acc ? android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY : android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+            final boolean acc = Touch.on != null && !android.provider.Settings.canDrawOverlays(a); /* the touch service only when Android gives no other way: its windows are refused on a screen that appeared after the service started (seen 2026-12-30) */ final int type = acc ? android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY : android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
             android.content.Context c = (acc ? (android.content.Context) Touch.on : a).createDisplayContext(d); if (android.os.Build.VERSION.SDK_INT >= 30) c = c.createWindowContext(type, null);
             bw = new android.webkit.WebView(c); bw.setBackgroundColor(0); bw.getSettings().setJavaScriptEnabled(true); bw.getSettings().setDomStorageEnabled(true); bw.setAlpha(0f);
             bw.setWebViewClient(new android.webkit.WebViewClient());
@@ -654,7 +656,17 @@ final class Tv {
             a.ui.postDelayed(this, pageRows.isEmpty() || soon ? 2500 : 20000);
         });
     } };
-    void showRows(String key) { final android.webkit.WebView v = bw; if (v == null) return; rowsOnScreen = true; hideText(); v.evaluateJavascript("window.__bannerSelect && window.__bannerSelect(" + org.json.JSONObject.quote(key) + ")", null); v.setAlpha(1f); }
+    void showRows(String key) { final android.webkit.WebView v = bw; if (v == null) return; rowsOnScreen = true; hideText();
+        // the window is fitted to the glasses' screen as it is NOW (it may have changed since the list was loaded), and drawn again
+        try {
+            android.view.Display d = a.getSystemService(android.hardware.display.DisplayManager.class).getDisplay(bwDisplay);
+            if (d != null && bww != null && v.getLayoutParams() instanceof android.view.WindowManager.LayoutParams) {
+                android.view.WindowManager.LayoutParams lp = (android.view.WindowManager.LayoutParams) v.getLayoutParams();
+                int w = Math.round(d.getMode().getPhysicalWidth() * 0.9f), h = Math.round(d.getMode().getPhysicalHeight() * 0.74f);
+                if (lp.width != w || lp.height != h) { MainActivity.trace("tv rows: window refitted " + lp.width + "x" + lp.height + " -> " + w + "x" + h); lp.width = w; lp.height = h; bww.updateViewLayout(v, lp); }
+            }
+            v.invalidate();
+        } catch (Throwable e) { MainActivity.trace("tv rows: refit failed " + e); } v.evaluateJavascript("window.__bannerSelect && window.__bannerSelect(" + org.json.JSONObject.quote(key) + ")", null); v.setAlpha(1f); }
     void hideBanner() { rowsOnScreen = false; hideText(); final android.webkit.WebView v = bw; if (v != null) v.setAlpha(0f); }
     void hideText() { final View v = bn; final android.view.WindowManager w = bwm; bn = null; if (v != null && w != null) try { w.removeView(v); } catch (Exception ignored) { } }
 }

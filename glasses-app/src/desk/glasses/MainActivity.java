@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         try { java.io.File d = getExternalFilesDir(null); if (d != null) traceFile = new java.io.File(d, "trace.txt"); } catch (Throwable ignored) { }
         trace("app started");
+        try { android.webkit.WebView.setWebContentsDebuggingEnabled(true); } catch (Throwable ignored) { }   // the pages this app shows can be looked into from the PC (the phone's debugging must be on for that anyway)
         try { startForegroundService(new android.content.Intent(this, KeepAlive.class)); } catch (Throwable e) { android.util.Log.e("GlassesDesk", "keep-alive failed", e); }
         prefs = getSharedPreferences("desk", MODE_PRIVATE);
         adb = new Adb(getFilesDir(), "127.0.0.1", 5555); phone = new Phone(adb);

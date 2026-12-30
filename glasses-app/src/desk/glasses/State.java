@@ -23,6 +23,9 @@ final class State {
     final MainActivity a;
     State(MainActivity a) { this.a = a; }
 
+    /** This tab's and the doctor's own queue: the app's shared one runs the jobs a reset WAITS for (opening the browser in
+     *  the glasses); waiting on it from inside it kept that job from ever starting (seen 2026-12-30). */
+    final java.util.concurrent.ExecutorService own = java.util.concurrent.Executors.newCachedThreadPool();
     LinearLayout body, resetLog; TextView verdict; Button pcBtn; volatile boolean showing, resetting; final Runnable again = this::refresh;
 
     View build() {
@@ -69,7 +72,7 @@ final class State {
 
     void refresh() {
         if (!showing) return;
-        a.work.execute(() -> {
+        own.execute(() -> {
             final String base = a.addr(); final List<String[]> rows = new ArrayList<>(); String head; int col;
             try {
                 if (!a.signedIn(base)) { head = "This app is not signed in to the harness: Doctor → Harness → Fix"; col = MainActivity.BAD; }
@@ -158,7 +161,7 @@ final class State {
         if (a.tv != null) { a.tv.cancel(); a.tv.screenOn = "self"; a.tv.movedAt = 0; a.tv.archTarget = false; }
         a.desktopShowing = false; button(); if (a.tv != null) a.tv.desktopBtn();
         step("ok", "This app forgot where it believed the screen was");
-        a.work.execute(() -> {
+        own.execute(() -> {
             final String base = a.addr();
             try {
                 if (!a.signedIn(base)) { step("bad", "Not signed in to the harness: Doctor → Harness → Fix, then reset again"); return; }
@@ -179,13 +182,14 @@ final class State {
                 // 4. the proof, from the machines: exactly one page listening, at home
                 Phone.pause(6000);
                 int one = 0; List<Page> live = new ArrayList<>();
-                for (int i = 0; i < 20; i++) {
+                for (int i = 0; i < 55; i++) {   // up to two minutes: over mobile data a fresh Chrome, the sign-in hop and the page take about one
+                    if (i == 20) step("run", "Still waiting for the fresh page to report in (a slow line takes about a minute)…");
                     live.clear(); try { for (Page p : pages(base, "self", "home PC")) if (p.seenAgo <= 8) live.add(p); } catch (Throwable ignored) { }
                     if (live.size() == 1) { if (++one >= 2) break; } else one = 0;
                     Phone.pause(2000);
                 }
                 if (live.size() == 1) step("ok", "Exactly one page is listening, at home: reset complete");
-                else if (live.isEmpty()) step("bad", "No page reported in at home within 45 s. Look at the glasses (a sign-in box?), then Doctor → Harness → Fix.");
+                else if (live.isEmpty()) step("bad", "No page reported in at home within two minutes. Look at the glasses (a sign-in box?), then Doctor → Harness → Fix.");
                 else step("bad", live.size() + " pages are listening at home. Reset once more.");
             } finally { resetting = false; a.ui.post(this::refresh); }
         });

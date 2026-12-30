@@ -35,7 +35,7 @@ final class Surf {
     void hide() { showing = false; a.ui.removeCallbacks(again); }
 
     void check() {
-        a.work.execute(() -> {
+        a.state.own.execute(() -> {
             final List<String[]> c = new ArrayList<>(); final String base = a.addr();
             boolean in = false; int live = 0; State.Page page = null; String liveWhere = "";
             try {
@@ -98,15 +98,19 @@ final class Surf {
         if ("harness".equals(what)) { a.showDesktop(false); a.ui.postDelayed(this::check, 9000); return; }
         if ("rows".equals(what)) { a.tv.dropRows(); a.tv.ensureRows(); a.ui.postDelayed(this::check, 6000); return; }
         if ("overlay".equals(what)) { try { a.startActivity(new android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + a.getPackageName()))); } catch (Throwable ignored) { } return; }
-        a.work.execute(() -> {
+        a.state.own.execute(() -> {
             if ("reload".equals(what)) a.tv.load();
             else if ("touch".equals(what)) {
                 // added to whatever other apps have switched on (a dictation keyboard has its own service there): never replaced
                 if (a.adb.connected() || a.adb.connect() == null) {
                     String cur = a.phone.sh("settings get secure enabled_accessibility_services").trim(); if ("null".equals(cur)) cur = "";
                     final String mine = a.getPackageName() + "/" + Touch.class.getName();
-                    if (!cur.contains(mine)) a.phone.sh("settings put secure enabled_accessibility_services '" + (cur.isEmpty() ? mine : cur + ":" + mine) + "'; settings put secure accessibility_enabled 1");
-                    Phone.pause(2500);
+                    // After an app update Android keeps the service in its list but no longer runs it: it is taken out and put
+                    // back, which starts it. The other apps' entries stay exactly as they are.
+                    StringBuilder others = new StringBuilder(); for (String e : cur.split(":")) if (!e.isEmpty() && !e.equals(mine)) others.append(others.length() > 0 ? ":" : "").append(e);
+                    if (cur.contains(mine)) { a.phone.sh("settings put secure enabled_accessibility_services '" + others + "'"); Phone.pause(1500); }
+                    a.phone.sh("settings put secure enabled_accessibility_services '" + (others.length() == 0 ? mine : others + ":" + mine) + "'; settings put secure accessibility_enabled 1");
+                    Phone.pause(3000);
                 } else MainActivity.trace("surfing doctor: no hold on the phone, the touch service cannot be switched on from here");
             }
             check();
@@ -116,7 +120,7 @@ final class Surf {
     /** Re-opens the agent the page already shows (nothing changes on screen) and looks whether the page still answers with it. */
     void test() {
         testState = "mut"; testResult = "running…"; check();
-        a.work.execute(() -> {
+        a.state.own.execute(() -> {
             final String base = a.addr();
             try {
                 State.Page before = one(base);
