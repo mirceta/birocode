@@ -629,7 +629,74 @@ public class MainActivity extends Activity {
         });
     }
     /** Started with an instruction (a shortcut, or the PC's own check after it restarted): "pc" or "harness". */
-    void doExtra(Intent i) { String d = i == null ? null : i.getStringExtra("do"); if ("pc".equals(d)) showDesktop(true); else if ("harness".equals(d)) showDesktop(false); }
+    void doExtra(Intent i) { String d = i == null ? null : i.getStringExtra("do");
+        // a test of the own screen without the glasses, on the phone's own screen: "own <machine> <agent>", "ownclose"
+        if (d != null && d.startsWith("own ")) { final String[] p = d.split(" "); ScreenActivity.allowPhone = true; work.execute(() -> { String e = ownOpenAgent(p[1], p[2], "test " + p[1]); if (e != null) trace("own screen test: " + e); }); return; }
+        if ("ownclose".equals(d)) { ScreenActivity.allowPhone = false; final ScreenActivity sc = ScreenActivity.on; if (sc != null) sc.runOnUiThread(sc::finish); return; } if ("pc".equals(d)) showDesktop(true); else if ("harness".equals(d)) showDesktop(false); }
+    // ---- the app's own screen in the glasses (trial): a switch is "load that address", nothing else ----
+    boolean ownScreen() { return prefs.getBoolean("ownScreen", false); }
+    /** Puts the app's own screen on the glasses when it is not there yet. False when the glasses give no screen. */
+    boolean ownStart() {
+        final int id = glassesDisplay();
+        if (id < 0 && ScreenActivity.allowPhone) { if (ScreenActivity.on == null) ui.post(() -> { try { startActivity(new Intent(this, ScreenActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable e) { trace("own screen: could not be started: " + e); } }); return true; }
+        if (id < 0) { trace("own screen: the glasses give no screen"); return false; }
+        if (ScreenActivity.on != null && ScreenActivity.on.displayId() == id) return true;
+        ui.post(() -> { try {
+            Intent i = new Intent(this, ScreenActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(id).toBundle());
+        } catch (Throwable e) { trace("own screen: could not be started: " + e); } });
+        return true;
+    }
+    /** Where a machine's harness is: this one's own address, or the other machine's as the hub knows it. */
+    String originOf(String base, String src) {
+        if (src == null || src.isEmpty() || "self".equals(src)) return base;
+        try {
+            org.json.JSONArray ms = new org.json.JSONObject(body(base + "/api/arch/fleet/status", base)).optJSONArray("machines");
+            for (int i = 0; ms != null && i < ms.length(); i++) { org.json.JSONObject m = ms.getJSONObject(i); if (src.equals(m.optString("sourceId"))) { String a = m.optString("address"); while (a.endsWith("/")) a = a.substring(0, a.length() - 1); return a; } }
+        } catch (Throwable e) { trace("own screen: the machine's address could not be read: " + e); }
+        return null;
+    }
+    /**
+     * Shows an agent on the app's own screen: its machine's page is loaded (or, when that machine's page is already
+     * loaded, told to switch in place). The first visit to another machine goes through the one-time hand-over code the
+     * hub obtains from that machine, so nothing has to be typed there. Call from a background thread.
+     */
+    String ownOpenAgent(String src, String repoId, String label) {
+        final String base = addr(), key = src == null || src.isEmpty() ? "self" : src, origin = originOf(base, key);
+        if (origin == null || origin.isEmpty()) return "the hub does not know that machine's address";
+        if (!ownStart()) return "the glasses give no screen";
+        final String path = "/studio?agent=" + repoId;
+        String url = origin + path;
+        final String cookie = android.webkit.CookieManager.getInstance().getCookie(origin);
+        if (!"self".equals(key) && (cookie == null || !cookie.contains("claudeweb_session="))) {
+            String pin = "";
+            try {
+                HttpURLConnection h = (HttpURLConnection) new URL(base + "/api/remote/relay/" + java.net.URLEncoder.encode(key, "UTF-8") + "/remote/pair/new").openConnection();
+                h.setRequestMethod("POST"); h.setConnectTimeout(6000); h.setReadTimeout(8000); String c = android.webkit.CookieManager.getInstance().getCookie(base); if (c != null) h.setRequestProperty("Cookie", c);
+                h.setDoOutput(true); h.setFixedLengthStreamingMode(0); h.getOutputStream().close();
+                if (h.getResponseCode() == 200) { java.util.Scanner sc = new java.util.Scanner(h.getInputStream(), "UTF-8").useDelimiter("\\A"); java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"pin\":\"(\\d{6})\"").matcher(sc.hasNext() ? sc.next() : ""); if (m.find()) pin = m.group(1); }
+                h.disconnect();
+            } catch (Throwable e) { trace("own screen: no hand-over code from that machine: " + e); }
+            if (pin.length() == 6) url = origin + "/remote?pin=" + pin + "&then=" + android.net.Uri.encode(path);
+            else trace("own screen: no hand-over code for " + label + ": its sign-in page will show");
+        }
+        trace("own screen: open " + label + " -> " + ScreenActivity.brief(url));
+        ScreenActivity.request(key, url, "window.postMessage({type:'birocode:open-agent',agent:'" + repoId + "'}, window.location.origin)");
+        return null;
+    }
+    /** A dashboard view (a saved preset of the hub's Management page) on the app's own screen. */
+    void ownOpenView(String presetId, String label) {
+        final String base = addr(); if (!ownStart()) return;
+        trace("own screen: open view " + label);
+        ScreenActivity.request("self-dash", base + "/api/localview/" + REPO + "/app/events-feed/manage/index.html?tab=status&preset=" + android.net.Uri.encode(presetId), null);
+    }
+    /** Switches between Chrome and the app's own screen in the glasses. */
+    void setOwnScreen(boolean on) {
+        prefs.edit().putBoolean("ownScreen", on).apply(); trace("own screen: " + (on ? "switched ON (trial)" : "switched off, back to Chrome"));
+        if (on) work.execute(() -> { String e = ownOpenAgent("self", REPO, "Claude Web (this app)"); if (e != null) deskNote(e); });
+        else { final ScreenActivity s = ScreenActivity.on; if (s != null) s.runOnUiThread(s::finish); }
+        if (state != null) state.button();
+    }
     /** One tap: a call to the office PC, which answers by itself (Linphone on this phone, straight to the PC over Tailscale). It is ended in Linphone. */
     void callOffice() {
         try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("sip:office@100.121.47.16")).setPackage("org.linphone").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); trace("office: call started"); }
@@ -639,6 +706,14 @@ public class MainActivity extends Activity {
     void showDesktop(boolean desktop) {
         work.execute(() -> {
             final String base = addr();
+            if (ownScreen()) {
+                if (!ownStart()) { deskNote("The glasses give no screen"); return; }
+                if (desktop) ScreenActivity.request("pc", base + MIRROR, null);
+                else { String e = ownOpenAgent("self", REPO, "Claude Web (this app)"); if (e != null) deskNote(e); }
+                desktopShowing = desktop; if (tv != null) tv.desktopBtn();
+                deskNote(desktop ? "The PC's desktop is in the glasses" : "Back on the harness ✓");
+                return;
+            }
             if (!signedIn(base)) { deskNote("Not signed in to the harness: Doctor → Harness → Fix"); return; }
             if (!desktop) {
                 post(base + MIRROR + "leave", base, "{}");

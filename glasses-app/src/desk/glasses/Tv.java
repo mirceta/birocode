@@ -475,6 +475,17 @@ final class Tv {
         if (i == pendFrom && archTarget == !isAgents) { MainActivity.trace("tv tap: already showing " + list.get(i)[1]); return; }                    // already showing exactly this
         archTarget = !isAgents; box.setHint(isAgents ? "Message " + list.get(i)[1] + "…" : ARCH_HINT);
         final String[] it = list.get(i); final String base = a.addr();
+        if (a.ownScreen()) {
+            // The app's own screen: no orders, no queue, no guessing where the screen is. The address is loaded.
+            a.work.execute(() -> {
+                if (isAgents) {
+                    a.desktopShowing = false; desktopBtn();
+                    final String err = a.ownOpenAgent(it[3], it[0], it[1]);
+                    if (err != null) a.ui.post(() -> agentLbl.setText(it[1] + "\n(" + err + ")"));
+                } else a.ownOpenView(it[0], it[1]);
+            });
+            return;
+        }
         a.work.execute(() -> {
             // the glasses show the PC's desktop: that page listens to nothing, so the harness page is brought back first
             if (a.desktopShowing) {

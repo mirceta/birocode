@@ -26,7 +26,7 @@ final class State {
     /** This tab's and the doctor's own queue: the app's shared one runs the jobs a reset WAITS for (opening the browser in
      *  the glasses); waiting on it from inside it kept that job from ever starting (seen 2026-12-30). */
     final java.util.concurrent.ExecutorService own = java.util.concurrent.Executors.newCachedThreadPool();
-    LinearLayout body, resetLog; TextView verdict; Button pcBtn; volatile boolean showing, resetting; final Runnable again = this::refresh;
+    LinearLayout body, resetLog; TextView verdict; Button pcBtn, ownBtn; volatile boolean showing, resetting; final Runnable again = this::refresh;
 
     View build() {
         ScrollView sv = new ScrollView(a);
@@ -38,10 +38,13 @@ final class State {
         resetLog = new LinearLayout(a); resetLog.setOrientation(LinearLayout.VERTICAL); root.addView(resetLog);
         pcBtn = a.button("🖥  PC desktop in the glasses", 0xFF1F4F7D, v -> { boolean to = !a.desktopShowing; a.showDesktop(to); if (to) a.tab(9); });
         a.add(root, a.row(pcBtn, a.button("📞  Call the office", 0xFF6E40C9, v -> a.callOffice())));
+        ownBtn = a.button("", 0xFF24303D, v -> a.setOwnScreen(!a.ownScreen()));
+        a.add(root, ownBtn);
+        a.add(root, a.text("Trial. Our own screen shows the pages itself: a switch loads the agent's address directly, with no orders passed through Chrome. Chrome stays underneath; this button goes back to it.", 12, MainActivity.MUT, false));
         body = new LinearLayout(a); body.setOrientation(LinearLayout.VERTICAL); root.addView(body);
         return sv;
     }
-    void button() { a.ui.post(() -> { if (pcBtn != null) { pcBtn.setText(a.desktopShowing ? "⬅  Back to the harness" : "🖥  PC desktop in the glasses"); pcBtn.setBackground(a.box(a.desktopShowing ? 0xFF238636 : 0xFF1F4F7D, 0, 12)); } }); }
+    void button() { a.ui.post(() -> { if (ownBtn != null) { ownBtn.setText(a.ownScreen() ? "Glasses show: OUR OWN SCREEN (trial)  ·  tap for Chrome" : "Glasses show: Chrome  ·  tap for our own screen (trial)"); ownBtn.setBackground(a.box(a.ownScreen() ? 0xFF238636 : 0xFF24303D, 0, 12)); } if (pcBtn != null) { pcBtn.setText(a.desktopShowing ? "⬅  Back to the harness" : "🖥  PC desktop in the glasses"); pcBtn.setBackground(a.box(a.desktopShowing ? 0xFF238636 : 0xFF1F4F7D, 0, 12)); } }); }
     void show() { showing = true; button(); a.ui.removeCallbacks(again); refresh(); }
     void hide() { showing = false; a.ui.removeCallbacks(again); }
 
@@ -75,7 +78,17 @@ final class State {
         own.execute(() -> {
             final String base = a.addr(); final List<String[]> rows = new ArrayList<>(); String head; int col;
             try {
-                if (!a.signedIn(base)) { head = "This app is not signed in to the harness: Doctor → Harness → Fix"; col = MainActivity.BAD; }
+                if (a.ownScreen()) {
+                    // the app's own screen: there is nothing to look up on any machine, the app holds the page itself
+                    final ScreenActivity sc = ScreenActivity.on; final boolean plugged = a.glassesDisplay() >= 0;
+                    if (!plugged) { head = "The glasses are not plugged in (or their screen is off)"; col = MainActivity.AMB; }
+                    else if (sc == null) { head = "Our own screen is not on the glasses yet\nSwitch to an agent on the TV tab, or tap the trial button twice"; col = MainActivity.AMB; }
+                    else if (sc.state.startsWith("failed")) { head = "✗ The page did not load\n" + ScreenActivity.brief(sc.shownUrl) + "\n" + sc.state; col = MainActivity.BAD; }
+                    else { head = ("showing".equals(sc.state) ? "✓ Our own screen shows\n" : "… Loading\n") + ScreenActivity.brief(sc.shownUrl); col = "showing".equals(sc.state) ? MainActivity.OK : MainActivity.AMB; }
+                    rows.add(new String[] { "h", "OUR OWN SCREEN (TRIAL)" });
+                    if (sc != null) { rows.add(new String[] { "mut", "pages kept loaded: " + sc.pages.size() + " (" + String.join(", ", sc.pages.keySet()).replaceAll("[0-9a-f]{26,}", "another machine") + ")" }); rows.add(new String[] { "mut", "on display " + sc.displayId() + " · " + sc.state }); }
+                }
+                else if (!a.signedIn(base)) { head = "This app is not signed in to the harness: Doctor → Harness → Fix"; col = MainActivity.BAD; }
                 else {
                     // 1. pages that call themselves "glasses": at home first, then on every other machine that answers
                     List<Page> found = new ArrayList<>(pages(base, "self", "home PC"));
