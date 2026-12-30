@@ -42,7 +42,7 @@ public class ScreenActivity extends Activity {
         row.addView(side, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 100 - MAIN_SHARE));
         setContentView(row);
         final android.content.SharedPreferences pf = getSharedPreferences("desk", MODE_PRIVATE);
-        if (pf.getBoolean("ownSplit", false) && !pf.getString("ownSideUrl", "").isEmpty()) showSide(pf.getString("ownSideUrl", ""));
+        if (pf.getBoolean("ownSplit", false) && pf.getString("ownSideUrl", "").contains("layout=tabs")) showSide(pf.getString("ownSideUrl", ""));   // only a single tab is ever shown beside the agent
         on = this; state = "ready"; MainActivity.trace("own screen: started on display " + displayId());
         if (wantKey != null) show(wantKey, wantUrl, wantJs);
     }

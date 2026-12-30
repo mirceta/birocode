@@ -706,7 +706,9 @@ public class MainActivity extends Activity {
     /** The address of a dashboard view: a saved preset (its id), or one tab of the Management page ("tab:<name>"). */
     String viewUrl(String id) {
         final String m = addr() + "/api/localview/" + REPO + "/app/events-feed/manage/index.html";
-        return id.startsWith("tab:") ? m + "?tab=" + android.net.Uri.encode(id.substring(4)) : m + "?tab=status&preset=" + android.net.Uri.encode(id);
+        // layout=tabs: ONE tab. Without it the page keeps the several-panel layout a saved view left behind (seen 2026-12-30:
+        // whatever tab was picked, the pane showed Arch and Status).
+        return id.startsWith("tab:") ? m + "?layout=tabs&tab=" + android.net.Uri.encode(id.substring(4)) : m + "?tab=status&preset=" + android.net.Uri.encode(id);
     }
     /** A dashboard view on the app's own screen: beside the agent when the split is on, else on the whole screen. */
     void ownOpenView(String id, String label) {
@@ -718,7 +720,7 @@ public class MainActivity extends Activity {
     /** Agent 80 % and one dashboard view 20 %, or the agent alone. */
     void setOwnSplit(boolean on) {
         prefs.edit().putBoolean("ownSplit", on).apply(); trace("own screen: split " + (on ? "ON" : "off"));
-        if (on) { String url = prefs.getString("ownSideUrl", ""); if (url.isEmpty()) { url = viewUrl("tab:babysitter"); prefs.edit().putString("ownSideUrl", url).putString("ownSideName", "Babysitter").apply(); } if (ownStart()) ScreenActivity.requestSide(url); }
+        if (on) { String url = prefs.getString("ownSideUrl", ""); if (url.isEmpty() || !url.contains("layout=tabs")) { url = viewUrl("tab:babysitter"); prefs.edit().putString("ownSideUrl", url).putString("ownSideName", "Babysitter").apply(); } if (ownStart()) ScreenActivity.requestSide(url); }
         else ScreenActivity.requestSide("");
         if (tv != null) ui.post(() -> { if (tv.pending && !tv.pendAgents) tv.cancel(); tv.applyViews(); });   // the purple side's list follows: single tabs beside the agent, layouts on the whole screen
         if (state != null) state.button();
