@@ -174,6 +174,19 @@ final class State {
         if (a.tv != null) { a.tv.cancel(); a.tv.screenOn = "self"; a.tv.movedAt = 0; a.tv.archTarget = false; }
         a.desktopShowing = false; button(); if (a.tv != null) a.tv.desktopBtn();
         step("ok", "This app forgot where it believed the screen was");
+        if (a.ownScreen()) {
+            // our own screen: the reset is closing it and opening it again on the home agent
+            own.execute(() -> { try {
+                final ScreenActivity old = ScreenActivity.on; if (old != null) old.runOnUiThread(old::finish);
+                step("ok", "Our own screen closed with every page in it"); Phone.pause(1500);
+                if (a.glassesDisplay() < 0) { step("bad", "The glasses are not plugged in (or their screen is off): plug them in and reset again"); return; }
+                ScreenActivity.wantUrl = null; String e = a.ownOpenAgent("self", MainActivity.REPO, "Claude Web (this app)");
+                if (e != null) { step("bad", e); return; }
+                for (int i = 0; i < 30; i++) { Phone.pause(1000); final ScreenActivity sc = ScreenActivity.on; if (sc != null && "showing".equals(sc.state)) { step("ok", "Our own screen shows the home agent: reset complete"); return; } if (sc != null && sc.state.startsWith("failed")) { step("bad", "The page did not load: " + sc.state); return; } }
+                step("bad", "The page did not finish loading within 30 s");
+            } finally { resetting = false; a.ui.post(this::refresh); } });
+            return;
+        }
         own.execute(() -> {
             final String base = a.addr();
             try {

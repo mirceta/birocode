@@ -42,7 +42,7 @@ public class ScreenActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         // the glasses went away and Android moved this screen onto the phone's own: it steps back, the phone keeps the app
-        if (displayId() == android.view.Display.DEFAULT_DISPLAY && !allowPhone) { MainActivity.trace("own screen: landed on the phone's screen, stepping back"); moveTaskToBack(true); }
+        if (displayId() == android.view.Display.DEFAULT_DISPLAY && !allowPhone) { MainActivity.trace("own screen: the glasses are gone and it landed on the phone's screen: closing (it is opened again when they are back)"); finish(); }
     }
     @Override protected void onDestroy() { if (on == this) on = null; for (WebView w : pages.values()) try { w.destroy(); } catch (Throwable ignored) { } pages.clear(); MainActivity.trace("own screen: closed"); super.onDestroy(); }
 
@@ -75,6 +75,58 @@ public class ScreenActivity extends Activity {
         shownKey = key; shownAt = System.currentTimeMillis();
         if (fresh || js == null) { state = "loading"; shownUrl = url; w.loadUrl(url); MainActivity.trace("own screen: loading " + brief(url) + (fresh ? " (new page for " + key + ")" : "")); }
         else { state = "showing"; shownUrl = url; w.evaluateJavascript(js, null); MainActivity.trace("own screen: " + key + " was already loaded, switched in place"); }
+    }
+    // ---- the mouse, inside this screen: the app clicks in its own pages, which needs no hold on the phone and no service ----
+    long downAt; boolean down; int button;
+    /** One line of the app's mouse (the same lines its pointer helper takes): h/m x y (move), c (click), r (right click), d/u (button down/up), s x y n (wheel). */
+    static void mouse(String line) { final ScreenActivity s = on; if (s != null) s.runOnUiThread(() -> { try { s.mouseNow(line); } catch (Throwable e) { MainActivity.trace("own screen: mouse " + line + " failed: " + e); } }); }
+    void mouseNow(String line) {
+        final WebView w = pages.get(shownKey); if (w == null) return;
+        final String[] p = line.split(" "); if (p.length < 3) return;
+        final float x = Float.parseFloat(p[1]), y = Float.parseFloat(p[2]); final long now = android.os.SystemClock.uptimeMillis();
+        switch (p[0]) {
+            case "h": w.dispatchGenericMotionEvent(ev(now, now, android.view.MotionEvent.ACTION_HOVER_MOVE, x, y, 0, 0)); break;
+            case "m": if (down) w.dispatchTouchEvent(finger ? fingerEv(downAt, now, android.view.MotionEvent.ACTION_MOVE, x, y) : ev(downAt, now, android.view.MotionEvent.ACTION_MOVE, x, y, button, 0)); break;
+            case "d": press(w, x, y, android.view.MotionEvent.BUTTON_PRIMARY); break;
+            case "u": release(w, x, y); break;
+            case "c": press(w, x, y, android.view.MotionEvent.BUTTON_PRIMARY); release(w, x, y); break;
+            case "r": press(w, x, y, android.view.MotionEvent.BUTTON_SECONDARY); release(w, x, y); break;
+            case "s": w.dispatchGenericMotionEvent(ev(now, now, android.view.MotionEvent.ACTION_SCROLL, x, y, 0, p.length > 3 ? Float.parseFloat(p[3]) : 1f)); break;
+        }
+    }
+    // A page takes a mouse BUTTON only from Android's "button pressed / released" events, which name the button that
+    // changed; a bare down / up from a mouse is ignored (seen 2026-12-30: hover and wheel arrived, clicks did not). Naming the
+    // button is not in the public toolkit, so it is tried, and where the phone refuses it the click is done as a finger:
+    // tap = click, long press = right click, press-move-release = drag.
+    static java.lang.reflect.Method actionButton; static boolean triedActionButton;
+    static boolean setButton(android.view.MotionEvent e, int b) {
+        if (!triedActionButton) { triedActionButton = true; try { actionButton = android.view.MotionEvent.class.getMethod("setActionButton", int.class); } catch (Throwable t) { MainActivity.trace("own screen: this phone does not let the app name a mouse button; clicks are done as a finger"); } }
+        if (actionButton == null) return false;
+        try { actionButton.invoke(e, b); return true; } catch (Throwable t) { actionButton = null; MainActivity.trace("own screen: naming a mouse button was refused; clicks are done as a finger"); return false; }
+    }
+    boolean finger;
+    void press(WebView w, float x, float y, int b) {
+        downAt = android.os.SystemClock.uptimeMillis(); down = true; button = b;
+        android.view.MotionEvent pr = ev(downAt, downAt, android.view.MotionEvent.ACTION_BUTTON_PRESS, x, y, b, 0);
+        finger = !setButton(pr, b);
+        if (finger) { w.dispatchTouchEvent(fingerEv(downAt, downAt, android.view.MotionEvent.ACTION_DOWN, x, y)); if (b == android.view.MotionEvent.BUTTON_SECONDARY) { final long at = downAt; final float fx = x, fy = y; w.postDelayed(() -> { if (down && downAt == at) { down = false; w.dispatchTouchEvent(fingerEv(at, android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_UP, fx, fy)); } }, 750); } return; }
+        w.dispatchTouchEvent(ev(downAt, downAt, android.view.MotionEvent.ACTION_DOWN, x, y, b, 0));
+        w.dispatchGenericMotionEvent(pr);
+    }
+    void release(WebView w, float x, float y) {
+        if (!down) return; final long now = android.os.SystemClock.uptimeMillis();
+        if (finger) { if (button == android.view.MotionEvent.BUTTON_SECONDARY) return; down = false; w.dispatchTouchEvent(fingerEv(downAt, now, android.view.MotionEvent.ACTION_UP, x, y)); return; }
+        down = false;
+        android.view.MotionEvent rl = ev(downAt, now, android.view.MotionEvent.ACTION_BUTTON_RELEASE, x, y, 0, 0); setButton(rl, button);
+        w.dispatchGenericMotionEvent(rl);
+        w.dispatchTouchEvent(ev(downAt, now, android.view.MotionEvent.ACTION_UP, x, y, 0, 0));
+    }
+    static android.view.MotionEvent fingerEv(long downTime, long time, int action, float x, float y) { android.view.MotionEvent e = android.view.MotionEvent.obtain(downTime, time, action, x, y, 0); e.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN); return e; }
+    static android.view.MotionEvent ev(long downTime, long time, int action, float x, float y, int buttons, float wheel) {
+        android.view.MotionEvent.PointerProperties pp = new android.view.MotionEvent.PointerProperties(); pp.id = 0; pp.toolType = android.view.MotionEvent.TOOL_TYPE_MOUSE;
+        android.view.MotionEvent.PointerCoords pc = new android.view.MotionEvent.PointerCoords(); pc.x = x; pc.y = y; pc.pressure = buttons != 0 ? 1f : 0f; pc.size = 1f;
+        if (wheel != 0) pc.setAxisValue(android.view.MotionEvent.AXIS_VSCROLL, wheel);
+        return android.view.MotionEvent.obtain(downTime, time, action, 1, new android.view.MotionEvent.PointerProperties[] { pp }, new android.view.MotionEvent.PointerCoords[] { pc }, 0, buttons, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_MOUSE, 0);
     }
     static String brief(String u) { return u == null ? "" : u.replaceAll("pin=\\d+", "pin=***").replaceAll("^https?://", ""); }
 }

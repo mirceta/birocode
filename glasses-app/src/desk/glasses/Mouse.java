@@ -106,7 +106,7 @@ final class Mouse {
     }
     void reset() {
         try { if (sock != null) sock.close(); } catch (Exception ignored) { }
-        sock = null; out = null; touch = false;
+        sock = null; out = null; touch = false; direct = false;
         final View old = cursor; final WindowManager w = wm; cursor = null;
         if (old != null && w != null) a.ui.post(() -> { try { w.removeView(old); } catch (Exception ignored) { } });
         if (display >= 0) say("The glasses were plugged again: reconnecting the pointer…");
@@ -115,8 +115,22 @@ final class Mouse {
     /** Touch mode: no hold on the phone (after a restart), the gestures go through the accessibility service. */
     volatile boolean touch, forceTouch; float dragX, dragY; float wheelPx; final Runnable flushWheel = () -> { final float d = Math.max(-600, Math.min(600, wheelPx)); wheelPx = 0; final Touch t = Touch.on; if (t != null && d != 0) t.stroke(display, x, y, x, Math.max(0, Math.min(H - 1, y + d)), 160); };
     static final String TOUCH_ID = "desk.glasses/desk.glasses.Touch";
+    /** Direct mode: the glasses show the app's own screen, so the mouse goes straight into it. No hold on the phone, no touch service. */
+    volatile boolean direct;
     void ensure() {
         try {
+            final ScreenActivity own = a.ownScreen() ? ScreenActivity.on : null;
+            if (own != null) {
+                if (direct && display == own.displayId()) return;
+                try { if (sock != null) sock.close(); } catch (Exception ignored) { } sock = null; out = null; touch = false;
+                display = own.displayId(); Display d0 = a.getSystemService(DisplayManager.class).getDisplay(display);
+                if (d0 != null) { W = d0.getMode().getPhysicalWidth(); H = d0.getMode().getPhysicalHeight(); android.graphics.Point sz = new android.graphics.Point(); d0.getRealSize(sz); if (sz.x > 0) { W = sz.x; H = sz.y; } }
+                x = Math.min(x, W - 1); y = Math.min(y, H - 1); direct = true;
+                a.ui.post(this::overlay);
+                say("Pointer on our own screen (" + W + "×" + H + "), no hold needed.");
+                return;
+            }
+            if (direct) { direct = false; display = -1; }
             if (out != null || touch) return;
             final boolean hold = !forceTouch && (a.adb.connected() || a.adb.connect() == null);
             if (!hold) {
@@ -153,7 +167,8 @@ final class Mouse {
     }
     void send(String line) {
         io.execute(() -> {
-            if (out == null && !touch) ensure();
+            if (a.ownScreen() != direct || (out == null && !touch && !direct)) ensure();
+            if (direct) { ScreenActivity.mouse(line); return; }
             if (touch) { gesture(line); return; }
             try { if (out == null) ensure(); if (out == null) return; out.write((line + "\n").getBytes(StandardCharsets.US_ASCII)); out.flush(); }
             catch (Exception e) { out = null; try { sock.close(); } catch (Exception ignored) { } }

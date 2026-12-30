@@ -43,7 +43,11 @@ final class Surf {
                 c.add(new String[] { in ? "ok" : "bad", "This app is signed in to the harness", in ? base : "no: Fix opens the sign-in", in ? null : "signin" });
                 boolean plugged = a.glassesDisplay() >= 0;
                 c.add(new String[] { plugged ? "ok" : "bad", "The glasses are plugged in and on", plugged ? "yes" : "no display from the glasses. They switch off when nobody wears them: put them on, or plug them in again.", null });
-                if (in) {
+                if (a.ownScreen()) {
+                    // our own screen: nothing has to listen anywhere and there is nothing to locate; the app holds the page itself
+                    final ScreenActivity sc = ScreenActivity.on; final boolean up = sc != null && sc.displayId() == a.glassesDisplay();
+                    c.add(new String[] { up && !sc.state.startsWith("failed") ? "ok" : "bad", "Our own screen is on the glasses", up ? sc.state + ": " + ScreenActivity.brief(sc.shownUrl) : sc != null ? "it is not on the glasses' screen. Fix puts it there." : "it is not open. Fix opens it.", up && !sc.state.startsWith("failed") ? null : "own" });
+                } else if (in) {
                     List<State.Page> all = new ArrayList<>(a.state.pages(base, "self", "home PC"));
                     java.util.Map<String, String> machines = new java.util.LinkedHashMap<>();
                     try {
@@ -94,6 +98,7 @@ final class Surf {
     void fix(String what) {
         MainActivity.trace("surfing doctor: fix " + what);
         if ("signin".equals(what)) { a.signIn(); return; }
+        if ("own".equals(what)) { final ScreenActivity sc = ScreenActivity.on; if (sc != null) sc.runOnUiThread(sc::finish); a.ui.postDelayed(() -> { a.ownRestore(); a.ui.postDelayed(this::check, 6000); }, 1200); return; }
         if ("reset".equals(what)) { a.tab(10); a.state.completeReset(); return; }
         if ("harness".equals(what)) { a.showDesktop(false); a.ui.postDelayed(this::check, 9000); return; }
         if ("rows".equals(what)) { a.tv.dropRows(); a.tv.ensureRows(); a.ui.postDelayed(this::check, 6000); return; }
@@ -119,6 +124,7 @@ final class Surf {
 
     /** Re-opens the agent the page already shows (nothing changes on screen) and looks whether the page still answers with it. */
     void test() {
+        if (a.ownScreen()) { testState = "ok"; testResult = "not needed with our own screen: a switch is a direct load, and the row above says whether it loaded"; check(); return; }
         testState = "mut"; testResult = "running…"; check();
         a.state.own.execute(() -> {
             final String base = a.addr();

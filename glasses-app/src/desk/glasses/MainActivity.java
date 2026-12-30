@@ -194,7 +194,7 @@ public class MainActivity extends Activity {
         state = new State(this); stateView = state.build(); tabState = button("State", 0xFF24303D, v -> tab(10));
         surf = new Surf(this); surfView = surf.build(); tabSurf = button("Surfing", 0xFF24303D, v -> tab(12));
         tabDoctor = button("Doctor", 0xFF24303D, v -> tab(prefs.getInt("doctor", 5)));
-        ui.postDelayed(() -> { if (tv != null) tv.ensureRows(); }, 3000);   // the surfing list is made ready at start, whichever tab is open
+        ui.postDelayed(() -> { if (tv != null) tv.ensureRows(); ownRestore(); }, 3000);   // the surfing list is made ready at start, whichever tab is open
         // Five tabs, one job each. The checks and repairs are the Doctor's, as sub-tabs in a second row that only shows there.
         // (The Remote and the Mouse tab are gone: the TV tab does both jobs. Their views stay, unshown: signing in still uses the first.)
         for (Button tb : new Button[] { tabRemote, tabTv, tabState, tabPc, tabMouse, tabChat, tabHarness, tabDisplay, tabOne, tabAway, tabSurf, tabDoctor }) {
@@ -632,6 +632,7 @@ public class MainActivity extends Activity {
     void doExtra(Intent i) { String d = i == null ? null : i.getStringExtra("do");
         // a test of the own screen without the glasses, on the phone's own screen: "own <machine> <agent>", "ownclose"
         if (d != null && d.startsWith("own ")) { final String[] p = d.split(" "); ScreenActivity.allowPhone = true; work.execute(() -> { String e = ownOpenAgent(p[1], p[2], "test " + p[1]); if (e != null) trace("own screen test: " + e); }); return; }
+        if (d != null && d.startsWith("ownmouse ")) { ScreenActivity.mouse(d.substring(9)); return; }   // one line of the mouse, for the same test
         if ("ownclose".equals(d)) { ScreenActivity.allowPhone = false; final ScreenActivity sc = ScreenActivity.on; if (sc != null) sc.runOnUiThread(sc::finish); return; } if ("pc".equals(d)) showDesktop(true); else if ("harness".equals(d)) showDesktop(false); }
     // ---- the app's own screen in the glasses (trial): a switch is "load that address", nothing else ----
     boolean ownScreen() { return prefs.getBoolean("ownScreen", false); }
@@ -646,6 +647,14 @@ public class MainActivity extends Activity {
             startActivity(i, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(id).toBundle());
         } catch (Throwable e) { trace("own screen: could not be started: " + e); } });
         return true;
+    }
+    /** The glasses are (back) there and the trial is on: the app's own screen is put on them again, showing what it last showed. */
+    void ownRestore() {
+        if (!ownScreen() || glassesDisplay() < 0) return;
+        if (ScreenActivity.on != null && ScreenActivity.on.displayId() == glassesDisplay()) return;
+        trace("own screen: putting it (back) on the glasses");
+        if (ScreenActivity.wantUrl != null) { ownStart(); if (mouse != null) ui.postDelayed(() -> mouse.show(), 2500); }
+        else work.execute(() -> { String e = ownOpenAgent("self", REPO, "Claude Web (this app)"); if (e != null) trace("own screen: " + e); });
     }
     /** Where a machine's harness is: this one's own address, or the other machine's as the hub knows it. */
     String originOf(String base, String src) {

@@ -41,7 +41,7 @@ final class Tv {
         a.getSystemService(android.hardware.display.DisplayManager.class).registerDisplayListener(new android.hardware.display.DisplayManager.DisplayListener() {
             // not at once: for a moment after it appears the glasses' screen still changes its size (seen 2026-12-30: a list
             // laid over it in that moment was never drawn, although the app believed it was showing)
-            public void onDisplayAdded(int id) { MainActivity.trace("screen " + id + " appeared (the glasses are back)"); a.ui.postDelayed(() -> { dropRows(); ensureRows(); }, 4000); }
+            public void onDisplayAdded(int id) { MainActivity.trace("screen " + id + " appeared (the glasses are back)"); a.ui.postDelayed(() -> { dropRows(); ensureRows(); a.ownRestore(); }, 4000); }
             public void onDisplayRemoved(int id) { MainActivity.trace("screen " + id + " went away (glasses off or unplugged)"); hideText(); bn = null; a.ui.post(Tv.this::ensureRows); }
             public void onDisplayChanged(int id) { }
         }, a.ui);
