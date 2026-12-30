@@ -639,6 +639,7 @@ public class MainActivity extends Activity {
         // a test of the own screen without the glasses, on the phone's own screen: "own <machine> <agent>", "ownclose"
         if (d != null && d.startsWith("own ")) { final String[] p = d.split(" "); ScreenActivity.allowPhone = true; work.execute(() -> { String e = ownOpenAgent(p[1], p[2], "test " + p[1]); if (e != null) trace("own screen test: " + e); }); return; }
         if (d != null && d.startsWith("ownmouse ")) { ScreenActivity.mouse(d.substring(9)); return; }   // one line of the mouse, for the same test
+        if ("app".equals(d)) { ownToggleApp(); return; }
         if ("split on".equals(d) || "split off".equals(d)) { setOwnSplit("split on".equals(d)); return; }
         if (d != null && d.startsWith("view ")) { final String id = d.substring(5); work.execute(() -> ownOpenView(id, id)); return; }
         if ("trial on".equals(d) || "trial off".equals(d)) { ScreenActivity.allowPhone = false; setOwnScreen("trial on".equals(d)); return; }   // the State tab's switch, without a tap
@@ -701,6 +702,11 @@ public class MainActivity extends Activity {
         trace("own screen: open " + label + " -> " + ScreenActivity.brief(url));
         ScreenActivity.request(key, url, "window.postMessage({type:'birocode:open-agent',agent:'" + repoId + "'}, window.location.origin)");
         return null;
+    }
+    /** The local app the agent's page renders, on the whole screen of the glasses, and back to the normal view. */
+    void ownToggleApp() {
+        if (!ownScreen()) { if (tv != null) tv.note("That needs our own screen: State tab"); return; }
+        ScreenActivity.toggleApp(s -> { if (tv != null) { tv.note(s); tv.appBtn(); } });
     }
     boolean ownSplit() { return prefs.getBoolean("ownSplit", false); }
     /** The address of a dashboard view: a saved preset (its id), or one tab of the Management page ("tab:<name>"). */

@@ -63,6 +63,29 @@ public class ScreenActivity extends Activity {
         if (!was) { for (WebView w : pages.values()) fit(w); fit(sidePage); MainActivity.trace("own screen: split on (" + MAIN_SHARE + " / " + (100 - MAIN_SHARE) + ")"); }
     }
     void hideSide() { if (!split) return; split = false; side.setVisibility(View.GONE); for (WebView w : pages.values()) fit(w); MainActivity.trace("own screen: split off"); }
+    // ---- the local app an agent's page renders, on the whole screen and back ----
+    volatile boolean appFull; String beforeApp = "";
+    interface Told { void say(String s); }
+    /** Toggles between the agent's page as it is and the local app it renders (its Understanding app, a preview…) on the whole screen. */
+    static void toggleApp(Told told) { final ScreenActivity s = on; if (s == null) { told.say("Our own screen is not on the glasses"); return; } s.runOnUiThread(() -> s.toggleAppNow(told)); }
+    void toggleAppNow(Told told) {
+        if (appFull) {
+            // back: the agent's page was never unloaded, it is simply shown again, with the side pane if the split is on
+            appFull = false; final String k = pages.containsKey(beforeApp) ? beforeApp : "self";
+            for (Map.Entry<String, WebView> e : pages.entrySet()) e.getValue().setVisibility(e.getKey().equals(k) ? View.VISIBLE : View.GONE);
+            shownKey = k; state = "showing"; final WebView w = pages.get(k); shownUrl = w == null ? "" : String.valueOf(w.getUrl());
+            if (split) side.setVisibility(View.VISIBLE);
+            MainActivity.trace("own screen: local app closed, back to the normal view"); told.say("Normal view"); return;
+        }
+        final WebView w = pages.get(shownKey); if (w == null) { told.say("No page is showing"); return; }
+        // the app the page renders is a frame in it: the largest visible one is the one the Operator is looking at
+        w.evaluateJavascript("(function(){var best='',a=0;document.querySelectorAll('iframe').forEach(function(f){var r=f.getBoundingClientRect(),s=f.src||'';if(s&&r.width>80&&r.height>80&&r.width*r.height>a){a=r.width*r.height;best=s;}});return best;})()", r -> {
+            String url = ""; try { Object o = new org.json.JSONTokener(r == null ? "\"\"" : r).nextValue(); if (o instanceof String) url = (String) o; } catch (Throwable ignored) { }
+            if (url.isEmpty() || url.startsWith("about:")) { MainActivity.trace("own screen: this page renders no local app right now"); told.say("This agent's page shows no local app right now"); return; }
+            beforeApp = shownKey; appFull = true; side.setVisibility(View.GONE);
+            show("app", url, null); MainActivity.trace("own screen: local app on the whole screen: " + brief(url)); told.say("Local app on the whole screen");
+        });
+    }
     /** Called from the phone side (any thread). */
     static void request(String key, String url, String js) {
         wantKey = key; wantUrl = url; wantJs = js;
@@ -92,6 +115,7 @@ public class ScreenActivity extends Activity {
     return w;
     }
     void show(String key, String url, String js) {
+        if (appFull && !"app".equals(key)) { appFull = false; if (split) side.setVisibility(View.VISIBLE); }   // something else was asked for: the app's turn on the whole screen is over
         WebView w = pages.get(key);
         final boolean fresh = w == null;
         if (fresh) {
@@ -171,7 +195,7 @@ public class ScreenActivity extends Activity {
         // with the split on, each pane gets its share of the chosen width, so the letters keep their size; the narrow side
         // pane gets a little more than its share, or a dashboard view has no room at all
         final int all = getSharedPreferences("desk", MODE_PRIVATE).getInt("vw", 2240);
-        final int want = !split ? all : v == sidePage ? Math.round(all * (100 - MAIN_SHARE) / 100f * 1.35f) : Math.round(all * MAIN_SHARE / 100f);
+        final int want = !split || (appFull && v == pages.get("app")) ? all : v == sidePage ? Math.round(all * (100 - MAIN_SHARE) / 100f * 1.35f) : Math.round(all * MAIN_SHARE / 100f);
         v.evaluateJavascript("(function(){var c='width=" + want + "';var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';(document.head||document.documentElement).appendChild(m);}if(m.getAttribute('content')!==c)m.setAttribute('content',c);})()", null);
         // A harness shows its simple phone-style look to a browser it has never seen (the choice is kept per browser and per
         // machine; seen 2026-12-30 on razvoj2016: a narrow column saying "No projects"). This screen is a desk: the full
