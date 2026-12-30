@@ -1649,5 +1649,10 @@
   "remote.chat.loadingEarlier": "Önceki mesajlar yükleniyor… (uzun bir konuşma zaman alır)",
   "remote.chat.earlierFailed": "Yüklenemedi. Tekrar denemek için dokunun.",
   "remote.chat.thisTurn": "Bu tur",
-  "remote.chat.noTurn": "Harness başladığından beri burada bir şey çalışmadı. Aşağıya yazın veya önceki mesajları yükleyin."
+  "remote.chat.noTurn": "Harness başladığından beri burada bir şey çalışmadı. Aşağıya yazın veya önceki mesajları yükleyin.",
+  "remote.chat.offline": "bağlantı yok",
+  "remote.chat.offlineLong": "Harness ile bağlantı yok: aşağıdakiler eski olabilir",
+  "remote.chat.offlineSince": "son yanıt: {ago}",
+  "remote.chat.silent": "Çalışıyor görünüyor, ama {ago} beri hayat belirtisi yok",
+  "remote.chat.silentHint": "uzun bir adım, ya da takıldı"
 }

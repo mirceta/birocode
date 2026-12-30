@@ -47,7 +47,7 @@ export default function RemoteChat({ repoId, t }) {
   const [earlier, setEarlier] = useState('none');  // none | loading | loaded | failed
   const [live, setLive] = useState(EMPTY_LIVE);
   const [, setTick] = useState(0);
-  const liveRef = useRef(EMPTY_LIVE); const seqRef = useRef(0); const resetRef = useRef(false);
+  const liveRef = useRef(EMPTY_LIVE); const seqRef = useRef(0); const resetRef = useRef(false); const okAt = useRef(0);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState('');
@@ -59,10 +59,13 @@ export default function RemoteChat({ repoId, t }) {
   useEffect(() => { apiGet('/repos').then((r) => setName((Array.isArray(r) ? r : []).find((x) => x.id === repoId)?.name || '')).catch(() => {}); }, [repoId]);
   // light and often: is the agent running, and which conversation is its main one
   const poll = useCallback(async () => {
-    try { setTab(dockTabFor(await apiGet('/dock'), repoId)); }
+    try { setTab(dockTabFor(await apiGet('/dock'), repoId)); okAt.current = Date.now(); }
     catch (e) { if (e?.status === 401) setNotice(t('remote.sessionLost')); }
   }, [repoId, t]);
   useEffect(() => { poll(); const id = setInterval(poll, 2500); return () => clearInterval(id); }, [poll]);
+  // The page sits loaded behind the app's other tabs, where the phone may pause it: the moment it is looked at again it
+  // asks at once, so what it shows is not minutes old (seen 2026-12-30: "running" shown while the agent was idle).
+  useEffect(() => { const on = () => { if (document.visibilityState === 'visible') poll(); }; document.addEventListener('visibilitychange', on); window.addEventListener('focus', on); return () => { document.removeEventListener('visibilitychange', on); window.removeEventListener('focus', on); }; }, [poll]);
   // once a second: the "heard from" line counts on, and a reader who is at the end stays at the end (the page is
   // loaded while its tab is still hidden, where nothing has a height yet, so one scroll at load is not enough)
   useEffect(() => { const id = setInterval(() => { setTick((n) => n + 1); const el = boxRef.current; if (el && stick.current) el.scrollTop = el.scrollHeight; }, 1000); return () => clearInterval(id); }, []);
@@ -145,17 +148,25 @@ export default function RemoteChat({ repoId, t }) {
   };
   const stop = async () => { try { await apiPost('/chat/stop?lane=builder', undefined, { repoId }); setNotice(t('remote.stopped')); } catch { setNotice(t('remote.cmdFailed')); } };
 
-  const running = tab?.status === 'running';
+  // Three things are told apart, never guessed: the harness says it runs and the turn's own stream has not ended (working);
+  // the harness has not answered this page for a while (no connection: whatever was shown may be old); otherwise idle.
+  const offline = okAt.current > 0 && Date.now() - okAt.current > 9000;
+  const running = !offline && tab?.status === 'running' && !(live.done && Date.now() - live.lastAt > 5000);
+  const silentMs = running && live.lastAt ? Date.now() - live.lastAt : 0;
   const heard = live.lastAt ? agoWords(Date.now() - live.lastAt) : '';
   const hasTurn = !!(live.prompt || live.text || live.step);
   return (
     <div className="rchat">
       <header className="rchat__head">
         <b>{name || t('remote.chat.agent')}</b>
-        <span className={`remote__state${running ? ' is-running' : ''}`}>{running ? t('remote.running') : t('remote.idle')}</span>
+        <span className={`remote__state${running ? ' is-running' : ''}`}>{offline ? t('remote.chat.offline') : running ? t('remote.running') : t('remote.idle')}</span>
       </header>
-      <div className={`rchat__live${running ? ' is-running' : ''}`} data-live>
-        {running
+      <div className={`rchat__live${running ? ' is-running' : ''}${offline || silentMs > 120000 ? ' is-stale' : ''}`} data-live>
+        {offline
+          ? <><b>{t('remote.chat.offlineLong')}</b><small>{t('remote.chat.offlineSince').replace('{ago}', agoWords(Date.now() - okAt.current))}</small></>
+          : running && silentMs > 120000
+          ? <><b>{t('remote.chat.silent').replace('{ago}', agoWords(silentMs))}</b><small>{live.step || t('remote.chat.silentHint')}</small></>
+          : running
           ? <><b>{live.step || t('remote.chat.writing')}</b><small>{live.steps > 0 ? `${t('remote.chat.steps').replace('{n}', live.steps)} · ` : ''}{heard ? t('remote.chat.heard').replace('{ago}', heard) : t('remote.chat.connecting')}</small></>
           : <><b>{t('remote.chat.notWorking')}</b><small>{heard ? t('remote.chat.heard').replace('{ago}', heard) : ''}</small></>}
       </div>
