@@ -116,7 +116,24 @@ final class Tv {
 
     // ---- hold to talk: the phone's own recogniser, no dialog. (The engine is one method, listen(): another one can take its place.) ----
     android.speech.SpeechRecognizer sr; boolean holding, settled; final StringBuilder said = new StringBuilder(); String draft;
-    String who() { return archTarget ? "the arch agent" : ai >= 0 && ai < agents.size() ? agents.get(ai)[1] : "the agent"; }
+    String who() { return archTarget ? "the arch agent" : current() != null ? current()[1] : "the agent"; }
+    /** An agent opened from somewhere else than the green side (a double click on the dashboard): it is the one written to, until the green side picks again. */
+    volatile String[] opened;
+    /** The agent a message goes to: the one opened from the dashboard, else the one the green side stands on. */
+    String[] current() { final String[] o = opened; return o != null ? o : ai >= 0 && ai < agents.size() ? agents.get(ai) : null; }
+    /** The left pane was given an agent from outside this tab: the label, the hint and the target follow. */
+    void showing(String src, String repoId) {
+        a.ui.post(() -> {
+            if (pending) cancel();
+            String[] hit = null; int at = -1;
+            for (int i = 0; i < agents.size(); i++) if (agents.get(i)[0].equals(repoId) && agents.get(i)[3].equals(src)) { hit = agents.get(i); at = i; }
+            if (hit == null) for (String[] g : allAgents) if (g[0].equals(repoId) && g[3].equals(src)) hit = g;
+            if (hit == null) hit = new String[] { repoId, "the agent opened from the dashboard", "", src, "" };
+            if (at >= 0) { ai = at; opened = null; } else opened = hit;        // in the list being surfed: the green side simply stands on it now
+            archTarget = false; agentLbl.setText("⌃\n" + hit[1] + "\n⌄"); box.setHint("Message " + hit[1] + "…");
+            MainActivity.trace("tv: now writing to " + hit[1] + " (opened from the dashboard)");
+        });
+    }
     void talkStart() {
         if (a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) { a.requestPermissions(new String[] { android.Manifest.permission.RECORD_AUDIO }, 11); note("Allow the microphone, then hold the button again"); return; }
         holding = true; settled = false; said.setLength(0);   // the message so far (parts) stays: this hold adds to it
@@ -243,8 +260,8 @@ final class Tv {
     void stash() {
         final String msg = box.getText().toString().trim(); if (msg.isEmpty()) { box.setHint("Nothing to keep: dictate or type first"); return; }
         if (archTarget) { box.setHint("⚑ keeps a message for an agent, not for the arch: swipe the green area first"); return; }
-        if (ai < 0 || ai >= agents.size()) { box.setHint("Swipe the green area to an agent first"); return; }
-        final String[] ag = agents.get(ai); final String base = a.addr();
+        if (current() == null) { box.setHint("Swipe the green area to an agent first"); return; }
+        final String[] ag = current(); final String base = a.addr();
         if (!"self".equals(ag[3]) || ag[4].isEmpty()) { box.setHint("⚑ works for this PC's agents only (not " + ag[1] + ")"); return; }
         a.work.execute(() -> {
             int code = 0;
@@ -263,8 +280,8 @@ final class Tv {
         final String msg = box.getText().toString().trim(); if (msg.isEmpty()) return;
         if (a.desktopShowing) { a.typeToPc(msg, false); box.setText(""); return; }
         if (archTarget) { sendArch(msg); return; }
-        if (ai < 0 || ai >= agents.size()) { box.setHint("Swipe the green area to an agent first"); return; }
-        final String[] ag = agents.get(ai); final String base = a.addr(); sendBtn.setEnabled(false); sendBtn.setText("…");
+        if (current() == null) { box.setHint("Swipe the green area to an agent first"); return; }
+        final String[] ag = current(); final String base = a.addr(); sendBtn.setEnabled(false); sendBtn.setText("…");
         a.work.execute(() -> {
             int code = 0;
             try {
@@ -498,6 +515,7 @@ final class Tv {
         // with the split on, a view goes beside the agent, which stays on screen: what is written still goes to that agent
         final boolean besideAgent = !isAgents && a.ownScreen() && a.ownSplit();
         if (!besideAgent) { archTarget = !isAgents; box.setHint(isAgents ? "Message " + list.get(i)[1] + "…" : ARCH_HINT); }
+        if (isAgents) opened = null;                                             // the green side picked: it decides again who is written to
         final String[] it = list.get(i); final String base = a.addr();
         if (a.ownScreen()) {
             // The app's own screen: no orders, no queue, no guessing where the screen is. The address is loaded.

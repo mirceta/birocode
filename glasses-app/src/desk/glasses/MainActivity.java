@@ -59,6 +59,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         try { java.io.File d = getExternalFilesDir(null); if (d != null) traceFile = new java.io.File(d, "trace.txt"); } catch (Throwable ignored) { }
+        app = this;
         trace("app started");
         try { android.webkit.WebView.setWebContentsDebuggingEnabled(true); } catch (Throwable ignored) { }   // the pages this app shows can be looked into from the PC (the phone's debugging must be on for that anyway)
         try { startForegroundService(new android.content.Intent(this, KeepAlive.class)); } catch (Throwable e) { android.util.Log.e("GlassesDesk", "keep-alive failed", e); }
@@ -702,6 +703,42 @@ public class MainActivity extends Activity {
         trace("own screen: open " + label + " -> " + ScreenActivity.brief(url));
         ScreenActivity.request(key, url, "window.postMessage({type:'birocode:open-agent',agent:'" + repoId + "'}, window.location.origin)");
         return null;
+    }
+    static volatile MainActivity app;
+    /**
+     * A page on the app's own screen asked the browser to open an address (an agent button on a dashboard tab): when
+     * the address names an agent, that agent is shown in the main pane, on whichever machine the address points at.
+     * Anything else is left alone: this screen does not wander off to pages nobody picked.
+     */
+    void ownOpenUrl(String url) {
+        try {
+            // The dashboard asks through its "launcher" page, with what is really wanted folded into the address:
+            // …?launcher=1#open={"name":…,"url":"<the agent's address>",…}. That inner address is the request.
+            final String frag = android.net.Uri.parse(url).getEncodedFragment();
+            if (frag != null && frag.startsWith("open=")) {
+                final String inner = new org.json.JSONObject(android.net.Uri.decode(frag.substring(5))).optString("url");
+                if (!inner.isEmpty()) { ownOpenUrl(new java.net.URL(new java.net.URL(url), inner).toString()); return; }
+            }
+            final android.net.Uri u = android.net.Uri.parse(url); final String agent = u.getQueryParameter("agent");
+            if (agent == null || agent.isEmpty() || u.getHost() == null) { trace("own screen: not an agent's address, left alone: " + ScreenActivity.brief(url)); return; }
+            final String base = addr(), origin = u.getScheme() + "://" + u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : "");
+            String key = null;
+            if (android.net.Uri.parse(base).getHost().equalsIgnoreCase(u.getHost())) key = "self";
+            else try {
+                org.json.JSONArray ms = new org.json.JSONObject(body(base + "/api/arch/fleet/status", base)).optJSONArray("machines");
+                for (int i = 0; ms != null && i < ms.length(); i++) { org.json.JSONObject m = ms.getJSONObject(i); final String a0 = m.optString("address"); if (a0.isEmpty()) { if (m.optBoolean("self") && u.getPort() == android.net.Uri.parse(base).getPort() && isOwnAddress(u.getHost())) key = "self"; continue; } if (origin.equalsIgnoreCase(a0.replaceAll("/+$", ""))) key = m.optString("sourceId"); }
+            } catch (Throwable ignored) { }
+            if (key == null && isOwnAddress(u.getHost())) key = "self";
+            if (key == null) { trace("own screen: that address is no machine of the fleet, left alone: " + ScreenActivity.brief(url)); if (tv != null) tv.note("That agent's machine is not in the fleet list"); return; }
+            desktopShowing = false; if (tv != null) tv.desktopBtn();
+            final String err = ownOpenAgent(key, agent, "agent picked on the dashboard");
+            if (tv != null) { if (err == null) tv.showing(key, agent); else tv.note(err); tv.appBtn(); }
+        } catch (Throwable e) { trace("own screen: could not open " + ScreenActivity.brief(url) + ": " + e); }
+    }
+    /** This harness's other names: the home Wi-Fi address and the Tailscale one typed on the Away tab. */
+    boolean isOwnAddress(String host) {
+        try { for (String b : new String[] { base(), away() }) if (b != null && !b.isEmpty() && host.equalsIgnoreCase(android.net.Uri.parse(b).getHost())) return true; } catch (Throwable ignored) { }
+        return false;
     }
     /** The local app the agent's page renders, on the whole screen of the glasses, and back to the normal view. */
     void ownToggleApp() {

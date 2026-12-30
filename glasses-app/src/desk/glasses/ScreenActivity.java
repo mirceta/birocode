@@ -112,8 +112,19 @@ public class ScreenActivity extends Activity {
         @Override public void onReceivedError(WebView v, android.webkit.WebResourceRequest rq, android.webkit.WebResourceError er) { if (rq.isForMainFrame()) { state = "failed: " + er.getDescription(); MainActivity.trace("own screen: FAILED to load " + brief(String.valueOf(rq.getUrl())) + ": " + er.getDescription()); } }
     });
     w.setWebChromeClient(new android.webkit.WebChromeClient());
+    // "Open this agent" from a page (the dashboard's agent buttons, a Kanban chip…) asks the BROWSER for another tab or
+    // window. This screen has no tabs: the request is handed to the app, which shows that agent in the main pane.
+    w.addJavascriptInterface(new Object() {
+        @android.webkit.JavascriptInterface public void open(String url) { final MainActivity m = MainActivity.app; MainActivity.trace("own screen: a page asked to open " + brief(url)); if (m != null) m.work.execute(() -> m.ownOpenUrl(url)); }
+    }, "GlassesScreen");
     return w;
     }
+    /** Put into every page: window.open no longer opens anything; what it was asked to open goes to the app. The stand-in
+     *  it returns reads as an empty new tab, so the page's own code sets its address, which is what gets caught. */
+    static final String OPEN_SHIM = "(function(){if(window.__gdOpen)return;window.__gdOpen=1;function tell(u){try{if(u&&!/^about:/.test(u))GlassesScreen.open(new URL(String(u),location.href).href);}catch(e){}}"
+        + "window.open=function(url){var f={closed:false,focus:function(){},blur:function(){},close:function(){},postMessage:function(){}};"
+        + "Object.defineProperty(f,'location',{get:function(){return{get href(){return 'about:blank';},set href(v){tell(v);},assign:function(v){tell(v);},replace:function(v){tell(v);}};},set:function(v){tell(v);}});"
+        + "if(url)tell(url);return f;};})()";
     void show(String key, String url, String js) {
         if (appFull && !"app".equals(key)) { appFull = false; if (split) side.setVisibility(View.VISIBLE); }   // something else was asked for: the app's turn on the whole screen is over
         WebView w = pages.get(key);
@@ -192,6 +203,7 @@ public class ScreenActivity extends Activity {
      * this; here it is one line in the page (measured 2026-12-30: 3451 wide by default, far too small to read).
      */
     void fit(WebView v) {
+        v.evaluateJavascript(OPEN_SHIM, null);
         // with the split on, each pane gets its share of the chosen width, so the letters keep their size; the narrow side
         // pane gets a little more than its share, or a dashboard view has no room at all
         final int all = getSharedPreferences("desk", MODE_PRIVATE).getInt("vw", 2240);
