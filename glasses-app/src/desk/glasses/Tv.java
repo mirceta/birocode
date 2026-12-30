@@ -47,7 +47,8 @@ final class Tv {
         }, a.ui);
         // the two swipe areas side by side under the pad: purple left (dashboard views), green right (agents). Swipe UP = the next one.
         LinearLayout pair = new LinearLayout(a); pair.setOrientation(LinearLayout.HORIZONTAL);
-        viewLbl = strip(pair, VIEWS, "dashboard\nviews", d -> step(views, false, d), null);
+        // a long press on the purple side: the split (agent 80 %, one dashboard view 20 %) on and off, on the app's own screen
+        viewLbl = strip(pair, VIEWS, "dashboard\nviews", d -> step(views, false, d), () -> { if (!a.ownScreen()) { note("The split needs our own screen: State tab"); return; } a.setOwnSplit(!a.ownSplit()); note(a.ownSplit() ? "Split on: the purple side picks what is shown beside the agent" : "Split off: the agent has the whole screen"); });
         agentLbl = strip(pair, AGENTS, "agents", d -> step(agents, true, d), this::nextMode);   // a long press changes which agents are surfed
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(210)); pl.setMargins(0, a.dp(6), 0, 0); root.addView(pair, pl);
         // one press straight to this repo's own agent (Claude Web, the one that builds the harness and this app), wherever the channels stand
@@ -378,6 +379,8 @@ final class Tv {
             List<String[]> vw = new ArrayList<>();
             org.json.JSONArray ps = new org.json.JSONObject(a.body(base + "/api/settings/view-presets", base)).optJSONArray("presets");
             for (int i = 0; ps != null && i < ps.length(); i++) vw.add(new String[] { ps.getJSONObject(i).optString("id"), ps.getJSONObject(i).optString("name") });
+            // on the app's own screen the Management page's own tabs can be shown too, one at a time (they fit the narrow side pane better than a saved layout)
+            if (a.ownScreen()) for (String[] t : new String[][] { { "babysitter", "Babysitter" }, { "status", "Fleet status" }, { "kanban", "Kanban" }, { "tasks", "Tasks" }, { "arch", "Arch agent" }, { "events", "Events" }, { "ideas", "Ideas" }, { "graph", "Task graph" }, { "topology", "Topology" }, { "visualizations", "Visualizations" } }) vw.add(new String[] { "tab:" + t[0], "▸ " + t[1] });
             // which agents the Babysitter shows with work on the board, and which carry a recurring task (the same sources its tab reads)
             final java.util.Set<String> wk = new java.util.HashSet<>(), rc = new java.util.HashSet<>();
             final java.util.Map<String, List<String>> cd = new java.util.HashMap<>(), rt = new java.util.HashMap<>(); final java.util.Map<String, String> st8 = new java.util.HashMap<>();
@@ -473,7 +476,9 @@ final class Tv {
         final boolean isAgents = pendAgents; final List<String[]> list = isAgents ? agents : views; final int i = isAgents ? ai : vi;
         if (i < 0 || i >= list.size()) { MainActivity.trace("tv tap: nothing picked (" + (isAgents ? "agents" : "views") + ", index " + i + " of " + list.size() + ")"); return; }
         if (i == pendFrom && archTarget == !isAgents) { MainActivity.trace("tv tap: already showing " + list.get(i)[1]); return; }                    // already showing exactly this
-        archTarget = !isAgents; box.setHint(isAgents ? "Message " + list.get(i)[1] + "…" : ARCH_HINT);
+        // with the split on, a view goes beside the agent, which stays on screen: what is written still goes to that agent
+        final boolean besideAgent = !isAgents && a.ownScreen() && a.ownSplit();
+        if (!besideAgent) { archTarget = !isAgents; box.setHint(isAgents ? "Message " + list.get(i)[1] + "…" : ARCH_HINT); }
         final String[] it = list.get(i); final String base = a.addr();
         if (a.ownScreen()) {
             // The app's own screen: no orders, no queue, no guessing where the screen is. The address is loaded.

@@ -26,7 +26,7 @@ final class State {
     /** This tab's and the doctor's own queue: the app's shared one runs the jobs a reset WAITS for (opening the browser in
      *  the glasses); waiting on it from inside it kept that job from ever starting (seen 2026-12-30). */
     final java.util.concurrent.ExecutorService own = java.util.concurrent.Executors.newCachedThreadPool();
-    LinearLayout body, resetLog; TextView verdict; Button pcBtn, ownBtn; volatile boolean showing, resetting; final Runnable again = this::refresh;
+    LinearLayout body, resetLog; TextView verdict; Button pcBtn, ownBtn, splitBtn; volatile boolean showing, resetting; final Runnable again = this::refresh;
 
     View build() {
         ScrollView sv = new ScrollView(a);
@@ -40,11 +40,13 @@ final class State {
         a.add(root, a.row(pcBtn, a.button("📞  Call the office", 0xFF6E40C9, v -> a.callOffice())));
         ownBtn = a.button("", 0xFF24303D, v -> a.setOwnScreen(!a.ownScreen()));
         a.add(root, ownBtn);
+        splitBtn = a.button("", 0xFF24303D, v -> { if (a.ownScreen()) a.setOwnSplit(!a.ownSplit()); });
+        a.add(root, splitBtn);
         a.add(root, a.text("Trial. Our own screen shows the pages itself: a switch loads the agent's address directly, with no orders passed through Chrome. Chrome stays underneath; this button goes back to it.", 12, MainActivity.MUT, false));
         body = new LinearLayout(a); body.setOrientation(LinearLayout.VERTICAL); root.addView(body);
         return sv;
     }
-    void button() { a.ui.post(() -> { if (ownBtn != null) { ownBtn.setText(a.ownScreen() ? "Glasses show: OUR OWN SCREEN (trial)  ·  tap for Chrome" : "Glasses show: Chrome  ·  tap for our own screen (trial)"); ownBtn.setBackground(a.box(a.ownScreen() ? 0xFF238636 : 0xFF24303D, 0, 12)); } if (pcBtn != null) { pcBtn.setText(a.desktopShowing ? "⬅  Back to the harness" : "🖥  PC desktop in the glasses"); pcBtn.setBackground(a.box(a.desktopShowing ? 0xFF238636 : 0xFF1F4F7D, 0, 12)); } }); }
+    void button() { a.ui.post(() -> { if (splitBtn != null) { splitBtn.setText(!a.ownScreen() ? "Split screen: needs our own screen" : a.ownSplit() ? "Split: agent 80 % + " + a.prefs.getString("ownSideName", "dashboard") + " 20 %  ·  tap for the agent alone" : "Agent alone  ·  tap for the split (agent 80 % + dashboard 20 %)"); splitBtn.setBackground(a.box(a.ownScreen() && a.ownSplit() ? 0xFF6E40C9 : 0xFF24303D, 0, 12)); } if (ownBtn != null) { ownBtn.setText(a.ownScreen() ? "Glasses show: OUR OWN SCREEN (trial)  ·  tap for Chrome" : "Glasses show: Chrome  ·  tap for our own screen (trial)"); ownBtn.setBackground(a.box(a.ownScreen() ? 0xFF238636 : 0xFF24303D, 0, 12)); } if (pcBtn != null) { pcBtn.setText(a.desktopShowing ? "⬅  Back to the harness" : "🖥  PC desktop in the glasses"); pcBtn.setBackground(a.box(a.desktopShowing ? 0xFF238636 : 0xFF1F4F7D, 0, 12)); } }); }
     void show() { showing = true; button(); a.ui.removeCallbacks(again); refresh(); }
     void hide() { showing = false; a.ui.removeCallbacks(again); }
 

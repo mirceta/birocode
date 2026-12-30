@@ -639,6 +639,8 @@ public class MainActivity extends Activity {
         // a test of the own screen without the glasses, on the phone's own screen: "own <machine> <agent>", "ownclose"
         if (d != null && d.startsWith("own ")) { final String[] p = d.split(" "); ScreenActivity.allowPhone = true; work.execute(() -> { String e = ownOpenAgent(p[1], p[2], "test " + p[1]); if (e != null) trace("own screen test: " + e); }); return; }
         if (d != null && d.startsWith("ownmouse ")) { ScreenActivity.mouse(d.substring(9)); return; }   // one line of the mouse, for the same test
+        if ("split on".equals(d) || "split off".equals(d)) { setOwnSplit("split on".equals(d)); return; }
+        if (d != null && d.startsWith("view ")) { final String id = d.substring(5); work.execute(() -> ownOpenView(id, id)); return; }
         if ("trial on".equals(d) || "trial off".equals(d)) { ScreenActivity.allowPhone = false; setOwnScreen("trial on".equals(d)); return; }   // the State tab's switch, without a tap
         if ("ownclose".equals(d)) { ScreenActivity.allowPhone = false; final ScreenActivity sc = ScreenActivity.on; if (sc != null) sc.runOnUiThread(sc::finish); return; } if ("pc".equals(d)) showDesktop(true); else if ("harness".equals(d)) showDesktop(false); }
     // ---- the app's own screen in the glasses (trial): a switch is "load that address", nothing else ----
@@ -700,11 +702,25 @@ public class MainActivity extends Activity {
         ScreenActivity.request(key, url, "window.postMessage({type:'birocode:open-agent',agent:'" + repoId + "'}, window.location.origin)");
         return null;
     }
-    /** A dashboard view (a saved preset of the hub's Management page) on the app's own screen. */
-    void ownOpenView(String presetId, String label) {
-        final String base = addr(); if (!ownStart()) return;
-        trace("own screen: open view " + label);
-        ScreenActivity.request("self-dash", base + "/api/localview/" + REPO + "/app/events-feed/manage/index.html?tab=status&preset=" + android.net.Uri.encode(presetId), null);
+    boolean ownSplit() { return prefs.getBoolean("ownSplit", false); }
+    /** The address of a dashboard view: a saved preset (its id), or one tab of the Management page ("tab:<name>"). */
+    String viewUrl(String id) {
+        final String m = addr() + "/api/localview/" + REPO + "/app/events-feed/manage/index.html";
+        return id.startsWith("tab:") ? m + "?tab=" + android.net.Uri.encode(id.substring(4)) : m + "?tab=status&preset=" + android.net.Uri.encode(id);
+    }
+    /** A dashboard view on the app's own screen: beside the agent when the split is on, else on the whole screen. */
+    void ownOpenView(String id, String label) {
+        if (!ownStart()) return;
+        final String url = viewUrl(id);
+        if (ownSplit()) { prefs.edit().putString("ownSideUrl", url).putString("ownSideName", label).apply(); trace("own screen: side pane shows " + label); ScreenActivity.requestSide(url); }
+        else { trace("own screen: open view " + label); ScreenActivity.request("self-dash", url, null); }
+    }
+    /** Agent 80 % and one dashboard view 20 %, or the agent alone. */
+    void setOwnSplit(boolean on) {
+        prefs.edit().putBoolean("ownSplit", on).apply(); trace("own screen: split " + (on ? "ON" : "off"));
+        if (on) { String url = prefs.getString("ownSideUrl", ""); if (url.isEmpty()) { url = viewUrl("tab:babysitter"); prefs.edit().putString("ownSideUrl", url).putString("ownSideName", "Babysitter").apply(); } if (ownStart()) ScreenActivity.requestSide(url); }
+        else ScreenActivity.requestSide("");
+        if (state != null) state.button();
     }
     /** Switches between Chrome and the app's own screen in the glasses. */
     void setOwnScreen(boolean on) {

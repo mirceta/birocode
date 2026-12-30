@@ -26,7 +26,9 @@ public class ScreenActivity extends Activity {
     static volatile String wantKey, wantUrl, wantJs;                  // what to show as soon as the screen exists
     final Map<String, WebView> pages = new LinkedHashMap<>();
     volatile String shownKey = "", shownUrl = "", state = "starting"; volatile long shownAt;
-    FrameLayout root; TextView note;
+    // Two panes when the split is on: the agent's page in the main one (80 %), one dashboard view beside it (20 %).
+    FrameLayout root, side; android.widget.LinearLayout row; TextView note; WebView sidePage; volatile String sideUrl = ""; volatile boolean split;
+    static final int MAIN_SHARE = 80;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -34,7 +36,13 @@ public class ScreenActivity extends Activity {
         root = new FrameLayout(this); root.setBackgroundColor(0xFF0F1318);
         note = new TextView(this); note.setTextColor(0xFF93A0B0); note.setTextSize(22); note.setGravity(android.view.Gravity.CENTER); note.setText("Glasses Desk");
         root.addView(note, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        setContentView(root);
+        side = new FrameLayout(this); side.setBackgroundColor(0xFF0F1318); side.setPadding(3, 0, 0, 0); side.setVisibility(View.GONE);
+        row = new android.widget.LinearLayout(this); row.setOrientation(android.widget.LinearLayout.HORIZONTAL); row.setBackgroundColor(0xFF2A3340);
+        row.addView(root, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, MAIN_SHARE));
+        row.addView(side, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 100 - MAIN_SHARE));
+        setContentView(row);
+        final android.content.SharedPreferences pf = getSharedPreferences("desk", MODE_PRIVATE);
+        if (pf.getBoolean("ownSplit", false) && !pf.getString("ownSideUrl", "").isEmpty()) showSide(pf.getString("ownSideUrl", ""));
         on = this; state = "ready"; MainActivity.trace("own screen: started on display " + displayId());
         if (wantKey != null) show(wantKey, wantUrl, wantJs);
     }
@@ -44,38 +52,50 @@ public class ScreenActivity extends Activity {
         // the glasses went away and Android moved this screen onto the phone's own: it steps back, the phone keeps the app
         if (displayId() == android.view.Display.DEFAULT_DISPLAY && !allowPhone) { MainActivity.trace("own screen: the glasses are gone and it landed on the phone's screen: closing (it is opened again when they are back)"); finish(); }
     }
-    @Override protected void onDestroy() { if (on == this) on = null; for (WebView w : pages.values()) try { w.destroy(); } catch (Throwable ignored) { } pages.clear(); MainActivity.trace("own screen: closed"); super.onDestroy(); }
+    @Override protected void onDestroy() { if (on == this) on = null; for (WebView w : pages.values()) try { w.destroy(); } catch (Throwable ignored) { } pages.clear(); if (sidePage != null) try { sidePage.destroy(); } catch (Throwable ignored) { } MainActivity.trace("own screen: closed"); super.onDestroy(); }
 
+    /** The side pane: one dashboard view beside the agent. "" closes it and gives the agent the whole screen again. */
+    static void requestSide(String url) { final ScreenActivity s = on; if (s != null) s.runOnUiThread(() -> { if (url == null || url.isEmpty()) s.hideSide(); else s.showSide(url); }); }
+    void showSide(String url) {
+        if (sidePage == null) { sidePage = newPage("the side pane"); side.addView(sidePage, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)); }
+        final boolean was = split; split = true; side.setVisibility(View.VISIBLE);
+        if (!url.equals(sideUrl)) { sideUrl = url; sidePage.loadUrl(url); MainActivity.trace("own screen: side pane loading " + brief(url)); }
+        if (!was) { for (WebView w : pages.values()) fit(w); fit(sidePage); MainActivity.trace("own screen: split on (" + MAIN_SHARE + " / " + (100 - MAIN_SHARE) + ")"); }
+    }
+    void hideSide() { if (!split) return; split = false; side.setVisibility(View.GONE); for (WebView w : pages.values()) fit(w); MainActivity.trace("own screen: split off"); }
     /** Called from the phone side (any thread). */
     static void request(String key, String url, String js) {
         wantKey = key; wantUrl = url; wantJs = js;
         final ScreenActivity s = on; if (s != null) s.runOnUiThread(() -> s.show(key, url, js));
     }
+    /** A page as this screen wants it: light look, desk layout, full harness look, and telling the diary how its loads go. */
+    WebView newPage(final String k) {
+    // The light look, whatever the phone's own theme is. (How much fits is set in the page itself: see fit().)
+    android.content.Context ctx = this;
+    try {
+        android.graphics.Point sz = new android.graphics.Point(); getWindowManager().getDefaultDisplay().getRealSize(sz);
+        android.content.res.Configuration c = new android.content.res.Configuration(getResources().getConfiguration());
+        c.uiMode = (c.uiMode & ~android.content.res.Configuration.UI_MODE_NIGHT_MASK) | android.content.res.Configuration.UI_MODE_NIGHT_NO;
+        ctx = createConfigurationContext(c);
+    } catch (Throwable e) { MainActivity.trace("own screen: could not set the page width: " + e); }
+    final WebView w = new WebView(ctx); w.setBackgroundColor(0xFFFFFFFF);
+    w.getSettings().setJavaScriptEnabled(true); w.getSettings().setDomStorageEnabled(true);
+    w.getSettings().setUseWideViewPort(true); w.getSettings().setLoadWithOverviewMode(true); w.getSettings().setSupportZoom(true); w.getSettings().setBuiltInZoomControls(false);
+    w.getSettings().setTextZoom(getSharedPreferences("desk", MODE_PRIVATE).getInt("ownZoom", 100));
+    w.getSettings().setUserAgentString(w.getSettings().getUserAgentString().replace("Mobile ", "").replace("; wv", ""));   // the harness lays itself out for a desk, not a phone
+    w.setWebViewClient(new android.webkit.WebViewClient() {
+        @Override public void onPageCommitVisible(WebView v, String u) { fit(v); }
+        @Override public void onPageFinished(WebView v, String u) { fit(v); if (k.equals(shownKey)) { state = "showing"; MainActivity.trace("own screen: loaded " + brief(u) + " in " + (System.currentTimeMillis() - shownAt) + " ms"); } }
+        @Override public void onReceivedError(WebView v, android.webkit.WebResourceRequest rq, android.webkit.WebResourceError er) { if (rq.isForMainFrame()) { state = "failed: " + er.getDescription(); MainActivity.trace("own screen: FAILED to load " + brief(String.valueOf(rq.getUrl())) + ": " + er.getDescription()); } }
+    });
+    w.setWebChromeClient(new android.webkit.WebChromeClient());
+    return w;
+    }
     void show(String key, String url, String js) {
         WebView w = pages.get(key);
         final boolean fresh = w == null;
         if (fresh) {
-            // The light look, whatever the phone's own theme is. (How much fits is set in the page itself: see fit().)
-            android.content.Context ctx = this;
-            try {
-                android.graphics.Point sz = new android.graphics.Point(); getWindowManager().getDefaultDisplay().getRealSize(sz);
-                final int want = getSharedPreferences("desk", MODE_PRIVATE).getInt("vw", 2240);
-                android.content.res.Configuration c = new android.content.res.Configuration(getResources().getConfiguration());
-                c.uiMode = (c.uiMode & ~android.content.res.Configuration.UI_MODE_NIGHT_MASK) | android.content.res.Configuration.UI_MODE_NIGHT_NO;
-                ctx = createConfigurationContext(c);
-            } catch (Throwable e) { MainActivity.trace("own screen: could not set the page width: " + e); }
-            w = new WebView(ctx); w.setBackgroundColor(0xFFFFFFFF);
-            w.getSettings().setJavaScriptEnabled(true); w.getSettings().setDomStorageEnabled(true);
-            w.getSettings().setUseWideViewPort(true); w.getSettings().setLoadWithOverviewMode(true); w.getSettings().setSupportZoom(true); w.getSettings().setBuiltInZoomControls(false);
-            w.getSettings().setTextZoom(getSharedPreferences("desk", MODE_PRIVATE).getInt("ownZoom", 100));
-            w.getSettings().setUserAgentString(w.getSettings().getUserAgentString().replace("Mobile ", "").replace("; wv", ""));   // the harness lays itself out for a desk, not a phone
-            final String k = key;
-            w.setWebViewClient(new android.webkit.WebViewClient() {
-                @Override public void onPageCommitVisible(WebView v, String u) { fit(v); }
-                @Override public void onPageFinished(WebView v, String u) { fit(v); if (k.equals(shownKey)) { state = "showing"; MainActivity.trace("own screen: loaded " + brief(u) + " in " + (System.currentTimeMillis() - shownAt) + " ms"); } }
-                @Override public void onReceivedError(WebView v, android.webkit.WebResourceRequest rq, android.webkit.WebResourceError er) { if (rq.isForMainFrame()) { state = "failed: " + er.getDescription(); MainActivity.trace("own screen: FAILED to load " + brief(String.valueOf(rq.getUrl())) + ": " + er.getDescription()); } }
-            });
-            w.setWebChromeClient(new android.webkit.WebChromeClient());
+            w = newPage(key);
             pages.put(key, w); root.addView(w, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             // at most five machines stay loaded: the one unused longest goes
             if (pages.size() > 5) { String old = null; for (String x : pages.keySet()) if (!x.equals(key)) { old = x; break; } if (old != null) { WebView dead = pages.remove(old); root.removeView(dead); dead.destroy(); MainActivity.trace("own screen: let go of " + old); } }
@@ -87,13 +107,17 @@ public class ScreenActivity extends Activity {
         else { state = "showing"; shownUrl = url; w.evaluateJavascript(js, null); MainActivity.trace("own screen: " + key + " was already loaded, switched in place"); }
     }
     // ---- the mouse, inside this screen: the app clicks in its own pages, which needs no hold on the phone and no service ----
-    long downAt; boolean down; int button;
+    long downAt; boolean down, dragSide; int button;
     /** One line of the app's mouse (the same lines its pointer helper takes): h/m x y (move), c (click), r (right click), d/u (button down/up), s x y n (wheel). */
     static void mouse(String line) { final ScreenActivity s = on; if (s != null) s.runOnUiThread(() -> { try { s.mouseNow(line); } catch (Throwable e) { MainActivity.trace("own screen: mouse " + line + " failed: " + e); } }); }
     void mouseNow(String line) {
-        final WebView w = pages.get(shownKey); if (w == null) return;
         final String[] p = line.split(" "); if (p.length < 3) return;
-        final float x = Float.parseFloat(p[1]), y = Float.parseFloat(p[2]); final long now = android.os.SystemClock.uptimeMillis();
+        float px = Float.parseFloat(p[1]); final float y = Float.parseFloat(p[2]); final long now = android.os.SystemClock.uptimeMillis();
+        // the pane under the pointer takes it (a drag stays with the pane it began in)
+        final boolean overSide = split && sidePage != null && (down ? dragSide : px >= side.getLeft());
+        if (!down) dragSide = overSide;
+        final WebView w = overSide ? sidePage : pages.get(shownKey); if (w == null) return;
+        final float x = overSide ? px - side.getLeft() - side.getPaddingLeft() : px;
         switch (p[0]) {
             case "h": w.dispatchGenericMotionEvent(ev(now, now, android.view.MotionEvent.ACTION_HOVER_MOVE, x, y, 0, 0)); break;
             case "m": if (down) w.dispatchTouchEvent(finger ? fingerEv(downAt, now, android.view.MotionEvent.ACTION_MOVE, x, y) : ev(downAt, now, android.view.MotionEvent.ACTION_MOVE, x, y, button, 0)); break;
@@ -144,7 +168,10 @@ public class ScreenActivity extends Activity {
      * this; here it is one line in the page (measured 2026-12-30: 3451 wide by default, far too small to read).
      */
     void fit(WebView v) {
-        final int want = getSharedPreferences("desk", MODE_PRIVATE).getInt("vw", 2240);
+        // with the split on, each pane gets its share of the chosen width, so the letters keep their size; the narrow side
+        // pane gets a little more than its share, or a dashboard view has no room at all
+        final int all = getSharedPreferences("desk", MODE_PRIVATE).getInt("vw", 2240);
+        final int want = !split ? all : v == sidePage ? Math.round(all * (100 - MAIN_SHARE) / 100f * 1.35f) : Math.round(all * MAIN_SHARE / 100f);
         v.evaluateJavascript("(function(){var c='width=" + want + "';var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';(document.head||document.documentElement).appendChild(m);}if(m.getAttribute('content')!==c)m.setAttribute('content',c);})()", null);
         // A harness shows its simple phone-style look to a browser it has never seen (the choice is kept per browser and per
         // machine; seen 2026-12-30 on razvoj2016: a narrow column saying "No projects"). This screen is a desk: the full
