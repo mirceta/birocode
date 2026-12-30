@@ -86,6 +86,31 @@ public class ScreenActivity extends Activity {
             show("app", url, null); MainActivity.trace("own screen: local app on the whole screen: " + brief(url)); told.say("Local app on the whole screen");
         });
     }
+    static final String FRAME = "(function(){var best=null,a=0;document.querySelectorAll('iframe').forEach(function(f){var r=f.getBoundingClientRect(),s=f.src||'';if(s&&r.width>80&&r.height>80&&r.width*r.height>a){a=r.width*r.height;best=f;}});return best;})()";
+    /** Loads the local app again: the one on the whole screen, or the one the agent's page renders. */
+    static void refreshApp(Told told) { final ScreenActivity s = on; if (s == null) { told.say("Our own screen is not on the glasses"); return; } s.runOnUiThread(() -> {
+        if (s.appFull && s.pages.get("app") != null) { s.pages.get("app").reload(); MainActivity.trace("own screen: local app (whole screen) loaded again"); told.say("Local app refreshed ✓"); return; }
+        final WebView w = s.pages.get(s.shownKey); if (w == null) { told.say("No page is showing"); return; }
+        w.evaluateJavascript("(function(){var f=" + FRAME + ";if(!f)return 'none';try{f.contentWindow.location.reload();}catch(e){var u=f.src;f.src=u;}return 'ok';})()", r -> {
+            final boolean ok = r != null && r.contains("ok"); MainActivity.trace("own screen: local app in the page " + (ok ? "loaded again" : "not found")); told.say(ok ? "Local app refreshed ✓" : "This agent's page shows no local app right now");
+        });
+    }); }
+    /** Shows the Understanding app of the agent on screen: in its page as usual, or on the whole screen when a local app has it. */
+    static void understanding(Told told) { final ScreenActivity s = on; if (s == null) { told.say("Our own screen is not on the glasses"); return; } s.runOnUiThread(() -> {
+        final String k = s.appFull ? (s.pages.containsKey(s.beforeApp) ? s.beforeApp : "self") : s.shownKey; final WebView w = s.pages.get(k); if (w == null) { told.say("No agent's page is loaded"); return; }
+        // the agent's page has the app as a button of its own: it is pressed, the same as a person would
+        w.evaluateJavascript("(function(){var b=[].slice.call(document.querySelectorAll('button,[role=tab],a')).filter(function(x){return (x.innerText||'').trim()==='Understanding';});if(!b.length)return 'none';b[0].click();return 'ok';})()", r -> {
+            if (r == null || !r.contains("ok")) { MainActivity.trace("own screen: the page has no Understanding button"); told.say("This agent's page offers no Understanding app"); return; }
+            MainActivity.trace("own screen: Understanding app opened in the agent's page");
+            if (!s.appFull) { told.say("Understanding app ✓"); return; }
+            // a local app has the whole screen: the Understanding app takes its place there
+            w.postDelayed(() -> w.evaluateJavascript("(function(){var f=" + FRAME + ";return f?f.src:'';})()", u -> {
+                String url = ""; try { Object o = new org.json.JSONTokener(u == null ? "\"\"" : u).nextValue(); if (o instanceof String) url = (String) o; } catch (Throwable ignored) { }
+                if (url.isEmpty()) { told.say("The Understanding app did not come up"); return; }
+                s.appFull = true; s.show("app", url, null); told.say("Understanding app on the whole screen ✓");
+            }), 1200);
+        });
+    }); }
     /** Called from the phone side (any thread). */
     static void request(String key, String url, String js) {
         wantKey = key; wantUrl = url; wantJs = js;
