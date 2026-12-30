@@ -92,6 +92,21 @@ public class RemoteCommandStore
         }
     }
 
+    /// <summary>The complete reset (openspec screen-state): every waiting command is thrown away. The seq stays, so
+    /// a listening page simply has nothing to catch up on; what the phone orders next is the first thing it hears.
+    /// Returns how many commands were dropped. (Seen 2026-12-29: a "reset" that opened a fresh page still ran dozens
+    /// of old orders, because nothing ever emptied this list.)</summary>
+    public int Clear(string from)
+    {
+        int dropped;
+        lock (_lock) { dropped = _ring.Count; _ring.Clear(); }
+        _feed.Publish("remote.cleared", source: new { from }, data: new { dropped, seq = Seq });
+        return dropped;
+    }
+
+    /// <summary>The current seq (the number the next command is counted from).</summary>
+    public int Seq { get { lock (_lock) return _seq; } }
+
     /// <summary>A screen says what it shows; silence for <see cref="ScreenTtl"/> drops it.</summary>
     public IReadOnlyList<RemoteScreen> Heartbeat(string id, string? name, string? url, string? activeAgent, string? view, string? layout = null)
     {

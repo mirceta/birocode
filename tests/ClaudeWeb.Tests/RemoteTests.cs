@@ -34,6 +34,21 @@ public class RemoteTests
     }
 
     [Fact]
+    public void Clear_drops_every_waiting_command_and_keeps_the_seq()
+    {
+        var store = new RemoteCommandStore(new HarnessEventFeed(), () => 1_000_000);
+        store.Post("open-agent", null, "phone"); store.Post("open-agent", null, "phone"); store.Post("navigate", null, "phone");
+        Assert.Equal(3, store.Clear("test"));
+        var (after, seq) = store.Read(0);   // a page with an old watermark: nothing to replay
+        Assert.Empty(after);
+        Assert.Equal(3, seq);
+        var next = store.Post("open-agent", null, "phone");
+        Assert.Equal(4, next.Seq);
+        Assert.Single(store.Read(3).Commands);
+        Assert.Equal(0, store.Clear("test") - 1);   // the one posted since
+    }
+
+    [Fact]
     public void Read_returns_only_commands_after_the_watermark()
     {
         var store = NewStore();

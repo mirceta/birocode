@@ -42,22 +42,9 @@ final class Tv {
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(210)); pl.setMargins(0, a.dp(6), 0, 0); root.addView(pair, pl);
         // one press straight to this repo's own agent (Claude Web, the one that builds the harness and this app), wherever the channels stand
         android.widget.Button home = a.button("★  Claude Web", 0xFFC96442, v -> goHome()); home.setTextSize(16);
-        // and the way out when the page in the glasses is broken (a switch that went wrong, an error page): Chrome there is
-        // closed and the harness opened again, signed in. No one has to be asked.
-        android.widget.Button reset = a.button("⟲ Reset screen", 0xFF8B3A3A, v -> a.resetScreen()); reset.setTextSize(14);
+        // Only surfing lives on this tab. The reset, the PC's desktop and the office call are on the State tab.
         LinearLayout two = new LinearLayout(a); two.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams h1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3); h1.setMargins(0, 0, a.dp(6), 0); two.addView(home, h1);
-        // the other thing the glasses can show: the PC's own desktop (remote desktop). One press there, one press back.
-        pcBtn = a.button("🖥 PC", 0xFF1F4F7D, v -> { note(a.desktopShowing ? "Back to the harness…" : "Opening the PC's desktop…"); boolean to = !a.desktopShowing; a.showDesktop(to); if (to) a.tab(9); }); pcBtn.setTextSize(14);
-        LinearLayout.LayoutParams pb = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2); pb.setMargins(0, 0, a.dp(6), 0); two.addView(pcBtn, pb);
-        // one tap: a call to the office PC, which answers by itself (Linphone on this phone, straight to the PC over Tailscale).
-        // It is ended in Linphone (its notification, or its red button).
-        android.widget.Button office = a.button("📞 Office", 0xFF6E40C9, v -> {
-            try { a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("sip:office@100.121.47.16")).setPackage("org.linphone").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); note("Calling the office PC… (end it in Linphone)"); }
-            catch (Throwable e) { note("Linphone is not on this phone, or it refused the call"); }
-        }); office.setTextSize(14);
-        LinearLayout.LayoutParams ob = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2); ob.setMargins(0, 0, a.dp(6), 0); two.addView(office, ob);
-        two.addView(reset, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2));
+        two.addView(home, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(52)); hl.setMargins(a.dp(3), a.dp(6), a.dp(3), 0); root.addView(two, hl);
         // where the app's swipe bar sits on the other tabs: on this one, write to the agent that is showing. Dictate or type, then Send.
         LinearLayout comp = new LinearLayout(a); comp.setOrientation(LinearLayout.HORIZONTAL); comp.setGravity(Gravity.CENTER_VERTICAL); comp.setBackground(a.box(MainActivity.PANEL, MainActivity.LINE, 14)); comp.setPadding(a.dp(6), a.dp(4), a.dp(6), a.dp(4));
@@ -473,7 +460,7 @@ final class Tv {
             boolean ok; screenOn = locate(base);
             if (!lastFound) {
                 MainActivity.trace("tv open: NOT sent, no page is listening in the glasses (" + it[1] + ")");
-                a.ui.post(() -> (isAgents ? agentLbl : viewLbl).setText(it[1] + "\n(nothing is listening in the glasses: ⟲ Reset screen)"));
+                a.ui.post(() -> (isAgents ? agentLbl : viewLbl).setText(it[1] + "\n(nothing is listening in the glasses: State tab → Complete reset)"));
                 return;
             }
             if (isAgents) {
@@ -530,7 +517,7 @@ final class Tv {
         MainActivity.trace("tv: the screen did not come home within 20 s");
     }
     android.widget.Button pcBtn;
-    void desktopBtn() { if (a.pc != null) a.pc.button(); a.ui.post(() -> { if (pcBtn != null) { pcBtn.setText(a.desktopShowing ? "⬅ Harness" : "🖥 PC"); pcBtn.setBackground(a.box(a.desktopShowing ? 0xFF238636 : 0xFF1F4F7D, 0, 12)); } }); }
+    void desktopBtn() { if (a.pc != null) a.pc.button(); if (a.state != null) a.state.button(); a.ui.post(() -> { if (pcBtn != null) { pcBtn.setText(a.desktopShowing ? "⬅ Harness" : "🖥 PC"); pcBtn.setBackground(a.box(a.desktopShowing ? 0xFF238636 : 0xFF1F4F7D, 0, 12)); } }); }
     /** A short word to the user, where the eye already is on this tab: the message box's hint. */
     void note(String s) { a.ui.post(() -> { if (box != null) box.setHint(s); }); }
     void moved(String to) { screenOn = to; movedAt = System.currentTimeMillis(); }

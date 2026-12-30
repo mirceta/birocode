@@ -27,6 +27,7 @@ public class RemoteRelay
         new("GET", new Regex("^sessions/[^/]+/tools$"), false),
         new("GET", new Regex("^remote/screens$"), false),
         new("POST", new Regex("^remote/commands$"), false),
+        new("POST", new Regex("^remote/reset$"), false),
         new("POST", new Regex("^remote/pair/new$"), false),
         new("POST", new Regex("^chat$"), true),
         new("POST", new Regex("^chat/stop$"), true),
