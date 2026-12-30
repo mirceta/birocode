@@ -485,6 +485,12 @@ public class MainActivity extends Activity {
     /** The chosen size is the blue one. */
     void markSize(int w) { final int[] sizes = { 1600, 1920, 2240, 2560, 2880 }; for (int k = 0; k < 5; k++) if (sizeBtn[k] != null) sizeBtn[k].setBackground(box(sizes[k] == w ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); }
     void displayFix(int target) {
+        if (ownScreen()) {
+            // our own screen: the width is the app's own setting; the screen is opened again with it, showing what it showed
+            prefs.edit().putInt("vw", target).apply(); markSize(target); log = displayLog; log.removeAllViews();
+            final ScreenActivity sc = ScreenActivity.on; if (sc != null) sc.runOnUiThread(sc::finish);
+            ui.postDelayed(this::ownRestore, 1200); line("ok", "Our own screen now shows its pages " + target + " wide"); return;
+        }
         if (busy) return; busy = true; log = displayLog; log.removeAllViews(); prefs.edit().putInt("vw", target).apply(); markSize(target);
         work.execute(() -> { try {
             final String base = picked != null ? picked : away();
@@ -633,6 +639,7 @@ public class MainActivity extends Activity {
         // a test of the own screen without the glasses, on the phone's own screen: "own <machine> <agent>", "ownclose"
         if (d != null && d.startsWith("own ")) { final String[] p = d.split(" "); ScreenActivity.allowPhone = true; work.execute(() -> { String e = ownOpenAgent(p[1], p[2], "test " + p[1]); if (e != null) trace("own screen test: " + e); }); return; }
         if (d != null && d.startsWith("ownmouse ")) { ScreenActivity.mouse(d.substring(9)); return; }   // one line of the mouse, for the same test
+        if ("trial on".equals(d) || "trial off".equals(d)) { ScreenActivity.allowPhone = false; setOwnScreen("trial on".equals(d)); return; }   // the State tab's switch, without a tap
         if ("ownclose".equals(d)) { ScreenActivity.allowPhone = false; final ScreenActivity sc = ScreenActivity.on; if (sc != null) sc.runOnUiThread(sc::finish); return; } if ("pc".equals(d)) showDesktop(true); else if ("harness".equals(d)) showDesktop(false); }
     // ---- the app's own screen in the glasses (trial): a switch is "load that address", nothing else ----
     boolean ownScreen() { return prefs.getBoolean("ownScreen", false); }

@@ -55,14 +55,24 @@ public class ScreenActivity extends Activity {
         WebView w = pages.get(key);
         final boolean fresh = w == null;
         if (fresh) {
-            w = new WebView(this); w.setBackgroundColor(0xFFFFFFFF);
+            // The light look, whatever the phone's own theme is. (How much fits is set in the page itself: see fit().)
+            android.content.Context ctx = this;
+            try {
+                android.graphics.Point sz = new android.graphics.Point(); getWindowManager().getDefaultDisplay().getRealSize(sz);
+                final int want = getSharedPreferences("desk", MODE_PRIVATE).getInt("vw", 2240);
+                android.content.res.Configuration c = new android.content.res.Configuration(getResources().getConfiguration());
+                c.uiMode = (c.uiMode & ~android.content.res.Configuration.UI_MODE_NIGHT_MASK) | android.content.res.Configuration.UI_MODE_NIGHT_NO;
+                ctx = createConfigurationContext(c);
+            } catch (Throwable e) { MainActivity.trace("own screen: could not set the page width: " + e); }
+            w = new WebView(ctx); w.setBackgroundColor(0xFFFFFFFF);
             w.getSettings().setJavaScriptEnabled(true); w.getSettings().setDomStorageEnabled(true);
             w.getSettings().setUseWideViewPort(true); w.getSettings().setLoadWithOverviewMode(true); w.getSettings().setSupportZoom(true); w.getSettings().setBuiltInZoomControls(false);
             w.getSettings().setTextZoom(getSharedPreferences("desk", MODE_PRIVATE).getInt("ownZoom", 100));
             w.getSettings().setUserAgentString(w.getSettings().getUserAgentString().replace("Mobile ", "").replace("; wv", ""));   // the harness lays itself out for a desk, not a phone
             final String k = key;
             w.setWebViewClient(new android.webkit.WebViewClient() {
-                @Override public void onPageFinished(WebView v, String u) { if (k.equals(shownKey)) { state = "showing"; MainActivity.trace("own screen: loaded " + brief(u) + " in " + (System.currentTimeMillis() - shownAt) + " ms"); } }
+                @Override public void onPageCommitVisible(WebView v, String u) { fit(v); }
+                @Override public void onPageFinished(WebView v, String u) { fit(v); if (k.equals(shownKey)) { state = "showing"; MainActivity.trace("own screen: loaded " + brief(u) + " in " + (System.currentTimeMillis() - shownAt) + " ms"); } }
                 @Override public void onReceivedError(WebView v, android.webkit.WebResourceRequest rq, android.webkit.WebResourceError er) { if (rq.isForMainFrame()) { state = "failed: " + er.getDescription(); MainActivity.trace("own screen: FAILED to load " + brief(String.valueOf(rq.getUrl())) + ": " + er.getDescription()); } }
             });
             w.setWebChromeClient(new android.webkit.WebChromeClient());
@@ -127,6 +137,20 @@ public class ScreenActivity extends Activity {
         android.view.MotionEvent.PointerCoords pc = new android.view.MotionEvent.PointerCoords(); pc.x = x; pc.y = y; pc.pressure = buttons != 0 ? 1f : 0f; pc.size = 1f;
         if (wheel != 0) pc.setAxisValue(android.view.MotionEvent.AXIS_VSCROLL, wheel);
         return android.view.MotionEvent.obtain(downTime, time, action, 1, new android.view.MotionEvent.PointerProperties[] { pp }, new android.view.MotionEvent.PointerCoords[] { pc }, 0, buttons, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_MOUSE, 0);
+    }
+    /**
+     * How much fits: the page is told to lay itself out as wide as the Operator chose on the Display doctor (default 2240)
+     * and the screen shows that whole width. Chrome needed the display's density changed through the hold on the phone for
+     * this; here it is one line in the page (measured 2026-12-30: 3451 wide by default, far too small to read).
+     */
+    void fit(WebView v) {
+        final int want = getSharedPreferences("desk", MODE_PRIVATE).getInt("vw", 2240);
+        v.evaluateJavascript("(function(){var c='width=" + want + "';var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';(document.head||document.documentElement).appendChild(m);}if(m.getAttribute('content')!==c)m.setAttribute('content',c);})()", null);
+        // A harness shows its simple phone-style look to a browser it has never seen (the choice is kept per browser and per
+        // machine; seen 2026-12-30 on razvoj2016: a narrow column saying "No projects"). This screen is a desk: the full
+        // look is chosen once per machine, and the page loaded again with it.
+        v.evaluateJavascript("(function(){try{if(/\\/(studio|remote)/.test(location.pathname)&&localStorage.getItem('claudeweb_ui_mode')!=='advanced'){localStorage.setItem('claudeweb_ui_mode','advanced');return 'reload';}}catch(e){}return '';})()",
+            r -> { if (r != null && r.contains("reload")) { MainActivity.trace("own screen: full look chosen for " + brief(v.getUrl()) + ", loading it again"); v.reload(); } });
     }
     static String brief(String u) { return u == null ? "" : u.replaceAll("pin=\\d+", "pin=***").replaceAll("^https?://", ""); }
 }
