@@ -379,8 +379,7 @@ final class Tv {
             List<String[]> vw = new ArrayList<>();
             org.json.JSONArray ps = new org.json.JSONObject(a.body(base + "/api/settings/view-presets", base)).optJSONArray("presets");
             for (int i = 0; ps != null && i < ps.length(); i++) vw.add(new String[] { ps.getJSONObject(i).optString("id"), ps.getJSONObject(i).optString("name") });
-            // on the app's own screen the Management page's own tabs can be shown too, one at a time (they fit the narrow side pane better than a saved layout)
-            if (a.ownScreen()) for (String[] t : new String[][] { { "babysitter", "Babysitter" }, { "status", "Fleet status" }, { "kanban", "Kanban" }, { "tasks", "Tasks" }, { "arch", "Arch agent" }, { "events", "Events" }, { "ideas", "Ideas" }, { "graph", "Task graph" }, { "topology", "Topology" }, { "visualizations", "Visualizations" } }) vw.add(new String[] { "tab:" + t[0], "▸ " + t[1] });
+            // (the Management page's own tabs are added by applyViews, depending on what the purple side is surfing for)
             // which agents the Babysitter shows with work on the board, and which carry a recurring task (the same sources its tab reads)
             final java.util.Set<String> wk = new java.util.HashSet<>(), rc = new java.util.HashSet<>();
             final java.util.Map<String, List<String>> cd = new java.util.HashMap<>(), rt = new java.util.HashMap<>(); final java.util.Map<String, String> st8 = new java.util.HashMap<>();
@@ -415,7 +414,7 @@ final class Tv {
             final int c = cur; screenOn = locate(base); android.util.Log.i("GlassesDesk", "tv: the screen is on " + screenOn);
             a.ui.post(() -> {
                 final String[] was = c >= 0 ? ag.get(c) : ai >= 0 && ai < agents.size() ? agents.get(ai) : null;
-                allAgents.clear(); allAgents.addAll(ag); working.clear(); working.addAll(wk); recurring.clear(); recurring.addAll(rc); cards.clear(); cards.putAll(cd); recurTitles.clear(); recurTitles.putAll(rt); rowState.clear(); rowState.putAll(st8); views.clear(); views.addAll(vw); loadedAt = System.currentTimeMillis();
+                allAgents.clear(); allAgents.addAll(ag); working.clear(); working.addAll(wk); recurring.clear(); recurring.addAll(rc); cards.clear(); cards.putAll(cd); recurTitles.clear(); recurTitles.putAll(rt); rowState.clear(); rowState.putAll(st8); presets.clear(); presets.addAll(vw); applyViews(); loadedAt = System.currentTimeMillis();
                 applyMode(was); ensureRows();   // the mode is known only now (after an app start it was not when the tab was shown): the rows page is built here
                 if (allAgents.isEmpty()) agentLbl.setText("no agents (is the app signed in? Doctor → Harness → Fix)");
                 viewLbl.setText(views.isEmpty() ? "no saved dashboard views" : vi >= 0 ? "⌃\n" + views.get(vi)[1] + "\n⌄" : "⌃\ndashboard views (" + views.size() + ")\n⌄");
@@ -425,6 +424,23 @@ final class Tv {
     // ---- swipe first, open later: a swipe only moves the choice and names it in the middle of the glasses; after two
     // quiet seconds that one is opened. Seven swipes and a pause land on the seventh; the six in between are never loaded.
     static final int IDLE_MS = 30000;   // left alone this long, the list closes and nothing is opened (there is no timer that opens)
+    /** The saved dashboard layouts (several panels each: made for the whole screen). */
+    final List<String[]> presets = new ArrayList<>();
+    /** The Management page's own tabs, one at a time. */
+    static final String[][] DASH_TABS = { { "babysitter", "Babysitter" }, { "status", "Fleet status" }, { "kanban", "Kanban" }, { "tasks", "Tasks" }, { "arch", "Arch agent" }, { "events", "Events" }, { "ideas", "Ideas" }, { "graph", "Task graph" }, { "topology", "Topology" }, { "visualizations", "Visualizations" } };
+    /**
+     * What the purple side surfs. Beside the agent (the split) there is room for ONE tab, so only the single tabs are
+     * offered there; on the whole screen it is the saved layouts, and on the app's own screen the single tabs after them.
+     */
+    void applyViews() {
+        final String[] was = vi >= 0 && vi < views.size() ? views.get(vi) : null;
+        views.clear();
+        final boolean own = a.ownScreen(), beside = own && a.ownSplit();
+        if (!beside) views.addAll(presets);
+        if (own) for (String[] t : DASH_TABS) views.add(new String[] { "tab:" + t[0], beside ? t[1] : "▸ " + t[1] });
+        vi = -1; if (was != null) for (int i = 0; i < views.size(); i++) if (views.get(i)[0].equals(was[0])) vi = i;
+        if (viewLbl != null) viewLbl.setText(views.isEmpty() ? "no saved dashboard views" : vi >= 0 ? "⌃\n" + views.get(vi)[1] + "\n⌄" : "⌃\n" + (beside ? "beside the agent" : "dashboard views") + " (" + views.size() + ")\n⌄");
+    }
     boolean pending, pendAgents; int pendFrom;
     /** What the glasses show was picked on the purple side (a dashboard view): the message box and the talk button then write to the arch agent. */
     volatile boolean archTarget;

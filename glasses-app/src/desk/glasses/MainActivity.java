@@ -720,12 +720,14 @@ public class MainActivity extends Activity {
         prefs.edit().putBoolean("ownSplit", on).apply(); trace("own screen: split " + (on ? "ON" : "off"));
         if (on) { String url = prefs.getString("ownSideUrl", ""); if (url.isEmpty()) { url = viewUrl("tab:babysitter"); prefs.edit().putString("ownSideUrl", url).putString("ownSideName", "Babysitter").apply(); } if (ownStart()) ScreenActivity.requestSide(url); }
         else ScreenActivity.requestSide("");
+        if (tv != null) ui.post(() -> { if (tv.pending && !tv.pendAgents) tv.cancel(); tv.applyViews(); });   // the purple side's list follows: single tabs beside the agent, layouts on the whole screen
         if (state != null) state.button();
     }
     /** Switches between Chrome and the app's own screen in the glasses. */
     void setOwnScreen(boolean on) {
         prefs.edit().putBoolean("ownScreen", on).apply(); trace("own screen: " + (on ? "switched ON (trial)" : "switched off, back to Chrome"));
         if (on) work.execute(() -> { String e = ownOpenAgent("self", REPO, "Claude Web (this app)"); if (e != null) deskNote(e); });
+        if (tv != null) ui.post(() -> tv.applyViews());
         else { final ScreenActivity s = ScreenActivity.on; if (s != null) s.runOnUiThread(s::finish); }
         if (state != null) state.button();
     }
