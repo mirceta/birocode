@@ -183,6 +183,8 @@ public class MainActivity extends Activity {
         chat = new android.webkit.WebView(this); chat.setBackgroundColor(BG);
         chat.getSettings().setJavaScriptEnabled(true); chat.getSettings().setDomStorageEnabled(true);
         chat.setWebViewClient(new android.webkit.WebViewClient());
+        // loaded in the background as soon as the app starts, so the tab shows the chat the moment it is opened
+        ui.postDelayed(() -> { try { final String cb = addr(); if (chatLoaded == null && signedIn(cb)) { chatLoaded = cb + "/remote?chat=" + REPO; chat.loadUrl(chatLoaded); trace("claude tab: chat page loading in the background"); } } catch (Throwable ignored) { } }, 1500);
         chat.addJavascriptInterface(new Bridge(), "GlassesDesk");   // its Dictate button
         tabChat = button("Claude", 0xFF24303D, v -> tab(7));
         ui.postDelayed(() -> doExtra(getIntent()), 1500);

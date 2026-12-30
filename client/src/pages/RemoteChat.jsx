@@ -1,7 +1,12 @@
 // The phone's chat with ONE repo agent and nothing else (`/remote?chat=<repoId>`): the conversation, a box to write
 // in, Dictate, Send, Stop. It is the Android app's Claude tab (Glasses Desk); everything else of the harness stays on
 // the big screen. Same sign-in and same API as the remote: /dock for the agent's session, /sessions/<id>/messages to
-// read, POST /chat to write (the run is detached on the server; the phone drops the stream and polls).
+// read, POST /chat to write (the run is detached on the server).
+//
+// What it shows FIRST is the turn that is running (or the last one that ran), read from the run's own event stream
+// (GET /chat/stream): the text as it is written, the step the agent is on, and when it was last heard from. The whole
+// conversation is NOT fetched unless asked for: a long one is hundreds of megabytes on the server and was re-read every
+// 3 s, which is why this page used to show an answer only when it was complete (seen 2026-12-30).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiPost } from '../api/client';
 import MessageBubble from '../components/chat/MessageBubble';
@@ -11,11 +16,38 @@ import '../components/chat/chat.css';
 const SHOWN = 40; // the latest messages; a long conversation is not rendered whole on a phone
 /** The harness appends its standing instructions to a prompt; on the phone only what was typed is shown. */
 const typed = (text) => String(text || '').split(/\n+--- standing instructions ---/)[0].trim();
+/** A tool call in plain words: what the agent is doing right now. */
+const VERB = { Read: 'reading', Bash: 'running', PowerShell: 'running', Edit: 'editing', Write: 'writing', Grep: 'searching', Glob: 'searching', Agent: 'delegating', WebFetch: 'reading the web', WebSearch: 'searching the web' };
+/** A long path says little on a phone: its last two parts do. */
+const brief = (summary) => { const t = String(summary || '').trim(); return /^[A-Za-z]:[\\/]|^\//.test(t) && !/\s/.test(t) ? t.split(/[\\/]/).filter(Boolean).slice(-2).join('/') : t.slice(0, 110); };
+export const stepLabel = (name, summary) => `${VERB[name] || String(name || 'working').replace(/^mcp__/, '').replace(/__/g, ' · ')}${summary ? `: ${brief(summary)}` : ''}`;
+const EMPTY_LIVE = { prompt: '', actor: null, text: '', step: '', steps: 0, done: false, error: '', lastAt: 0 };
+/** One event of the run's stream folded into what the page shows of the turn (pure). */
+export function foldLive(live, evt, now) {
+  const l = { ...live, lastAt: now };
+  switch (evt?.type) {
+    case 'user': return { ...EMPTY_LIVE, prompt: evt.text || '', actor: evt.actor || null, lastAt: now };
+    case 'token': l.text = live.text + (evt.text || ''); if (evt.text) l.step = ''; return l;
+    case 'thinking': l.step = 'thinking'; return l;
+    case 'tool':
+      if (evt.status === 'end') { l.step = ''; return l; }
+      if (evt.status === 'start') { l.steps = live.steps + 1; if (live.text && !/\n\n$/.test(live.text)) l.text = `${live.text}\n\n`; }
+      l.step = stepLabel(evt.name, evt.summary); return l;
+    case 'done': l.done = true; l.step = ''; return l;
+    case 'error': l.done = true; l.step = ''; l.error = evt.message || 'error'; return l;
+    default: return l;
+  }
+}
+const agoWords = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 3 ? 'just now' : s < 90 ? `${s} s ago` : s < 5400 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`; };
 
 export default function RemoteChat({ repoId, t }) {
   const [tab, setTab] = useState(null);
   const [name, setName] = useState('');
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessages] = useState([]);   // the earlier conversation: only after "Load earlier messages"
+  const [earlier, setEarlier] = useState('none');  // none | loading | loaded | failed
+  const [live, setLive] = useState(EMPTY_LIVE);
+  const [, setTick] = useState(0);
+  const liveRef = useRef(EMPTY_LIVE); const seqRef = useRef(0); const resetRef = useRef(false);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState('');
@@ -25,18 +57,55 @@ export default function RemoteChat({ repoId, t }) {
   const tabRef = useRef(null); tabRef.current = tab;
 
   useEffect(() => { apiGet('/repos').then((r) => setName((Array.isArray(r) ? r : []).find((x) => x.id === repoId)?.name || '')).catch(() => {}); }, [repoId]);
+  // light and often: is the agent running, and which conversation is its main one
   const poll = useCallback(async () => {
-    try {
-      const dock = await apiGet('/dock');
-      const mine = dockTabFor(dock, repoId);
-      setTab(mine);
-      if (!mine?.sessionId) { setMessages([]); return; }
-      const list = await apiGet(`/sessions/${encodeURIComponent(mine.sessionId)}/messages`, { repoId });
-      setMessages((Array.isArray(list) ? list : []).filter((m) => (m.text || '').trim()).slice(-SHOWN));
-    } catch (e) { if (e?.status === 401) setNotice(t('remote.sessionLost')); }
+    try { setTab(dockTabFor(await apiGet('/dock'), repoId)); }
+    catch (e) { if (e?.status === 401) setNotice(t('remote.sessionLost')); }
   }, [repoId, t]);
-  useEffect(() => { poll(); const id = setInterval(poll, 3000); return () => clearInterval(id); }, [poll]);
-  useEffect(() => { const el = boxRef.current; if (el && stick.current) el.scrollTop = el.scrollHeight; }, [messages]);
+  useEffect(() => { poll(); const id = setInterval(poll, 2500); return () => clearInterval(id); }, [poll]);
+  // once a second: the "heard from" line counts on, and a reader who is at the end stays at the end (the page is
+  // loaded while its tab is still hidden, where nothing has a height yet, so one scroll at load is not enough)
+  useEffect(() => { const id = setInterval(() => { setTick((n) => n + 1); const el = boxRef.current; if (el && stick.current) el.scrollTop = el.scrollHeight; }, 1000); return () => clearInterval(id); }, []);
+  // heavy and only on request: the conversation before this turn
+  const loadEarlier = useCallback(async () => {
+    const sid = tabRef.current?.sessionId; if (!sid) return;
+    setEarlier('loading');
+    try {
+      const list = await apiGet(`/sessions/${encodeURIComponent(sid)}/messages`, { repoId });
+      setMessages((Array.isArray(list) ? list : []).filter((m) => (m.text || '').trim()).slice(-SHOWN)); setEarlier('loaded');
+    } catch { setEarlier('failed'); }
+  }, [repoId]);
+  // the turn itself, live: the run's stream is replayed from its start and then followed; when it ends the page
+  // looks again every few seconds, so the next turn (started here, by a loop, or from another screen) appears by itself
+  useEffect(() => {
+    let stop = false; const ctl = new AbortController();
+    const apply = (evt) => {
+      if (evt.seq != null) { if (evt.seq <= seqRef.current) return; seqRef.current = evt.seq; }
+      liveRef.current = foldLive(liveRef.current, evt, Date.now()); setLive(liveRef.current);
+    };
+    const attach = async () => {
+      if (resetRef.current) { resetRef.current = false; seqRef.current = 0; }
+      const res = await fetch(`/api/chat/stream?lane=builder&after=${seqRef.current}`, { headers: { 'X-Repo-Id': repoId }, signal: ctl.signal });
+      if (res.status === 401) { setNotice(t('remote.sessionLost')); return; }
+      if (!res.ok || !res.body) return;
+      const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+      for (;;) {
+        const { done, value } = await reader.read(); if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let cut;
+        while ((cut = buf.indexOf('\n\n')) >= 0) {
+          const frame = buf.slice(0, cut); buf = buf.slice(cut + 2);
+          for (const line of frame.split('\n')) if (line.startsWith('data:')) { try { apply(JSON.parse(line.slice(5).trim())); } catch { /* a partial or foreign line */ } }
+        }
+      }
+    };
+    (async () => { while (!stop) { try { await attach(); } catch { /* offline for a moment */ } if (stop) break; await new Promise((r) => setTimeout(r, 2500)); } })();
+    return () => { stop = true; ctl.abort(); };
+  }, [repoId, t]);
+  // a new run numbers its events from 1 again: when the agent starts running after a finished turn, read from the start
+  const runningNow = tab?.status === 'running';
+  useEffect(() => { if (runningNow && liveRef.current.done) { resetRef.current = true; liveRef.current = EMPTY_LIVE; setLive(EMPTY_LIVE); } }, [runningNow]);
+  useEffect(() => { const el = boxRef.current; if (el && stick.current) el.scrollTop = el.scrollHeight; }, [messages, live.text, live.step, live.prompt]);
   const onScroll = (e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; };
 
   const canDictate = typeof window !== 'undefined' && !!(window.GlassesDesk?.dictate || window.SpeechRecognition || window.webkitSpeechRecognition);
@@ -68,6 +137,7 @@ export default function RemoteChat({ repoId, t }) {
       if (!res.ok) { const err = new Error(`HTTP ${res.status}`); err.status = res.status; throw err; }
       try { await res.body?.cancel(); } catch { /* already closed */ }
       setText(''); stick.current = true;
+      resetRef.current = true; liveRef.current = { ...EMPTY_LIVE, prompt: body, lastAt: Date.now() }; setLive(liveRef.current);   // the new turn: shown at once, then filled by its stream
       setTimeout(poll, 600);
     } catch (e) {
       setNotice(e?.status === 409 ? t('remote.busy') : e?.status === 401 ? t('remote.sessionLost') : t('remote.sendFailed'));
@@ -76,19 +146,31 @@ export default function RemoteChat({ repoId, t }) {
   const stop = async () => { try { await apiPost('/chat/stop?lane=builder', undefined, { repoId }); setNotice(t('remote.stopped')); } catch { setNotice(t('remote.cmdFailed')); } };
 
   const running = tab?.status === 'running';
+  const heard = live.lastAt ? agoWords(Date.now() - live.lastAt) : '';
+  const hasTurn = !!(live.prompt || live.text || live.step);
   return (
     <div className="rchat">
       <header className="rchat__head">
         <b>{name || t('remote.chat.agent')}</b>
         <span className={`remote__state${running ? ' is-running' : ''}`}>{running ? t('remote.running') : t('remote.idle')}</span>
       </header>
+      <div className={`rchat__live${running ? ' is-running' : ''}`} data-live>
+        {running
+          ? <><b>{live.step || t('remote.chat.writing')}</b><small>{live.steps > 0 ? `${t('remote.chat.steps').replace('{n}', live.steps)} · ` : ''}{heard ? t('remote.chat.heard').replace('{ago}', heard) : t('remote.chat.connecting')}</small></>
+          : <><b>{t('remote.chat.notWorking')}</b><small>{heard ? t('remote.chat.heard').replace('{ago}', heard) : ''}</small></>}
+      </div>
       <div className="rchat__list" ref={boxRef} onScroll={onScroll}>
         {!tab && <div className="remote__empty remote__empty--big">{t('remote.chat.noAgent')}</div>}
-        {tab && !messages.length && <div className="remote__empty remote__empty--big">{t('remote.chat.empty')}</div>}
-        {messages.map((m, i) => (
+        {tab && earlier !== 'loaded' && <button type="button" className="rchat__earlier" onClick={loadEarlier} disabled={earlier === 'loading'}>{earlier === 'loading' ? t('remote.chat.loadingEarlier') : earlier === 'failed' ? t('remote.chat.earlierFailed') : t('remote.chat.loadEarlier')}</button>}
+        {earlier === 'loaded' && messages.map((m, i) => (
           <MessageBubble key={`${i}-${(m.text || '').length}`} role={(m.role || '').toLowerCase() === 'user' ? 'user' : 'assistant'} text={(m.role || '').toLowerCase() === 'user' ? typed(m.text) : m.text} actor={m.actor} />
         ))}
-        {running && <div className="rchat__working">{t('remote.chat.working')}</div>}
+        {earlier === 'loaded' && hasTurn && <div className="rchat__sep">{t('remote.chat.thisTurn')}</div>}
+        {tab && !hasTurn && earlier !== 'loaded' && <div className="remote__empty remote__empty--big">{t('remote.chat.noTurn')}</div>}
+        {live.prompt && <MessageBubble role="user" text={typed(live.prompt)} actor={live.actor} />}
+        {live.text && <MessageBubble role="assistant" text={live.text} />}
+        {live.error && <div className="rchat__notice" role="status">{live.error}</div>}
+        {running && <div className="rchat__working">{live.step || t('remote.chat.working')}</div>}
       </div>
       {notice && <div className="rchat__notice" role="status">{notice}</div>}
       <div className="rchat__compose">
