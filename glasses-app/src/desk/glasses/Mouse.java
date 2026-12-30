@@ -40,10 +40,10 @@ final class Mouse {
 
     /** For the TV tab's mouse area (the Mouse tab is gone): hold for a drag, right click, and the touch-mode switch. */
     View controls() {
-        final android.widget.Button hold = a.button("Hold (drag)", 0xFF24303D, null), right = a.button("Right click", 0xFF24303D, v -> send("r " + pos())), tm = a.button("Touch mode: off", 0xFF24303D, null);
+        final android.widget.Button hold = a.button("Hold (drag)", 0xFF24303D, null), right = a.button("Right click", 0xFF24303D, v -> send("r " + pos())), tm = a.button("Touch: off", 0xFF24303D, null);
         hold.setOnClickListener(v -> { held = !held; send((held ? "d " : "u ") + pos()); hold.setText(held ? "Release" : "Hold (drag)"); hold.setBackground(a.box(held ? 0xFF8B3A3A : 0xFF24303D, 0, 12)); });
         // touch mode: taps instead of a pointer, the way that needs no hold on the phone (it is also what the app falls back to by itself)
-        tm.setOnClickListener(v -> { forceTouch = !forceTouch; touch = false; tm.setText(forceTouch ? "Touch mode: on" : "Touch mode: off"); tm.setBackground(a.box(forceTouch ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); io.execute(() -> { try { if (sock != null) sock.close(); } catch (Exception ignored) { } out = null; ensure(); }); });
+        tm.setOnClickListener(v -> { forceTouch = !forceTouch; touch = false; tm.setText(forceTouch ? "Touch: on" : "Touch: off"); tm.setBackground(a.box(forceTouch ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); io.execute(() -> { try { if (sock != null) sock.close(); } catch (Exception ignored) { } out = null; ensure(); }); });
         for (android.widget.Button b : new android.widget.Button[] { hold, right, tm }) { b.setTextSize(13); b.setPadding(a.dp(4), a.dp(7), a.dp(4), a.dp(7)); b.setMinHeight(0); b.setMinimumHeight(0); b.setMaxLines(1); }
         return a.row(hold, right, tm);
     }
