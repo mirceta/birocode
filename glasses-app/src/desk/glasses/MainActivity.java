@@ -657,6 +657,7 @@ public class MainActivity extends Activity {
         if ("app".equals(d)) { ownToggleApp(); return; }
         if ("understanding".equals(d)) { ownUnderstanding(); return; }
         if ("refreshapp".equals(d)) { ownRefreshApp(); return; }
+        if ("nextapp".equals(d)) { ownNextApp(); return; }
         if ("split on".equals(d) || "split off".equals(d)) { setOwnSplit("split on".equals(d)); return; }
         if (d != null && d.startsWith("view ")) { final String id = d.substring(5); work.execute(() -> ownOpenView(id, id)); return; }
         if ("trial on".equals(d) || "restore".equals(d)) { ScreenActivity.allowPhone = false; ownRestore(); return; }
@@ -767,9 +768,10 @@ public class MainActivity extends Activity {
     /** The local app the agent's page renders, on the whole screen of the glasses, and back to the normal view. */
     void ownToggleApp() {
         if (!ownScreen()) { if (tv != null) tv.note("That needs our own screen: State tab"); return; }
-        ScreenActivity.toggleApp(s -> { if (tv != null) { tv.note(s); tv.appBtn(); } });
+        ScreenActivity.nextView(s -> { if (tv != null) { tv.note(s); tv.appBtn(); } });
     }
     void ownUnderstanding() { if (!ownScreen()) { if (tv != null) tv.note("That needs our own screen: State tab"); return; } ScreenActivity.understanding(s -> { if (tv != null) { tv.note(s); tv.appBtn(); } }); }
+    void ownNextApp() { ScreenActivity.nextApp(s -> { if (tv != null) { tv.note(s); tv.appBtn(); } }); }
     void ownRefreshApp() { if (!ownScreen()) { if (tv != null) tv.note("That needs our own screen: State tab"); return; } ScreenActivity.refreshApp(s -> { if (tv != null) tv.note(s); }); }
     boolean ownSplit() { return prefs.getBoolean("ownSplit", false); }
     /** The address of a dashboard view: a saved preset (its id), or one tab of the Management page ("tab:<name>"). */

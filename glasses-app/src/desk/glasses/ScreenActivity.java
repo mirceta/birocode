@@ -100,6 +100,62 @@ public class ScreenActivity extends Activity {
             show("app", url, null); MainActivity.trace("own screen: local app on the whole screen: " + brief(url)); told.say("Local app on the whole screen");
         });
     }
+    // ---- how the agent's page is laid out: one button steps through it ----
+    // 0 normal (the page as the harness shows it) -> 1 the local app on the whole screen -> 2 chat 25 % beside the app 75 %
+    // -> 3 the chat alone -> 0. Kept per page (per machine). 2 and 3 are the page's own "chat in full view" with its two
+    // columns given other shares by a style sheet put into the page; nothing of the harness is changed.
+    final Map<String, Integer> viewMode = new java.util.HashMap<>();
+    static final String[] MODE_NAME = { "Normal view", "Local app on the whole screen", "Chat 25 % | app 75 %", "Chat only" };
+    int modeNow() { if (appFull) return 1; final Integer m = viewMode.get(shownKey); return m == null ? 0 : m; }
+    static String layoutJs(String mode) {
+        return "(function(mode){var st=document.getElementById('gd-mode');if(!st){st=document.createElement('style');st.id='gd-mode';document.head.appendChild(st);}"
+            + "var f=" + FRAME + ";var m=f&&/\\/api\\/localview\\/([^\\/]+)\\/app\\//.exec(f.src||'');if(m)window.__gdAgent=m[1];var agent=window.__gdAgent||null;"
+            + "function lay(x){window.dispatchEvent(new CustomEvent('claudeweb:remote-layout',{detail:{mode:x,agent:agent}}));}"
+            + "if(mode==='normal'){st.textContent='';lay('normal');if(window.__gdWasSplit)setTimeout(function(){var b=document.querySelector('.phone__split');if(b&&b.getAttribute('aria-pressed')!=='true')b.click();},350);return agent?'ok':'noagent';}"
+            + "if(window.__gdWasSplit===undefined||!st.textContent)window.__gdWasSplit=!!document.querySelector('.phone__screen--split');"
+            + "lay('sofa');"
+            + "st.textContent=mode==='split'?'.phone__screen--split>.phone__main{flex:1 1 25%!important}.phone__screen--split>.phone__side{flex:1 1 75%!important}'"
+            + ":'.phone__screen>.phone__side,.phone__screen>[class*=divider]{display:none!important}.phone__screen>.phone__main{flex:1 1 100%!important}';"
+            + "return agent?'ok':'noagent';})('" + mode + "')";
+    }
+    /** The button on the TV tab: the next layout. */
+    static void nextView(Told told) { final ScreenActivity s = on; if (s == null) { told.say("Our own screen is not on the glasses"); return; } s.runOnUiThread(() -> s.nextViewNow(told)); }
+    void nextViewNow(Told told) {
+        final int m = modeNow();
+        if (m == 0) {                                                    // -> the app on the whole screen (when the page shows one)
+            toggleAppNow(x -> { if (appFull) { told.say(MODE_NAME[1]); return; } viewMode.put(shownKey, 3); apply(shownKey, "chat", told, MODE_NAME[3] + " (this page shows no local app)"); });
+            return;
+        }
+        if (m == 1) {                                                    // -> back onto the agent's page, chat beside the app
+            toggleAppNow(x -> { viewMode.put(shownKey, 2); apply(shownKey, "split", told, MODE_NAME[2]); });
+            return;
+        }
+        if (m == 2) { viewMode.put(shownKey, 3); apply(shownKey, "chat", told, MODE_NAME[3]); return; }
+        viewMode.put(shownKey, 0); apply(shownKey, "normal", told, MODE_NAME[0]);
+    }
+    void apply(String key, String mode, Told told, String say) {
+        final WebView w = pages.get(key); if (w == null) { told.say("No page is showing"); return; }
+        w.evaluateJavascript(layoutJs(mode), r -> { MainActivity.trace("own screen: layout " + mode + " on " + key + " -> " + r); told.say(r != null && r.contains("noagent") && !"normal".equals(mode) ? say + " (the page did not say which agent it shows: open an app on it once)" : say); });
+    }
+    /** The next of the agent's local apps: its own buttons for them are pressed in turn (or, where they are hidden, the page is asked by name). */
+    static void nextApp(Told told) { final ScreenActivity s = on; if (s == null) { told.say("Our own screen is not on the glasses"); return; } s.runOnUiThread(() -> {
+        final String k = s.appFull ? (s.pages.containsKey(s.beforeApp) ? s.beforeApp : "self") : s.shownKey; final WebView w = s.pages.get(k); if (w == null) { told.say("No agent's page is loaded"); return; }
+        w.evaluateJavascript("(function(){function nm(b){return (b.getAttribute('aria-label')||b.innerText||'').replace(/^[^A-Za-z0-9]+/,'').replace(/\\s*:\\d+\\s*$/,'').trim();}"
+            + "var tabs=[].slice.call(document.querySelectorAll('.phone__apps [role=tab],.phone__rail-btn[role=tab]')).filter(function(b){return b.offsetParent!==null;});"
+            + "if(tabs.length){window.__gdApps=tabs.map(nm);var i=tabs.findIndex(function(b){return b.getAttribute('aria-selected')==='true';});var n=tabs[(i+1)%tabs.length];window.__gdAppIdx=(i+1)%tabs.length;n.click();return nm(n);}"
+            + "var a=window.__gdApps||[];if(!a.length)return '';window.__gdAppIdx=((window.__gdAppIdx||0)+1)%a.length;"
+            + "window.dispatchEvent(new CustomEvent('claudeweb:remote-push-app',{detail:{app:a[window.__gdAppIdx],agent:window.__gdAgent||null}}));return a[window.__gdAppIdx];})()", r -> {
+            String name = ""; try { Object o = new org.json.JSONTokener(r == null ? "\"\"" : r).nextValue(); if (o instanceof String) name = (String) o; } catch (Throwable ignored) { }
+            if (name.isEmpty()) { MainActivity.trace("own screen: the page offers no local apps"); told.say("This agent's page offers no local apps (go to the normal view once)"); return; }
+            final String nm = name; MainActivity.trace("own screen: local app -> " + nm);
+            if (!s.appFull) { told.say("Local app: " + nm); return; }
+            w.postDelayed(() -> w.evaluateJavascript("(function(){var f=" + FRAME + ";return f?f.src:'';})()", u -> {
+                String url = ""; try { Object o = new org.json.JSONTokener(u == null ? "\"\"" : u).nextValue(); if (o instanceof String) url = (String) o; } catch (Throwable ignored) { }
+                if (!url.isEmpty()) { s.appFull = true; s.show("app", url, null); }
+                told.say("Local app: " + nm);
+            }), 1200);
+        });
+    }); }
     static final String FRAME = "(function(){var best=null,a=0;document.querySelectorAll('iframe').forEach(function(f){var r=f.getBoundingClientRect(),s=f.src||'';if(s&&r.width>80&&r.height>80&&r.width*r.height>a){a=r.width*r.height;best=f;}});return best;})()";
     /** Loads the local app again: the one on the whole screen, or the one the agent's page renders. */
     static void refreshApp(Told told) { final ScreenActivity s = on; if (s == null) { told.say("Our own screen is not on the glasses"); return; } s.runOnUiThread(() -> {

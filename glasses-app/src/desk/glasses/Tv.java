@@ -59,10 +59,11 @@ final class Tv {
         // the local app the agent's page renders (its Understanding app, a preview): on the whole screen of the glasses, and back
         appFullBtn = a.button("⛶ App full screen", 0xFF1F4F7D, v -> a.ownToggleApp());
         // and beside it: the agent's Understanding app, and the local app loaded again (after the agent rewrote it)
-        final android.widget.Button und = a.button("💡 Understanding", 0xFF6E40C9, v -> a.ownUnderstanding()), again = a.button("⟳ Refresh app", 0xFF24303D, v -> a.ownRefreshApp());
-        for (android.widget.Button b : new android.widget.Button[] { home, appFullBtn, und, again }) { b.setPadding(a.dp(3), a.dp(2), a.dp(3), a.dp(2)); b.setMaxLines(2); b.setAutoSizeTextTypeUniformWithConfiguration(9, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP); }
+        final android.widget.Button und = a.button("💡 Understanding", 0xFF6E40C9, v -> a.ownUnderstanding()), again = a.button("⟳ Refresh app", 0xFF24303D, v -> a.ownRefreshApp()), nextApp = a.button("⇄ Next app", 0xFF24303D, v -> a.ownNextApp());
+        for (android.widget.Button b : new android.widget.Button[] { home, appFullBtn, und, again, nextApp }) { b.setPadding(a.dp(3), a.dp(2), a.dp(3), a.dp(2)); b.setMaxLines(2); b.setAutoSizeTextTypeUniformWithConfiguration(9, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP); }
         LinearLayout.LayoutParams f1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3); f1.setMargins(0, 0, a.dp(6), 0); two.addView(appFullBtn, f1);
         LinearLayout.LayoutParams f2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3); f2.setMargins(0, 0, a.dp(6), 0); two.addView(und, f2);
+        LinearLayout.LayoutParams f3 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2); f3.setMargins(0, 0, a.dp(6), 0); two.addView(nextApp, f3);
         two.addView(again, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2));
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(52)); hl.setMargins(a.dp(3), a.dp(6), a.dp(3), 0); root.addView(two, hl);
         // where the app's swipe bar sits on the other tabs: on this one, write to the agent that is showing. Dictate or type, then Send.
@@ -600,7 +601,7 @@ final class Tv {
         MainActivity.trace("tv: the screen did not come home within 20 s");
     }
     android.widget.Button pcBtn, appFullBtn;
-    void appBtn() { a.ui.post(() -> { if (appFullBtn != null) { final ScreenActivity sc = ScreenActivity.on; final boolean full = sc != null && sc.appFull; appFullBtn.setText(full ? "⤺ Normal view" : "⛶ App full screen"); appFullBtn.setBackground(a.box(full ? 0xFF238636 : 0xFF1F4F7D, 0, 12)); } }); }
+    void appBtn() { a.ui.post(() -> { if (appFullBtn != null) { final ScreenActivity sc = ScreenActivity.on; final int m = sc == null ? 0 : sc.modeNow(); appFullBtn.setText(m == 0 ? "⛶ App full screen" : m == 1 ? "◫ Chat 25 | App 75" : m == 2 ? "💬 Chat only" : "⤺ Normal view"); appFullBtn.setBackground(a.box(m == 0 ? 0xFF1F4F7D : 0xFF238636, 0, 12)); } }); }
     void desktopBtn() { if (a.pc != null) a.pc.button(); if (a.state != null) a.state.button(); a.ui.post(() -> { if (pcBtn != null) { pcBtn.setText(a.desktopShowing ? "⬅ Harness" : "🖥 PC"); pcBtn.setBackground(a.box(a.desktopShowing ? 0xFF238636 : 0xFF1F4F7D, 0, 12)); } }); }
     /** A short word to the user, where the eye already is on this tab: the message box's hint. */
     void note(String s) { a.ui.post(() -> { if (box != null) box.setHint(s); }); }
