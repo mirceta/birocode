@@ -608,7 +608,7 @@ final class Tv {
             android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(Math.round(d.getMode().getPhysicalWidth() * 0.9f), Math.round(d.getMode().getPhysicalHeight() * 0.74f), type,
                 android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | android.view.WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, android.graphics.PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.CENTER;
-            bww = (android.view.WindowManager) c.getSystemService(android.content.Context.WINDOW_SERVICE); bww.addView(bw, lp); bwDisplay = id; pageMode = mode; pageRows.clear();
+            bww = (android.view.WindowManager) c.getSystemService(android.content.Context.WINDOW_SERVICE); bww.addView(bw, lp); bwDisplay = id; pageMode = mode; pageRows.clear(); lastRowCount = -1;
             rowsBuiltAt = System.currentTimeMillis(); rowsReadAt = 0; rowsWhy = "loading"; MainActivity.trace("tv rows: list page being loaded for " + MODES[mode] + " on display " + id);
             bw.loadUrl(a.addr() + "/api/localview/" + MainActivity.REPO + "/app/events-feed/manage/index.html?tab=babysitter&banner=" + (mode == 1 ? "working" : "recurring"));
             a.ui.removeCallbacks(readRows); a.ui.postDelayed(readRows, 2500);
@@ -616,6 +616,7 @@ final class Tv {
     }
     void dropRows() { final android.webkit.WebView v = bw; final android.view.WindowManager w = bww; bw = null; pageRows.clear(); a.ui.removeCallbacks(readRows); if (v != null && w != null) try { w.removeView(v); v.destroy(); } catch (Exception ignored) { } }
     /** Asks the page which rows it shows (and again from time to time: the Babysitter's list moves). */
+    int lastRowCount = -1; boolean soon;
     final Runnable readRows = new Runnable() { public void run() {
         final android.webkit.WebView v = bw; if (v == null) return; final int forMode = pageMode;
         v.evaluateJavascript("window.__bannerKeys ? window.__bannerKeys() : ''", r -> {
@@ -629,19 +630,28 @@ final class Tv {
                         rows.add(new String[] { repo, known != null ? known[1] : x.optString("name", repo) + ("self".equals(src) ? "" : "  @ " + x.optString("machine", src)), known != null ? known[2] : "", src, known != null ? known[4] : "", x.optString("key") });
                     }
                     boolean changed = rows.size() != pageRows.size(); for (int i = 0; !changed && i < rows.size(); i++) changed = !rows.get(i)[5].equals(pageRows.get(i)[5]);
-                    if (changed && !(pending && !pendAgents)) {
+                    // The page fills up in steps (this harness's rows first, the other machines' a moment later): a list is taken
+                    // only when two readings in a row agree (seen 2026-12-30: 7 rows, then 24 twenty seconds later).
+                    final boolean settled = rows.size() == lastRowCount; lastRowCount = rows.size(); soon = !settled;
+                    // And never under an open choice: the entry under the finger does not move. One exception: the choice was opened
+                    // on the plain list (the rows were not there yet) and the picked agent is one of the rows: the rows take over.
+                    final String[] pick = ai >= 0 && ai < agents.size() ? agents.get(ai) : null; boolean pickIn = false;
+                    if (pick != null) for (String[] x : rows) if (x[0].equals(pick[0]) && x[3].equals(pick[3])) pickIn = true;
+                    final boolean plain = agents.isEmpty() || agents.get(0).length <= 5, hold = pending && !(pendAgents && plain && pickIn);
+                    if (changed && settled && hold) { soon = true; rowsWhy = "a new list is ready; it waits until the open choice is closed"; }
+                    if (changed && settled && !hold) {
                         final String[] was = ai >= 0 && ai < agents.size() ? agents.get(ai) : null, from = pending && pendFrom >= 0 && pendFrom < agents.size() ? agents.get(pendFrom) : null;
                         pageRows.clear(); pageRows.addAll(rows); applyMode(was); MainActivity.trace("tv rows: " + rows.size() + " for mode " + forMode);
                         if (pending) {   // a choice is waiting (it no longer ends by itself): the list under it becomes the page's rows now, and the page takes over from the large letters
                             pendFrom = -1; if (from != null) for (int i = 0; i < agents.size(); i++) if (agents.get(i)[0].equals(from[0]) && agents.get(i)[3].equals(from[3])) pendFrom = i;
-                            if (ai >= 0 && agents.get(ai).length > 5) showRows(agents.get(ai)[5]); else cancel();
+                            if (ai >= 0 && agents.get(ai).length > 5) { showRows(agents.get(ai)[5]); rowsPicked = agents.get(ai)[1]; lastBanner = "rows"; MainActivity.trace("tv banner: the rows arrived and took over from the big letters"); }
                         }
                     }
-                    misses = 0; rowsReadAt = System.currentTimeMillis(); rowsWhy = "ok";
+                    misses = 0; rowsReadAt = System.currentTimeMillis(); if (!soon) rowsWhy = "ok"; else if (!settled) rowsWhy = "the list is still filling up (" + rows.size() + " rows so far)";
                 } else if (js.isEmpty() && forMode == pageMode && bw == v) rowsWhy = "loading: the page has not answered yet, " + (System.currentTimeMillis() - rowsBuiltAt) / 1000 + " s after it was opened";
                 if (js.isEmpty() && forMode == pageMode && bw == v && ++misses >= 6) { misses = 0; android.util.Log.w("GlassesDesk", "tv rows: the page did not come up, loading it again"); v.reload(); }   // 15 s without the page: it failed to load
             } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv rows read", e); }
-            a.ui.postDelayed(this, pageRows.isEmpty() ? 2500 : 20000);
+            a.ui.postDelayed(this, pageRows.isEmpty() || soon ? 2500 : 20000);
         });
     } };
     void showRows(String key) { final android.webkit.WebView v = bw; if (v == null) return; rowsOnScreen = true; hideText(); v.evaluateJavascript("window.__bannerSelect && window.__bannerSelect(" + org.json.JSONObject.quote(key) + ")", null); v.setAlpha(1f); }
