@@ -448,7 +448,7 @@ final class Tv {
         int i = cur < 0 ? (dir >= 0 ? 0 : list.size() - 1) : ((cur + dir) % list.size() + list.size()) % list.size();
         if (isAgents) ai = i; else vi = i;
         final String[] it = list.get(i);
-        (isAgents ? agentLbl : viewLbl).setText("⌃\n" + it[1] + "\n⌄"); box.setHint(isAgents ? "Message " + it[1] + "…" : ARCH_HINT);
+        (isAgents ? agentLbl : viewLbl).setText("⌃\n" + it[1] + "\n⌄"); box.setHint(isAgents ? "Message " + it[1] + "…" : a.ownScreen() && a.ownSplit() ? "Message " + who() + "…" : ARCH_HINT);
         final String why = isAgents ? noRows(it) : "";
         if (isAgents && mode > 0 && why.isEmpty()) { showRows(it[5]); rowsPicked = it[1]; if (!"rows".equals(lastBanner)) MainActivity.trace("tv banner: the Babysitter rows (" + pageRows.size() + ")"); lastBanner = "rows"; }
         else {
