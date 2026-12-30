@@ -202,8 +202,8 @@ public final class Phone {
         // Chrome brings its old tabs back and may leave another one in front (seen 27 Dec: the dashboard), and the sign-in
         // cookie is not sent on a page opened from outside Chrome: so the address is typed into the tab that is in front
         sh("input -d " + id + " keycombination 113 40; sleep 1; input -d " + id + " text '" + studio(base) + "'; sleep 1; input -d " + id + " keyevent 66; sleep 4");
-        log.line("ok", "The harness (agents) is open on the glasses, listening to the Remote tab");
-        log.line("info", "Done. On the glasses: red button once switches Anchor (stays in place) / Follow (moves with your head). Drive it from the Remote tab.");
+        log.line("ok", "The harness (agents) is open on the glasses, listening to this app");
+        log.line("info", "Done. On the glasses: red button once switches Anchor (stays in place) / Follow (moves with your head). Drive it from the TV tab.");
         return true;
     }
 

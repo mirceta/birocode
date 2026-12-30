@@ -72,7 +72,7 @@ final class State {
         a.work.execute(() -> {
             final String base = a.addr(); final List<String[]> rows = new ArrayList<>(); String head; int col;
             try {
-                if (!a.signedIn(base)) { head = "This app is not signed in to the harness: Harness tab → Fix"; col = MainActivity.BAD; }
+                if (!a.signedIn(base)) { head = "This app is not signed in to the harness: Doctor → Harness → Fix"; col = MainActivity.BAD; }
                 else {
                     // 1. pages that call themselves "glasses": at home first, then on every other machine that answers
                     List<Page> found = new ArrayList<>(pages(base, "self", "home PC"));
@@ -115,6 +115,18 @@ final class State {
                     rows.add(new String[] { "mut", "next message goes to: " + (a.desktopShowing ? "the PC (typed there)" : a.tv != null && a.tv.archTarget ? "the arch agent" : a.tv != null ? a.tv.who() : "?") });
                 }
             } catch (Throwable e) { head = "The harness could not be read: " + e.getClass().getSimpleName(); col = MainActivity.BAD; }
+            // the list laid over the glasses while surfing
+            if (a.tv != null) {
+                final Tv tv = a.tv; rows.add(new String[] { "h", "SURFING LIST (" + Tv.MODES[Math.max(0, tv.mode)].toUpperCase() + ")" });
+                if (tv.mode <= 0) rows.add(new String[] { "ok", "All agents mode: the big name is shown, no list page is used" });
+                else {
+                    boolean have = tv.bw != null && !tv.pageRows.isEmpty();
+                    rows.add(new String[] { tv.bw != null ? "ok" : "bad", tv.bw != null ? "list page loaded " + ago((System.currentTimeMillis() - tv.rowsBuiltAt) / 1000) : "no list page: " + tv.rowsWhy });
+                    rows.add(new String[] { have ? "ok" : "bad", have ? tv.pageRows.size() + " rows, last read " + ago(tv.rowsReadAt == 0 ? 0 : (System.currentTimeMillis() - tv.rowsReadAt) / 1000) : "no rows yet: " + tv.rowsWhy });
+                }
+                rows.add(new String[] { "mut", "on the glasses right now: " + (tv.rowsOnScreen ? "the list, picked row: " + tv.rowsPicked : tv.pending ? "the big letters" : "nothing (no choice open)") });
+                rows.add(new String[] { tv.lastBanner.startsWith("letters") ? "amb" : "mut", "last shown while surfing: " + tv.lastBanner });
+            }
             // 4. the app's own diary
             rows.add(new String[] { "h", "LAST SWITCHES (THIS APP'S DIARY)" });
             for (String l : tail(8)) rows.add(new String[] { l.contains("NOT sent") || l.contains("did not") ? "bad" : "mut", l });
@@ -149,7 +161,7 @@ final class State {
         a.work.execute(() -> {
             final String base = a.addr();
             try {
-                if (!a.signedIn(base)) { step("bad", "Not signed in to the harness: Harness tab → Fix, then reset again"); return; }
+                if (!a.signedIn(base)) { step("bad", "Not signed in to the harness: Doctor → Harness → Fix, then reset again"); return; }
                 // 2. the waiting orders are thrown away: at home, and on every machine that can do it
                 int code = a.post(base + "/api/remote/reset", base, "{}");
                 if (code == 200) step("ok", "The home PC's list of waiting orders is empty");
@@ -173,7 +185,7 @@ final class State {
                     Phone.pause(2000);
                 }
                 if (live.size() == 1) step("ok", "Exactly one page is listening, at home: reset complete");
-                else if (live.isEmpty()) step("bad", "No page reported in at home within 45 s. Look at the glasses (a sign-in box?), then Harness tab → Fix.");
+                else if (live.isEmpty()) step("bad", "No page reported in at home within 45 s. Look at the glasses (a sign-in box?), then Doctor → Harness → Fix.");
                 else step("bad", live.size() + " pages are listening at home. Reset once more.");
             } finally { resetting = false; a.ui.post(this::refresh); }
         });

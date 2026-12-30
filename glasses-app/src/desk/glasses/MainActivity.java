@@ -123,7 +123,7 @@ public class MainActivity extends Activity {
         for (Button tb : new Button[] { tabRemote, tabMouse, tabOne, tabGlasses, tabAway, tabHarness, tabDisplay }) { tb.setTextSize(12); tb.setPadding(dp(2), dp(12), dp(2), dp(12)); }
         LinearLayout one = new LinearLayout(this); one.setOrientation(LinearLayout.VERTICAL); one.setPadding(dp(14), dp(6), dp(14), dp(30)); one.setBackgroundColor(BG);
         one.addView(text("Screens", 26, TX, true));
-        one.addView(text("The harness on one big screen, held by the glasses themselves. No pocket-xr. Drive it from the Remote tab.", 14, MUT, false));
+        one.addView(text("The harness on one big screen, held by the glasses themselves. No pocket-xr. Drive it from the TV tab.", 14, MUT, false));
         LinearLayout o1 = card("SHOW IT");
         o1.addView(row(button("▶  Show the harness on one screen", 0xFF238636, v -> { log = oneLog; withPin(pin -> worker("onescreen", addr(), pin)); })));
         oneLog = new LinearLayout(this); oneLog.setOrientation(LinearLayout.VERTICAL); o1.addView(oneLog); add(one, o1);
@@ -191,15 +191,21 @@ public class MainActivity extends Activity {
         tv = new Tv(this); tvView = tv.build(); tabTv = button("TV", 0xFF24303D, v -> tab(8));
         pc = new Pc(this); pcView = pc.build(); tabPc = button("PC", 0xFF24303D, v -> tab(9));
         state = new State(this); stateView = state.build(); tabState = button("State", 0xFF24303D, v -> tab(10));
-        // one row of seven, thin: the room belongs to the content in the middle. The label shrinks to fit its button.
-        for (Button tb : new Button[] { tabRemote, tabTv, tabState, tabPc, tabMouse, tabChat, tabHarness, tabDisplay, tabOne, tabAway }) {
+        surf = new Surf(this); surfView = surf.build(); tabSurf = button("Surfing", 0xFF24303D, v -> tab(12));
+        tabDoctor = button("Doctor", 0xFF24303D, v -> tab(prefs.getInt("doctor", 5)));
+        ui.postDelayed(() -> { if (tv != null) tv.ensureRows(); }, 3000);   // the surfing list is made ready at start, whichever tab is open
+        // Five tabs, one job each. The checks and repairs are the Doctor's, as sub-tabs in a second row that only shows there.
+        // (The Remote and the Mouse tab are gone: the TV tab does both jobs. Their views stay, unshown: signing in still uses the first.)
+        for (Button tb : new Button[] { tabRemote, tabTv, tabState, tabPc, tabMouse, tabChat, tabHarness, tabDisplay, tabOne, tabAway, tabSurf, tabDoctor }) {
             tb.setPadding(dp(1), dp(9), dp(1), dp(9)); tb.setMinHeight(0); tb.setMinimumHeight(0); tb.setMinWidth(0); tb.setMinimumWidth(0); tb.setMaxLines(1);
             tb.setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         }
         LinearLayout tabs = new LinearLayout(this); tabs.setOrientation(LinearLayout.HORIZONTAL);
-        for (Button tb : new Button[] { tabRemote, tabTv, tabState, tabPc, tabMouse, tabChat, tabHarness, tabDisplay, tabOne, tabAway }) { LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1); tp.setMargins(dp(2), dp(2), dp(2), dp(2)); tabs.addView(tb, tp); } tabs.setPadding(dp(8), android.os.Build.VERSION.SDK_INT >= 30 ? dp(4) : dp(34), dp(8), dp(2)); tabs.setBackgroundColor(BG);
-        android.widget.FrameLayout body = new android.widget.FrameLayout(this); body.addView(sv); body.addView(oneView); body.addView(mouseView); body.addView(awayView); body.addView(harnessView); body.addView(displayView); body.addView(chat); body.addView(tvView); body.addView(pcView); body.addView(stateView); body.addView(web); deskView = sv; deskLog = log;
-        LinearLayout all = new LinearLayout(this); all.setOrientation(LinearLayout.VERTICAL); all.setBackgroundColor(BG); all.addView(tabs);
+        for (Button tb : new Button[] { tabTv, tabState, tabPc, tabChat, tabDoctor }) { LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1); tp.setMargins(dp(2), dp(2), dp(2), dp(2)); tabs.addView(tb, tp); }
+        doctorRow = new LinearLayout(this); doctorRow.setOrientation(LinearLayout.HORIZONTAL); doctorRow.setBackgroundColor(BG); doctorRow.setPadding(dp(8), 0, dp(8), dp(2));
+        for (Button tb : new Button[] { tabHarness, tabDisplay, tabOne, tabAway, tabSurf }) { LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1); tp.setMargins(dp(2), dp(2), dp(2), dp(2)); doctorRow.addView(tb, tp); } tabs.setPadding(dp(8), android.os.Build.VERSION.SDK_INT >= 30 ? dp(4) : dp(34), dp(8), dp(2)); tabs.setBackgroundColor(BG);
+        android.widget.FrameLayout body = new android.widget.FrameLayout(this); body.addView(sv); body.addView(oneView); body.addView(mouseView); body.addView(awayView); body.addView(harnessView); body.addView(displayView); body.addView(chat); body.addView(tvView); body.addView(pcView); body.addView(stateView); body.addView(surfView); body.addView(web); deskView = sv; deskLog = log;
+        LinearLayout all = new LinearLayout(this); all.setOrientation(LinearLayout.VERTICAL); all.setBackgroundColor(BG); all.addView(tabs); all.addView(doctorRow);
         all.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         // One swiping surface, always in the same place on every tab, big enough to hit without looking:
         // up = Remote <-> Mouse (from One / Two: to the Remote); sideways = the Remote's previous / next slide.
@@ -223,9 +229,18 @@ public class MainActivity extends Activity {
                 topH = sb.top; navH = sb.bottom; imeH = ins.getInsets(android.view.WindowInsets.Type.ime()).bottom; applyInsets(); return ins;
             });
         }
-        tab(prefs.getInt("tab", 0) == 2 ? 0 : prefs.getInt("tab", 0));
+        tab(8);   // the app opens on the TV tab
     }
-    android.webkit.WebView web; View deskView; ScrollView oneView; LinearLayout oneLog, deskLog; Button tabRemote, tabOne, tabGlasses, tabMouse, tabAway, tabHarness; ScrollView harnessView, displayView; LinearLayout harnessLog, displayLog; Button tabDisplay, tabChat, tabTv, tabPc; Tv tv; View tvView; Pc pc; View pcView; State state; View stateView; Button tabState; android.webkit.WebView chat; String chatLoaded; ScrollView awayView; LinearLayout awayLog; TextView swipeBar; int cur; String remoteLoaded; Mouse mouse; View mouseView;
+    android.webkit.WebView web; View deskView; ScrollView oneView; LinearLayout oneLog, deskLog; Button tabRemote, tabOne, tabGlasses, tabMouse, tabAway, tabHarness; ScrollView harnessView, displayView; LinearLayout harnessLog, displayLog; Button tabDisplay, tabChat, tabTv, tabPc; Tv tv; View tvView; Pc pc; View pcView; State state; View stateView; Button tabState; Surf surf; View surfView; Button tabSurf, tabDoctor; LinearLayout doctorRow; android.webkit.WebView chat; String chatLoaded; ScrollView awayView; LinearLayout awayLog; TextView swipeBar; int cur; String remoteLoaded; Mouse mouse; View mouseView;
+    /** Signing in to the harness (Doctor → Harness): its own page, in this app, where the password is typed once. The page
+     *  is left again by itself the moment the sign-in is there. */
+    void signIn() { remoteLoaded = null; tab(0); }
+    final Runnable signedInWatch = new Runnable() { public void run() {
+        if (cur != 0) return;
+        final String b = addr(); final Runnable me = this;
+        // the same two things the Harness check asks for, so it cannot send the user back here in a circle
+        work.execute(() -> { final boolean in = signedIn(b) && get(b + "/api/dock", b) == 200; ui.post(() -> { if (cur != 0) return; if (in) { trace("signed in: back to the Harness doctor"); tab(5); harnessFix(); } else ui.postDelayed(me, 1500); }); });
+    } };
     /** Remote = the harness's /remote page (it pairs once with the PIN a signed-in harness window shows; this app never sees a password). */
     void tab(int which) {
         final boolean remote = which == 0; cur = which; prefs.edit().putInt("tab", which).apply();
@@ -234,9 +249,13 @@ public class MainActivity extends Activity {
         if (!busy) log = which == 1 ? oneLog : which == 4 ? awayLog : which == 5 ? harnessLog : which == 6 ? displayLog : deskLog;
         tabRemote.setBackground(box(remote ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabOne.setBackground(box(which == 1 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabHarness.setBackground(box(which == 5 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); harnessView.setVisibility(which == 5 ? View.VISIBLE : View.GONE); displayView.setVisibility(which == 6 ? View.VISIBLE : View.GONE); tabDisplay.setBackground(box(which == 6 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
         tvView.setVisibility(which == 8 ? View.VISIBLE : View.GONE); tabTv.setBackground(box(which == 8 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); applyInsets();
+        final boolean doc = which == 5 || which == 6 || which == 1 || which == 4 || which == 12 || which == 0;   // 0: the sign-in page, opened from the Harness doctor
+        doctorRow.setVisibility(doc ? View.VISIBLE : View.GONE); tabDoctor.setBackground(box(doc ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (doc && which != 0) prefs.edit().putInt("doctor", which).apply();
+        surfView.setVisibility(which == 12 ? View.VISIBLE : View.GONE); tabSurf.setBackground(box(which == 12 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 12) surf.show(); else surf.hide();
+        ui.removeCallbacks(signedInWatch); if (which == 0) ui.postDelayed(signedInWatch, 1500);
         stateView.setVisibility(which == 10 ? View.VISIBLE : View.GONE); tabState.setBackground(box(which == 10 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 10) state.show(); else state.hide();
         pcView.setVisibility(which == 9 ? View.VISIBLE : View.GONE); tabPc.setBackground(box(which == 9 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 9) pc.show();
-        if (which == 8) tv.show(); swipeBar.setVisibility(which == 8 || which == 9 || which == 10 ? View.GONE : View.VISIBLE);   // the TV tab uses that room for its message box
+        if (which == 8) tv.show(); swipeBar.setVisibility(View.GONE);   // the swipe bar led to the Remote tab, which is gone   // the TV tab uses that room for its message box
         chat.setVisibility(which == 7 ? View.VISIBLE : View.GONE); tabChat.setBackground(box(which == 7 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
         if (which == 7) { final String cb = addr(); final String want = cb + (signedIn(cb) ? "/remote?chat=" + REPO : "/studio"); if (!want.equals(chatLoaded)) { chatLoaded = want; chat.loadUrl(want); } } tabGlasses.setBackground(box(which == 2 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
         if (remote) {
@@ -350,7 +369,7 @@ public class MainActivity extends Activity {
         line("ok", "The harness lets this phone in");
         return true;
     }
-    /** The Away tab's button: only the Tailscale part. */
+    /** The button on Doctor → Away: only the Tailscale part. */
     void awayFix() {
         if (busy) return; busy = true; log = awayLog; log.removeAllViews(); final String away = away();
         work.execute(() -> { try {
@@ -358,8 +377,8 @@ public class MainActivity extends Activity {
             if (!awaySteps(away)) return;
             picked = away;
             final boolean in = signedIn(away);
-            if (in) line("ok", "The Remote tab is signed in at this address");
-            else line("warn", "One thing left: open the Remote tab and type the harness password once. It is kept after that.");
+            if (in) line("ok", "This app is signed in at this address");
+            else line("warn", "One thing left: Doctor → Harness → Fix opens the sign-in; type the harness password there once. It is kept after that.");
             line("info", in ? "Ready. This works from anywhere with internet, as long as the PC is on." : "Tailscale is ready. After that one sign-in this works from anywhere, as long as the PC is on.");
             ui.post(() -> { remoteLoaded = null; });
         } catch (Throwable e) { android.util.Log.e("GlassesDesk", "away", e); line("fail", String.valueOf(e)); } finally { busy = false; refresh(); refreshAway(); } });
@@ -376,19 +395,19 @@ public class MainActivity extends Activity {
             int ca = away.isEmpty() ? 0 : http(away + "/api/health"), ch = ca == 200 ? 0 : http(home + "/api/health");
             final String base = ca == 200 ? away : ch == 200 ? home : null;
             if (base == null) {
-                line("fail", ca == 403 || ch == 403 ? "The harness refuses this phone's address (its guest list). The Away tab's button says which address to approve at the PC."
-                    : "The harness does not answer, not through Tailscale (" + away + ") and not at home (" + home + "). Is Tailscale on (Away tab)? Is the PC on?"); return;
+                line("fail", ca == 403 || ch == 403 ? "The harness refuses this phone's address (its guest list). The button on Doctor → Away says which address to approve at the PC."
+                    : "The harness does not answer, not through Tailscale (" + away + ") and not at home (" + home + "). Is Tailscale on (Doctor → Away)? Is the PC on?"); return;
             }
             picked = base; line("ok", "The harness answers at " + base + (base.equals(away) ? " (Tailscale: works anywhere)" : " (home Wi-Fi only)"));
             // 2. this app is signed in there
             if (!signedIn(base) || get(base + "/api/dock", base) != 200) {
-                line("fail", "This app is not signed in to the harness at that address. The Remote tab is open now: type the harness password once, then press this button again.");
+                line("fail", "This app is not signed in to the harness at that address. The sign-in page is open now: type the harness password once. The check then goes on by itself.");
                 ui.post(() -> { remoteLoaded = null; tab(0); }); return;
             }
-            line("ok", "This app is signed in: the Remote tab can send");
+            line("ok", "This app is signed in: it can send");
             ui.post(() -> { if (!(base + "/remote").equals(remoteLoaded)) remoteLoaded = null; });   // the Remote page follows the address
             // 3. a screen in the glasses is listening
-            if (listening(base, 1)) { line("ok", "The page in the glasses is listening to the Remote"); finishHarness(true); return; }
+            if (listening(base, 1)) { line("ok", "The page in the glasses is listening to this app"); finishHarness(true); return; }
             if (forceNoHold || (!adb.connected() && adb.connect() != null)) {
                 // After a phone restart this app has no hold on the phone (its debugging port is shut until the phone is next on
                 // the PC's cable). Android itself lets any app open a page on a plugged-in screen, so the Remote and the glasses
@@ -402,9 +421,9 @@ public class MainActivity extends Activity {
                     startActivity(i, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(id).toBundle());
                 } catch (Throwable e) { android.util.Log.e("GlassesDesk", "open on glasses", e); line("fail", "Android refused to open Chrome on the glasses: " + e.getMessage()); } });
                 boolean ok = listening(base, 12);
-                line(ok ? "ok" : "fail", ok ? "The page in the glasses is listening to the Remote" : "Chrome was sent to the glasses but the page is not listening. Look at it in the glasses, then press this button again.");
+                line(ok ? "ok" : "fail", ok ? "The page in the glasses is listening to this app" : "Chrome was sent to the glasses but the page is not listening. Look at it in the glasses, then press this button again.");
                 line("warn", "The Mouse is off until the phone has been on the PC's cable once: a phone restart shuts the door it uses. The Remote works without it (its A− / A+ change the text size).");
-                line("info", ok ? "Connected. What you press on the Remote happens in the glasses." : "Not complete: see the red line above.");
+                line("info", ok ? "Connected. What you press on the TV tab happens in the glasses." : "Not complete: see the red line above.");
                 return;
             }
             if (phone.glasses() == null) { line("fail", "Nothing is listening because the glasses are not plugged in. Plug them in and press this button again."); return; }
@@ -414,7 +433,7 @@ public class MainActivity extends Activity {
                 final String pin = mintPin(base); phone.pin = pin.length() == 6 ? pin : "";
                 phone.sh("am start --display " + ps.get(ps.size() - 1).id + " -a android.intent.action.VIEW -d '" + phone.studio(base) + "' -p " + Phone.CHROME + " >/dev/null 2>&1");
                 boolean ok = listening(base, 10);
-                line(ok ? "ok" : "fail", ok ? "The left window in the glasses is listening to the Remote" : "The left window was opened again but is still not listening. Look at it in the glasses: a sign-in box means the hand-over did not take.");
+                line(ok ? "ok" : "fail", ok ? "The left window in the glasses is listening to this app" : "The left window was opened again but is still not listening. Look at it in the glasses: a sign-in box means the hand-over did not take.");
                 finishHarness(ok); return;
             }
             handed = true;
@@ -468,14 +487,14 @@ public class MainActivity extends Activity {
         if (busy) return; busy = true; log = displayLog; log.removeAllViews(); prefs.edit().putInt("vw", target).apply(); markSize(target);
         work.execute(() -> { try {
             final String base = picked != null ? picked : away();
-            if (!signedIn(base)) { line("fail", "This app is not signed in to the harness. Press Fix on the Harness tab first."); return; }
+            if (!signedIn(base)) { line("fail", "This app is not signed in to the harness. Press Fix on Doctor → Harness first."); return; }
             Vp v = viewport(base);
-            if (v == null) { line("fail", "No page in the glasses is listening. Press Fix on the Harness tab first, then this button."); return; }
+            if (v == null) { line("fail", "No page in the glasses is listening. Press Fix on Doctor → Harness first, then this button."); return; }
             if (v.w == 0) {   // a page loaded before this check existed: load it again
                 line("run", "The page in the glasses is an older load: loading it again…");
                 command(base, "navigate", "{\"url\":\"" + v.url.split("#")[0].replace("\"", "") + "\"}");
                 for (int i = 0; i < 8 && (v == null || v.w == 0); i++) { Phone.pause(2000); v = viewport(base); }
-                if (v == null || v.w == 0) { line("fail", "The page in the glasses does not report its size. Press Fix on the Harness tab, then this button again."); return; }
+                if (v == null || v.w == 0) { line("fail", "The page in the glasses does not report its size. Press Fix on Doctor → Harness, then this button again."); return; }
             }
             line("ok", "The page in the glasses reports: " + v.w + " × " + v.h + " (page zoom " + Math.round(v.zoom * 100) + " %)");
             if (!v.desktop) line("fail", "Chrome in the glasses is on the mobile site. In the glasses: Chrome's ⋮ menu → Desktop site. Then press this button again.");
@@ -569,7 +588,7 @@ public class MainActivity extends Activity {
         work.execute(() -> {
             final String base = addr(); final List<String[]> c = new ArrayList<>();
             boolean in = signedIn(base) && get(base + "/api/dock", base) == 200;
-            c.add(new String[] { in ? "ok" : "fail", "This app is signed in to the harness", in ? base : "no: Harness tab → Fix", null });
+            c.add(new String[] { in ? "ok" : "fail", "This app is signed in to the harness", in ? base : "no: Doctor → Harness → Fix", null });
             org.json.JSONObject info = in ? mirrorInfo(base, false) : null;
             c.add(new String[] { info != null ? "ok" : "fail", "The PC hands out its screen", info != null ? "its mirror answers through the harness" : "the mirror on the PC does not answer. Fix starts it.", info != null || !in ? null : "start" });
             if (info != null) {
@@ -579,7 +598,7 @@ public class MainActivity extends Activity {
             }
             boolean g = glassesDisplay() >= 0, l = in && listening(base, 1);
             c.add(new String[] { g ? "ok" : "fail", "Glasses plugged in", g ? "yes" : "no", null });
-            c.add(new String[] { l || desktopShowing ? "ok" : "warn", "A page in the glasses to show it on", l ? "the harness page is listening" : desktopShowing ? "the desktop is showing" : "the harness page is not listening: Harness tab → Fix", null });
+            c.add(new String[] { l || desktopShowing ? "ok" : "warn", "A page in the glasses to show it on", l ? "the harness page is listening" : desktopShowing ? "the desktop is showing" : "the harness page is not listening: Doctor → Harness → Fix", null });
             ui.post(() -> {
                 deskChecks.removeAllViews();
                 for (String[] x : c) {
@@ -619,7 +638,7 @@ public class MainActivity extends Activity {
     void showDesktop(boolean desktop) {
         work.execute(() -> {
             final String base = addr();
-            if (!signedIn(base)) { deskNote("Not signed in to the harness: Harness tab → Fix"); return; }
+            if (!signedIn(base)) { deskNote("Not signed in to the harness: Doctor → Harness → Fix"); return; }
             if (!desktop) {
                 post(base + MIRROR + "leave", base, "{}");
                 boolean ok = listening(base, 6);
@@ -628,7 +647,7 @@ public class MainActivity extends Activity {
                 return;
             }
             org.json.JSONObject info = mirrorInfo(base, true);
-            if (info == null) { deskNote("The PC's mirror does not answer: Screens tab → Check"); return; }
+            if (info == null) { deskNote("The PC's mirror does not answer: Doctor → Screens → Check"); return; }
             final boolean locked = info.optBoolean("locked");
             final String url = base + MIRROR;
             boolean sent = listening(base, 1) && command(base, "navigate", "{\"url\":\"" + url + "\"}", tv != null && tv.screenOn != null ? tv.screenOn : "self");
@@ -646,7 +665,7 @@ public class MainActivity extends Activity {
                 } catch (Throwable e) { deskNote("Android refused to open Chrome on the glasses"); } });
             }
             desktopShowing = true; if (tv != null) tv.desktopBtn();
-            deskNote(locked ? "The PC is on its Windows sign-in screen: Screens tab → Check" : "The PC's desktop is in the glasses. Mouse: the pad. Text: the message box types on the PC.");
+            deskNote(locked ? "The PC is on its Windows sign-in screen: Doctor → Screens → Check" : "The PC's desktop is in the glasses. Mouse: the pad. Text: the message box types on the PC.");
             if (locked) ui.post(this::desktopCheck);
         });
     }
@@ -676,8 +695,8 @@ public class MainActivity extends Activity {
         tv.note("Resetting the screen in the glasses…"); log = harnessLog; log.removeAllViews();
         work.execute(() -> {
             final String base = addr();
-            if (!signedIn(base)) { tv.note("Not signed in: Harness → Fix"); return; }
-            final Runnable verify = () -> work.execute(() -> { boolean ok = listening(base, 10); tv.moved("self"); tv.note(ok ? "Screen reset ✓  (back on this PC's harness)" : "Reset done, but the page is not listening: Harness → Fix"); if (ok) mouse.show(); });
+            if (!signedIn(base)) { tv.note("Not signed in: Doctor → Harness → Fix"); return; }
+            final Runnable verify = () -> work.execute(() -> { boolean ok = listening(base, 10); tv.moved("self"); tv.note(ok ? "Screen reset ✓  (back on this PC's harness)" : "Reset done, but the page is not listening: Doctor → Harness → Fix"); if (ok) mouse.show(); });
             if (adb.connected() || adb.connect() == null) {
                 if (phone.glasses() == null) { tv.note("The glasses are not plugged in"); return; }
                 ui.post(() -> { after = verify; withPin(pin -> worker("onescreen", base, pin)); });
@@ -694,7 +713,7 @@ public class MainActivity extends Activity {
     }
     void finishHarness(boolean ok) {
         if (ok && adb.connected() && phone.panels().isEmpty() && phone.hdmiId() >= 0) { mouse.show(); line("ok", "Mouse: its pointer is connected to the glasses"); }
-        line("info", ok ? "Connected. What you press on the Remote happens in the glasses." : "Not complete: see the red line above.");
+        line("info", ok ? "Connected. What you press on the TV tab happens in the glasses." : "Not complete: see the red line above.");
     }
     /** A page of the harness's API as text, with this app's sign-in. "" when it did not answer 200. */
     String body(String url, String base) {
@@ -723,7 +742,7 @@ public class MainActivity extends Activity {
     void verifyScreen(String base) {
         work.execute(() -> {
             boolean ok = listening(base, 8);
-            line(ok ? "ok" : "fail", ok ? "The page in the glasses is listening to the Remote" : "The page in the glasses was opened again but is not listening. Press the button again; if it stays, look at the page in the glasses (a sign-in box?).");
+            line(ok ? "ok" : "fail", ok ? "The page in the glasses is listening to this app" : "The page in the glasses was opened again but is not listening. Press the button again; if it stays, look at the page in the glasses (a sign-in box?).");
             finishHarness(ok);
         });
     }
