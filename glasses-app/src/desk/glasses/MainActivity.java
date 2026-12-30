@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
         log = new LinearLayout(this); log.setOrientation(LinearLayout.VERTICAL); c2.addView(log); add(root, c2);
 
         LinearLayout c3 = card("TEXT SIZE IN THE WINDOWS");
-        c3.addView(row(button("A −   smaller", 0xFF24303D, v -> job("Text size", () -> phone.zoom(-20, -1))), button("A +   bigger", 0xFF24303D, v -> job("Text size", () -> phone.zoom(20, -1)))));
+        c3.addView(row(button("A −   smaller", 0xFF24303D, v -> ownZoom(-1)), button("A +   bigger", 0xFF24303D, v -> ownZoom(1))));
         c3.addView(text("Both windows. Smaller text shows more of the page.", 12, MUT, false)); add(root, c3);
 
         LinearLayout c4 = card("DICTATE INSTEAD OF TYPING");
@@ -127,10 +127,10 @@ public class MainActivity extends Activity {
         one.addView(text("Screens", 26, TX, true));
         one.addView(text("The harness on one big screen, held by the glasses themselves. No pocket-xr. Drive it from the TV tab.", 14, MUT, false));
         LinearLayout o1 = card("SHOW IT");
-        o1.addView(row(button("▶  Show the harness on one screen", 0xFF238636, v -> { log = oneLog; withPin(pin -> worker("onescreen", addr(), pin)); })));
+        o1.addView(row(button("▶  Show the harness in the glasses", 0xFF238636, v -> { tab(5); harnessFix(); })));
         oneLog = new LinearLayout(this); oneLog.setOrientation(LinearLayout.VERTICAL); o1.addView(oneLog); add(one, o1);
         LinearLayout o2 = card("TEXT SIZE");
-        o2.addView(row(button("A −   smaller", 0xFF24303D, v -> { log = oneLog; job("Text size", () -> phone.zoom(-20, -1)); }), button("A +   bigger", 0xFF24303D, v -> { log = oneLog; job("Text size", () -> phone.zoom(20, -1)); }))); add(one, o2);
+        o2.addView(row(button("A −   smaller", 0xFF24303D, v -> { log = oneLog; ownZoom(-1); }), button("A +   bigger", 0xFF24303D, v -> { log = oneLog; ownZoom(1); }))); add(one, o2);
         // The PC's own desktop in the glasses: our mirror on the PC, shown as a page in the same Chrome as the harness.
         // The Mouse tab and the TV tab's pad drive it; the TV tab's message box types on it.
         LinearLayout o4 = card("THE PC'S DESKTOP IN THE GLASSES");
@@ -408,7 +408,21 @@ public class MainActivity extends Activity {
             }
             line("ok", "This app is signed in: it can send");
             ui.post(() -> { if (!(base + "/remote").equals(remoteLoaded)) remoteLoaded = null; });   // the Remote page follows the address
-            // 3. a screen in the glasses is listening
+            // 3. our own screen is on the glasses and shows the harness
+            if (ownScreen()) {
+                if (glassesDisplay() < 0) { line("fail", "The glasses are not plugged in, or their screen is off. Plug them in (or put them on) and press this button again."); return; }
+                line("run", "Putting our own screen on the glasses, freshly…");
+                final ScreenActivity old = ScreenActivity.on; if (old != null) { old.runOnUiThread(old::finish); Phone.pause(1200); }
+                ScreenActivity.wantUrl = null; final String err = ownOpenAgent("self", REPO, "Claude Web (this app)");
+                if (err != null) { line("fail", err); return; }
+                String st = "not started";
+                for (int i = 0; i < 25; i++) { Phone.pause(1000); final ScreenActivity sc = ScreenActivity.on; st = sc == null ? "not started" : sc.state; if ("showing".equals(st) || st.startsWith("failed")) break; }
+                final boolean ok = "showing".equals(st);
+                line(ok ? "ok" : "fail", ok ? "Our own screen is on the glasses and shows the harness" : "Our own screen did not come up: " + st);
+                line("info", ok ? "Connected. What you pick on the TV tab is shown in the glasses." : "Not complete: see the red line above.");
+                if (ok && mouse != null) ui.post(() -> mouse.show());
+                return;
+            }
             if (listening(base, 1)) { line("ok", "The page in the glasses is listening to this app"); finishHarness(true); return; }
             if (forceNoHold || (!adb.connected() && adb.connect() != null)) {
                 // After a phone restart this app has no hold on the phone (its debugging port is shut until the phone is next on
@@ -489,8 +503,8 @@ public class MainActivity extends Activity {
         if (ownScreen()) {
             // our own screen: the width is the app's own setting; the screen is opened again with it, showing what it showed
             prefs.edit().putInt("vw", target).apply(); markSize(target); log = displayLog; log.removeAllViews();
-            final ScreenActivity sc = ScreenActivity.on; if (sc != null) sc.runOnUiThread(sc::finish);
-            ui.postDelayed(this::ownRestore, 1200); line("ok", "Our own screen now shows its pages " + target + " wide"); return;
+            if (ScreenActivity.on != null) ScreenActivity.refit(); else ownRestore();
+            line("ok", "Our own screen now shows its pages " + target + " wide"); return;
         }
         if (busy) return; busy = true; log = displayLog; log.removeAllViews(); prefs.edit().putInt("vw", target).apply(); markSize(target);
         work.execute(() -> { try {
@@ -645,16 +659,19 @@ public class MainActivity extends Activity {
         if ("refreshapp".equals(d)) { ownRefreshApp(); return; }
         if ("split on".equals(d) || "split off".equals(d)) { setOwnSplit("split on".equals(d)); return; }
         if (d != null && d.startsWith("view ")) { final String id = d.substring(5); work.execute(() -> ownOpenView(id, id)); return; }
-        if ("trial on".equals(d) || "trial off".equals(d)) { ScreenActivity.allowPhone = false; setOwnScreen("trial on".equals(d)); return; }   // the State tab's switch, without a tap
+        if ("trial on".equals(d) || "restore".equals(d)) { ScreenActivity.allowPhone = false; ownRestore(); return; }
         if ("ownclose".equals(d)) { ScreenActivity.allowPhone = false; final ScreenActivity sc = ScreenActivity.on; if (sc != null) sc.runOnUiThread(sc::finish); return; } if ("pc".equals(d)) showDesktop(true); else if ("harness".equals(d)) showDesktop(false); }
     // ---- the app's own screen in the glasses (trial): a switch is "load that address", nothing else ----
-    boolean ownScreen() { return prefs.getBoolean("ownScreen", false); }
+    /** The app's own screen is the only way the glasses are used (Chrome there, and the remote-command chain that drove it, are gone since 2026-12-30). */
+    boolean ownScreen() { return true; }
     /** Puts the app's own screen on the glasses when it is not there yet. False when the glasses give no screen. */
     boolean ownStart() {
         final int id = glassesDisplay();
         if (id < 0 && ScreenActivity.allowPhone) { if (ScreenActivity.on == null) ui.post(() -> { try { startActivity(new Intent(this, ScreenActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable e) { trace("own screen: could not be started: " + e); } }); return true; }
         if (id < 0) { trace("own screen: the glasses give no screen"); return false; }
-        if (ScreenActivity.on != null && ScreenActivity.on.displayId() == id) return true;
+        final ScreenActivity cur0 = ScreenActivity.on;
+        if (cur0 != null && cur0.displayId() == id && cur0.onGlasses()) return true;
+        if (cur0 != null) { trace("own screen: it sits on another screen (" + cur0.displayId() + "), closing that one first"); cur0.runOnUiThread(cur0::finish); Phone.pause(700); }   // never moved: its pages would keep the other screen's density
         ui.post(() -> { try {
             Intent i = new Intent(this, ScreenActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(id).toBundle());
@@ -668,6 +685,11 @@ public class MainActivity extends Activity {
         trace("own screen: putting it (back) on the glasses");
         if (ScreenActivity.wantUrl != null) { ownStart(); if (mouse != null) ui.postDelayed(() -> mouse.show(), 2500); }
         else work.execute(() -> { String e = ownOpenAgent("self", REPO, "Claude Web (this app)"); if (e != null) trace("own screen: " + e); });
+    }
+    /** Text size on our own screen: the pages are laid out narrower (bigger letters) or wider (more fits). Nothing of the phone or the display is changed. */
+    void ownZoom(int dir) {
+        final int w = Math.max(1280, Math.min(3520, prefs.getInt("vw", 2240) + (dir > 0 ? -320 : 320)));
+        prefs.edit().putInt("vw", w).apply(); markSize(w); ScreenActivity.refit(); log.removeAllViews(); line("ok", "Pages on our own screen are now laid out " + w + " wide" + (dir > 0 ? " (bigger letters)" : " (more fits)"));
     }
     /** Where a machine's harness is: this one's own address, or the other machine's as the hub knows it. */
     String originOf(String base, String src) {

@@ -43,14 +43,28 @@ public class ScreenActivity extends Activity {
         setContentView(row);
         final android.content.SharedPreferences pf = getSharedPreferences("desk", MODE_PRIVATE);
         if (pf.getBoolean("ownSplit", false) && pf.getString("ownSideUrl", "").contains("layout=tabs")) showSide(pf.getString("ownSideUrl", ""));   // only a single tab is ever shown beside the agent
-        on = this; state = "ready"; MainActivity.trace("own screen: started on display " + displayId());
+        on = this; state = "ready"; madeFor = displayId(); madeDpi = getResources().getConfiguration().densityDpi; MainActivity.trace("own screen: started on display " + madeFor + " (" + madeDpi + " dpi)");
         if (wantKey != null) show(wantKey, wantUrl, wantJs);
+    }
+    int madeFor = -1, madeDpi;
+    /** Is this the glasses' screen (and not one of the phone's own)? */
+    boolean onGlasses() { try { return String.valueOf(getWindowManager().getDefaultDisplay().getName()).contains("HDMI"); } catch (Throwable e) { return false; } }
+    /**
+     * Android moved this screen to another display, or the display changed its density. Pages keep the pixel density they
+     * were made with (seen 2026-12-30: the glasses' screen came back as a new one, this activity had been parked on the
+     * phone's inner display, and its pages then drew at a quarter of their size). So the pages are never carried over:
+     * off the glasses the screen closes, and on a changed screen it builds itself again from what it was showing.
+     */
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        if (!allowPhone && !onGlasses()) { MainActivity.trace("own screen: it is no longer on the glasses: closing (it is opened again when they are back)"); finish(); return; }
+        if (displayId() != madeFor || c.densityDpi != madeDpi) { MainActivity.trace("own screen: its screen changed (display " + madeFor + " -> " + displayId() + ", " + madeDpi + " -> " + c.densityDpi + " dpi): building its pages again"); recreate(); }
     }
     int displayId() { try { return getWindowManager().getDefaultDisplay().getDisplayId(); } catch (Throwable e) { return -1; } }
     @Override protected void onResume() {
         super.onResume();
         // the glasses went away and Android moved this screen onto the phone's own: it steps back, the phone keeps the app
-        if (displayId() == android.view.Display.DEFAULT_DISPLAY && !allowPhone) { MainActivity.trace("own screen: the glasses are gone and it landed on the phone's screen: closing (it is opened again when they are back)"); finish(); }
+        if (!allowPhone && !onGlasses()) { MainActivity.trace("own screen: the glasses are gone and it landed on the phone's screen: closing (it is opened again when they are back)"); finish(); }
     }
     @Override protected void onDestroy() { if (on == this) on = null; for (WebView w : pages.values()) try { w.destroy(); } catch (Throwable ignored) { } pages.clear(); if (sidePage != null) try { sidePage.destroy(); } catch (Throwable ignored) { } MainActivity.trace("own screen: closed"); super.onDestroy(); }
 
@@ -111,6 +125,8 @@ public class ScreenActivity extends Activity {
             }), 1200);
         });
     }); }
+    /** The chosen page width changed: every loaded page is laid out again. */
+    static void refit() { final ScreenActivity s = on; if (s != null) s.runOnUiThread(() -> { for (WebView w : s.pages.values()) s.fit(w); if (s.sidePage != null) s.fit(s.sidePage); }); }
     /** Called from the phone side (any thread). */
     static void request(String key, String url, String js) {
         wantKey = key; wantUrl = url; wantJs = js;

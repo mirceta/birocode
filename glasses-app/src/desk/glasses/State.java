@@ -34,15 +34,12 @@ final class State {
         verdict = a.text("Reading…", 17, MainActivity.MUT, true); verdict.setPadding(a.dp(12), a.dp(12), a.dp(12), a.dp(12)); verdict.setBackground(a.box(MainActivity.PANEL, MainActivity.LINE, 14)); a.add(root, verdict);
         Button reset = a.button("⟲  Complete reset", 0xFF8B3A3A, v -> completeReset());
         a.add(root, reset);
-        a.add(root, a.text("Empties the waiting orders, closes Chrome in the glasses with every page in it, opens ONE fresh harness page at home, and checks that exactly one page is listening.", 12, MainActivity.MUT, false));
+        a.add(root, a.text("Closes our screen in the glasses with every page in it, opens it again on the home agent, and checks that the page loaded.", 12, MainActivity.MUT, false));
         resetLog = new LinearLayout(a); resetLog.setOrientation(LinearLayout.VERTICAL); root.addView(resetLog);
         pcBtn = a.button("🖥  PC desktop in the glasses", 0xFF1F4F7D, v -> { boolean to = !a.desktopShowing; a.showDesktop(to); if (to) a.tab(9); });
         a.add(root, a.row(pcBtn, a.button("📞  Call the office", 0xFF6E40C9, v -> a.callOffice())));
-        ownBtn = a.button("", 0xFF24303D, v -> a.setOwnScreen(!a.ownScreen()));
-        a.add(root, ownBtn);
         splitBtn = a.button("", 0xFF24303D, v -> { if (a.ownScreen()) a.setOwnSplit(!a.ownSplit()); });
         a.add(root, splitBtn);
-        a.add(root, a.text("Trial. Our own screen shows the pages itself: a switch loads the agent's address directly, with no orders passed through Chrome. Chrome stays underneath; this button goes back to it.", 12, MainActivity.MUT, false));
         body = new LinearLayout(a); body.setOrientation(LinearLayout.VERTICAL); root.addView(body);
         return sv;
     }
@@ -84,10 +81,10 @@ final class State {
                     // the app's own screen: there is nothing to look up on any machine, the app holds the page itself
                     final ScreenActivity sc = ScreenActivity.on; final boolean plugged = a.glassesDisplay() >= 0;
                     if (!plugged) { head = "The glasses are not plugged in (or their screen is off)"; col = MainActivity.AMB; }
-                    else if (sc == null) { head = "Our own screen is not on the glasses yet\nSwitch to an agent on the TV tab, or tap the trial button twice"; col = MainActivity.AMB; }
+                    else if (sc == null || !sc.onGlasses()) { head = "✗ Our screen is not on the glasses\nComplete reset puts it there"; col = MainActivity.BAD; }
                     else if (sc.state.startsWith("failed")) { head = "✗ The page did not load\n" + ScreenActivity.brief(sc.shownUrl) + "\n" + sc.state; col = MainActivity.BAD; }
                     else { head = ("showing".equals(sc.state) ? "✓ Our own screen shows\n" : "… Loading\n") + ScreenActivity.brief(sc.shownUrl); col = "showing".equals(sc.state) ? MainActivity.OK : MainActivity.AMB; }
-                    rows.add(new String[] { "h", "OUR OWN SCREEN (TRIAL)" });
+                    rows.add(new String[] { "h", "OUR SCREEN IN THE GLASSES" });
                     if (sc != null) { rows.add(new String[] { "mut", "pages kept loaded: " + sc.pages.size() + " (" + String.join(", ", sc.pages.keySet()).replaceAll("[0-9a-f]{26,}", "another machine") + ")" }); rows.add(new String[] { "mut", "on display " + sc.displayId() + " · " + sc.state }); }
                 }
                 else if (!a.signedIn(base)) { head = "This app is not signed in to the harness: Doctor → Harness → Fix"; col = MainActivity.BAD; }
