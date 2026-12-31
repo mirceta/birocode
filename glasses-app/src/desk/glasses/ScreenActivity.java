@@ -105,6 +105,18 @@ public class ScreenActivity extends Activity {
     // -> 3 the chat alone -> 0. Kept per page (per machine). 2 and 3 are the page's own "chat in full view" with its two
     // columns given other shares by a style sheet put into the page; nothing of the harness is changed.
     final Map<String, Integer> viewMode = new java.util.HashMap<>();
+    /** The address each page was last sent to (an in-place switch does not have to change the page's own address). */
+    final Map<String, String> urlOf = new java.util.HashMap<>();
+    /** Loads the agent's whole page again, at the agent it shows: the way out when the page stopped following the chat. */
+    static void refreshPage(Told told) { final ScreenActivity s = on; if (s == null) { told.say("Our own screen is not on the glasses"); return; } s.runOnUiThread(() -> {
+        final String k = s.appFull ? (s.pages.containsKey(s.beforeApp) ? s.beforeApp : "self") : s.shownKey; final WebView w = s.pages.get(k); if (w == null) { told.say("No page is showing"); return; }
+        String u = s.urlOf.get(k); if (u == null || u.isEmpty()) u = String.valueOf(w.getUrl());
+        try { final android.net.Uri x = android.net.Uri.parse(u); final String then = x.getQueryParameter("then");   /* a hand-over address works once: go to where it led */
+            if (x.getPath() != null && x.getPath().equals("/remote") && then != null) u = x.getScheme() + "://" + x.getEncodedAuthority() + then; } catch (Throwable e) { }
+        s.viewMode.remove(k); if (!s.appFull) s.state = "loading";
+        w.loadUrl(u); if (s.appFull && s.pages.get("app") != null) s.pages.get("app").reload();
+        MainActivity.trace("own screen: page " + k + " loaded again -> " + brief(u)); told.say("Page refreshed ✓");
+    }); }
     static final String[] MODE_NAME = { "Normal view", "Local app on the whole screen", "Chat 25 % | app 75 %", "Chat only" };
     int modeNow() { if (appFull) return 1; final Integer m = viewMode.get(shownKey); return m == null ? 0 : m; }
     static String layoutJs(String mode) {
@@ -235,6 +247,7 @@ public class ScreenActivity extends Activity {
         for (Map.Entry<String, WebView> e : pages.entrySet()) e.getValue().setVisibility(e.getKey().equals(key) ? View.VISIBLE : View.GONE);
         note.setVisibility(View.GONE);
         shownKey = key; shownAt = System.currentTimeMillis();
+        if (!"app".equals(key)) urlOf.put(key, url);
         if (fresh || js == null) { state = "loading"; shownUrl = url; w.loadUrl(url); MainActivity.trace("own screen: loading " + brief(url) + (fresh ? " (new page for " + key + ")" : "")); }
         else { state = "showing"; shownUrl = url; w.evaluateJavascript(js, null); MainActivity.trace("own screen: " + key + " was already loaded, switched in place"); }
     }

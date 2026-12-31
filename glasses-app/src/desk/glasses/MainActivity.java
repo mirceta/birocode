@@ -657,6 +657,7 @@ public class MainActivity extends Activity {
         if ("app".equals(d)) { ownToggleApp(); return; }
         if ("understanding".equals(d)) { ownUnderstanding(); return; }
         if ("refreshapp".equals(d)) { ownRefreshApp(); return; }
+        if ("refreshpage".equals(d)) { ownRefreshPage(); return; }
         if ("nextapp".equals(d)) { ownNextApp(); return; }
         if ("split on".equals(d) || "split off".equals(d)) { setOwnSplit("split on".equals(d)); return; }
         if (d != null && d.startsWith("view ")) { final String id = d.substring(5); work.execute(() -> ownOpenView(id, id)); return; }
@@ -772,6 +773,7 @@ public class MainActivity extends Activity {
     }
     void ownUnderstanding() { if (!ownScreen()) { if (tv != null) tv.note("That needs our own screen: State tab"); return; } ScreenActivity.understanding(s -> { if (tv != null) { tv.note(s); tv.appBtn(); } }); }
     void ownNextApp() { ScreenActivity.nextApp(s -> { if (tv != null) { tv.note(s); tv.appBtn(); } }); }
+    void ownRefreshPage() { ScreenActivity.refreshPage(s -> { if (tv != null) { tv.note(s); tv.appBtn(); } }); }
     void ownRefreshApp() { if (!ownScreen()) { if (tv != null) tv.note("That needs our own screen: State tab"); return; } ScreenActivity.refreshApp(s -> { if (tv != null) tv.note(s); }); }
     boolean ownSplit() { return prefs.getBoolean("ownSplit", false); }
     /** The address of a dashboard view: a saved preset (its id), or one tab of the Management page ("tab:<name>"). */
