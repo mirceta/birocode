@@ -59,7 +59,7 @@ final class Tv {
         // the local app the agent's page renders (its Understanding app, a preview): on the whole screen of the glasses, and back
         appFullBtn = a.button("⛶ App full screen", 0xFF1F4F7D, v -> a.ownToggleApp());
         // and beside it: the agent's Understanding app, and the local app loaded again (after the agent rewrote it)
-        final android.widget.Button und = a.button("💡 Understanding", 0xFF6E40C9, v -> a.ownUnderstanding()), again = a.button("⟳ App", 0xFF24303D, v -> a.ownRefreshApp()), page = a.button("⟳ Page", 0xFF7D3A1F, v -> a.ownRefreshPage()), nextApp = a.button("⇄ Next app", 0xFF24303D, v -> a.ownNextApp());
+        final android.widget.Button und = a.button("💡 Under-\nstanding", 0xFF6E40C9, v -> a.ownUnderstanding()), again = a.button("⟳ App", 0xFF24303D, v -> a.ownRefreshApp()), page = a.button("⟳ Page", 0xFF7D3A1F, v -> a.ownRefreshPage()), nextApp = a.button("⇄ Next app", 0xFF24303D, v -> a.ownNextApp());
         for (android.widget.Button b : new android.widget.Button[] { home, appFullBtn, und, again, nextApp, page }) { b.setPadding(a.dp(3), a.dp(2), a.dp(3), a.dp(2)); b.setMaxLines(2); b.setAutoSizeTextTypeUniformWithConfiguration(9, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP); }
         LinearLayout.LayoutParams f1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3); f1.setMargins(0, 0, a.dp(6), 0); two.addView(appFullBtn, f1);
         LinearLayout.LayoutParams f2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3); f2.setMargins(0, 0, a.dp(6), 0); two.addView(und, f2);
