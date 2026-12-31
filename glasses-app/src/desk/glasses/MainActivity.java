@@ -659,7 +659,7 @@ public class MainActivity extends Activity {
         if ("refreshapp".equals(d)) { ownRefreshApp(); return; }
         if ("refreshpage".equals(d)) { ownRefreshPage(); return; }
         if ("nextapp".equals(d)) { ownNextApp(); return; }
-        if (d.startsWith("air ")) { final String[] q = d.split(" ");   /* air on | air off | air feed <yaw> <pitch> <seconds>: a turn as the gyroscope would report it, thumb on the pad */
+        if (d != null && d.startsWith("air ")) { final String[] q = d.split(" ");   /* air on | air off | air feed <yaw> <pitch> <seconds>: a turn as the gyroscope would report it, thumb on the pad */
             if (q[1].equals("feed") && q.length > 4) { final float yw = Float.parseFloat(q[2]), pt = Float.parseFloat(q[3]); final int nn = Math.round(Float.parseFloat(q[4]) * 50); mouse.padDown = true; mouse.padDownAt = 0;
                 for (int fi = 0; fi < nn; fi++) ui.postDelayed(() -> mouse.airTurn(pt, 0, yw, 0.02f), fi * 20L); ui.postDelayed(() -> { mouse.padDown = false; trace("air mouse: fed turn ended at " + mouse.pos()); }, nn * 20L + 60); }
             else mouse.setAir(q[1].equals("on")); return; }
