@@ -775,7 +775,7 @@ public class MainActivity extends Activity {
             final android.net.Uri u = android.net.Uri.parse(url); final String agent = u.getQueryParameter("agent");
             final String dtab = u.getQueryParameter("tab");
             if (dtab != null && dtab.startsWith("arch:") && u.getHost() != null && ownScreen()) {   /* a goal conversation picked on the dashboard: it goes where the agents go */
-                trace("own screen: goal conversation picked on the dashboard -> " + ScreenActivity.brief(url)); desktopShowing = false;
+                trace("own screen: goal conversation picked on the dashboard -> " + ScreenActivity.brief(url)); desktopShowing = false; if (tv != null) { tv.archTarget = false; tv.goalOpened(dtab.substring(5), ""); }
                 if (!ownStart()) return; ScreenActivity.request("self-dash", url, null); return;
             }
             if (agent == null || agent.isEmpty() || u.getHost() == null) { trace("own screen: not an agent's address, left alone: " + ScreenActivity.brief(url)); return; }

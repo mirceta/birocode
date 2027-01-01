@@ -13,3 +13,6 @@
 ## 4. Direct pages (after use on the phone)
 - [x] 4.1 The Chat and Claude sub-tabs load the agent's own page (`/studio?agent=`) from its own machine, not the one-agent chat page: that page lagged and showed nothing happening while the agent worked
 - [x] 4.2 Desk browser settings, 700 wide; the local app the page opens on is closed once so the chat shows
+## 5. Goal conversations are written to
+- [x] 5.1 With a goal conversation open (Phone tab, or the left pane in the glasses) the message bar writes to it: `POST /api/arch/send?conv=<id>`, or queued with `goals/<id>/message` when it is busy
+- [ ] 5.2 A real message sent to a goal conversation

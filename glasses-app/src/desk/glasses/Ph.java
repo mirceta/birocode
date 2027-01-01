@@ -23,7 +23,7 @@ final class Ph {
     /** Where the TV tab's message bar sits while a chat of this tab is open, with what is about to be sent shown above it. */
     android.widget.LinearLayout dockBox; android.widget.TextView prev; boolean docked, goalShown;
     /** The agent's own page on a phone: laid out wider than the phone, so as much fits as in a browser's desktop view, and opened on the chat. */
-    static final String CHAT_FIRST = "(function(){if(location.pathname.indexOf('/studio')!==0)return;var m=document.querySelector('meta[name=viewport]')||document.head.appendChild(document.createElement('meta'));m.name='viewport';m.content='width=700';"
+    static final String CHAT_FIRST = "(function(){if(location.pathname.indexOf('/manage/')>0){var d=document.querySelector('meta[name=viewport]')||document.head.appendChild(document.createElement('meta'));d.name='viewport';d.content='width=900';return;}if(location.pathname.indexOf('/studio')!==0)return;var m=document.querySelector('meta[name=viewport]')||document.head.appendChild(document.createElement('meta'));m.name='viewport';m.content='width=700';"
         /* the page opens on the local app it last showed, which covers the chat on a phone: that app's own button is pressed once, which is how the page closes it */
         + "if(window.__gdN)return;window.__gdN=1;var n=0,t=setInterval(function(){n++;var on=document.querySelector('.phone__apps [role=tab][aria-selected=true]'),sp=document.querySelector('.phone__split');"
         + "if(on&&!(sp&&sp.getAttribute('aria-pressed')==='true')){clearInterval(t);on.click();}else if(n>24||(n>6&&document.querySelector('.phone__apps')&&!on))clearInterval(t);},350);})()";
@@ -47,7 +47,7 @@ final class Ph {
     }
     /** The message bar is one view: it is moved here for a chat, and back to the TV tab otherwise. */
     void place(int which) {
-        final boolean want = which == 7 || (which == 14 && !goalShown && agLoaded != null && !agLoaded.isEmpty());
+        final boolean want = which == 7 || (which == 14 && agLoaded != null && !agLoaded.isEmpty());
         final android.widget.LinearLayout bar = a.tv == null ? null : a.tv.bar; if (bar == null || dockBox == null) return;
         if (want != docked) {
             ((android.view.ViewGroup) bar.getParent()).removeView(bar);
@@ -67,7 +67,7 @@ final class Ph {
     }
     /** A goal conversation's row was tapped: it is shown as the dashboard shows it (its plan, chat and sends). It is read here, not written to. */
     @android.webkit.JavascriptInterface public void goal(final String id, final String title) {
-        agName = title == null || title.isEmpty() ? "Goal" : "🎯 " + (title.length() > 22 ? title.substring(0, 22) + "…" : title); goalShown = true; a.tv.phoneAgent = null;
+        agName = title == null || title.isEmpty() ? "Goal" : "🎯 " + (title.length() > 22 ? title.substring(0, 22) + "…" : title); goalShown = true; a.tv.phoneAgent = null; a.tv.goalOpened(id, title);
         final String url = a.addr() + "/api/localview/" + MainActivity.REPO + "/app/events-feed/manage/index.html?layout=tabs&tab=" + android.net.Uri.encode("arch:" + id);
         MainActivity.trace("phone tab: goal conversation -> " + ScreenActivity.brief(url));
         a.ui.post(() -> { agLoaded = url; ag.loadUrl(url); a.tabAg.setText(agName); a.tab(14); });
