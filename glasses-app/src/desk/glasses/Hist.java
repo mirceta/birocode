@@ -13,7 +13,7 @@ import android.widget.TextView;
  */
 final class Hist {
     static final int KEEP = 400;
-    final MainActivity a; final java.util.List<org.json.JSONObject> list = new java.util.ArrayList<>(); final java.io.File file; LinearLayout rows; TextView head; ScrollView view;
+    final MainActivity a; final java.util.List<org.json.JSONObject> list = new java.util.ArrayList<>(); final java.io.File file; LinearLayout rows; TextView head, pick; ScrollView view;
     Hist(MainActivity a) { this.a = a; file = new java.io.File(a.getExternalFilesDir(null), "messages.json"); load(); }
     synchronized void load() {
         try { if (!file.exists()) return; java.util.Scanner sc = new java.util.Scanner(file, "UTF-8").useDelimiter("\\A"); org.json.JSONArray arr = new org.json.JSONArray(sc.hasNext() ? sc.next() : "[]"); sc.close();
@@ -47,6 +47,7 @@ final class Hist {
         LinearLayout root = new LinearLayout(a); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(a.dp(12), a.dp(6), a.dp(12), a.dp(30)); root.setBackgroundColor(MainActivity.BG);
         root.addView(a.text("Messages", 26, MainActivity.TX, true));
         head = a.text("", 13, MainActivity.MUT, false); root.addView(head);
+        pick = a.text("", 16, MainActivity.OK, true); pick.setBackground(a.box(MainActivity.PANEL, MainActivity.LINE, 12)); pick.setPadding(a.dp(12), a.dp(10), a.dp(12), a.dp(10)); a.add(root, pick);
         rows = new LinearLayout(a); rows.setOrientation(LinearLayout.VERTICAL); root.addView(rows);
         view = new ScrollView(a); view.setBackgroundColor(MainActivity.BG); view.addView(root); view.setVisibility(View.GONE); return view;
     }
@@ -54,7 +55,9 @@ final class Hist {
         if (rows == null || view.getVisibility() != View.VISIBLE) return;
         final java.util.List<org.json.JSONObject> snap; synchronized (this) { snap = new java.util.ArrayList<>(list); }
         int bad = 0; for (org.json.JSONObject o : snap) if (!o.optBoolean("ok")) bad++;
-        head.setText("Everything written or spoken into the message bar, kept on this phone (the last " + KEEP + "). " + snap.size() + " kept, " + bad + " not delivered.\nNow picked: " + a.tv.who() + ".");
+        head.setText("Everything written or spoken into the message bar, kept on this phone (the last " + KEEP + "). " + snap.size() + " kept, " + bad + " not delivered.");
+        final String sel = a.tv.selected();
+        pick.setText(sel == null ? "SELECTED NOW:  nothing.\nPick an agent on the TV tab or the Phone tab, then come back." : "SELECTED NOW:  " + sel); pick.setTextColor(sel == null ? 0xFFFF7B72 : MainActivity.OK);
         rows.removeAllViews();
         final java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("d MMM  HH:mm:ss", java.util.Locale.US);
         for (int i = snap.size() - 1; i >= 0; i--) {
@@ -65,10 +68,10 @@ final class Hist {
             if (!text.isEmpty()) {
                 final boolean same = o.optJSONArray("t") != null && !o.optString("kind").isEmpty();
                 android.widget.Button again = a.button(same ? "Send again\nto " + label : "No target was set", same ? 0xFF238636 : 0xFF24303D, same ? v -> a.tv.resend(o, true) : null);
-                android.widget.Button now = a.button("Send to\n" + a.tv.who(), 0xFF1F4F7D, v -> a.tv.resend(o, false));
+                android.widget.Button now = a.button(sel == null ? "Nothing selected" : "➜  Send to selected:  " + sel, sel == null ? 0xFF24303D : 0xFF1F4F7D, sel == null ? null : v -> a.tv.resend(o, false));
                 android.widget.Button copy = a.button("Copy", 0xFF24303D, v -> { ((android.content.ClipboardManager) a.getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("message", text)); a.tv.note("Copied"); });
                 for (android.widget.Button b : new android.widget.Button[] { again, now, copy }) { b.setTextSize(13); b.setMaxLines(2); b.setPadding(a.dp(4), a.dp(6), a.dp(4), a.dp(6)); }
-                c.addView(a.row(again, now, copy));
+                c.addView(a.row(now)); c.addView(a.row(again, copy));
             }
             a.add(rows, c);
         }

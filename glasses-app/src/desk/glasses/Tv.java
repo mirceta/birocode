@@ -129,11 +129,17 @@ final class Tv {
     /** The agent a message goes to: the one opened from the dashboard, else the one the green side stands on. */
     /** The Phone tab's chats use this same message bar (it is moved under them): the agent written to is then the one whose chat is open there. */
     volatile String[] phoneAgent;
-    boolean onPhone() { return a.cur == 14 || a.cur == 7; }
+    /** The tab whose pick counts: the one open now when it has a message bar (TV, or a chat of the Phone tab), else the last such
+     *  tab that was open. So the Messages tab sends to what was selected where the user just was. */
+    volatile int lastCtx = 8;
+    int ctx() { final int c = a.cur; if (c == 8 || c == 14 || c == 7) lastCtx = c; return lastCtx; }
+    boolean onPhone() { final int c = ctx(); return c == 14 || c == 7; }
+    /** What is selected now, in words; null when nothing is. */
+    String selected() { if (goalNow() != null) return labelOf("goal", goalNow()); if (!onPhone() && archTarget) return "the arch agent"; final String[] c = current(); return c == null ? null : labelOf("agent", c); }
     /** A goal conversation is what is looked at (opened from the Babysitter, in the glasses or on the phone): { id, title }. It is the
      *  one written to until an agent or a dashboard view is picked. */
     volatile String[] goalTarget;
-    String[] goalNow() { final String[] g = goalTarget; return g == null || a.cur == 7 || (a.cur == 14 && !a.ph.goalShown) ? null : g; }
+    String[] goalNow() { final String[] g = goalTarget; final int c = ctx(); return g == null || c == 7 || (c == 14 && !a.ph.goalShown) ? null : g; }
     void goalOpened(String id, String title) { goalTarget = new String[] { id, title == null || title.isEmpty() ? "the goal conversation" : title }; opened = null; a.ui.post(() -> { if (box != null) box.setHint("Message the goal conversation…"); }); MainActivity.trace("tv: now writing to the goal conversation " + id); }
     /** To a goal conversation: straight into it when it is between turns, else queued for its next wake (it reads the message then). */
     void sendGoal(final String[] g, final String msg) {
@@ -154,7 +160,7 @@ final class Tv {
         });
     }
     String[] claude() { for (String[] g : allAgents) if (g[0].equals(MainActivity.REPO) && "self".equals(g[3])) return g; return new String[] { MainActivity.REPO, "Claude Web (this app)", "", "self", "" }; }
-    String[] current() { if (a.cur == 7) return claude(); if (a.cur == 14) return phoneAgent; final String[] o = opened; return o != null ? o : ai >= 0 && ai < agents.size() ? agents.get(ai) : null; }
+    String[] current() { final int c = ctx(); if (c == 7) return claude(); if (c == 14) return phoneAgent; final String[] o = opened; return o != null ? o : ai >= 0 && ai < agents.size() ? agents.get(ai) : null; }
     /** The left pane was given an agent from outside this tab: the label, the hint and the target follow. */
     void showing(String src, String repoId) {
         a.ui.post(() -> {
@@ -372,8 +378,8 @@ final class Tv {
         try {
             final String msg = o.optString("text"); final long hid = o.optLong("id"); if (msg.isEmpty()) return;
             if (same) { org.json.JSONArray ja = o.getJSONArray("t"); String[] t = new String[ja.length()]; for (int i = 0; i < t.length; i++) t[i] = ja.optString(i); deliver(o.optString("kind"), t, msg, hid); return; }
-            if (goalNow() != null) deliver("goal", goalNow(), msg, hid); else if (archTarget) deliver("arch", new String[] { "", "the arch agent" }, msg, hid);
-            else if (current() != null) deliver("agent", current(), msg, hid); else note("Nothing is picked: swipe to an agent on the TV tab first");
+            if (goalNow() != null) deliver("goal", goalNow(), msg, hid); else if (!onPhone() && archTarget) deliver("arch", new String[] { "", "the arch agent" }, msg, hid);
+            else if (current() != null) deliver("agent", current(), msg, hid); else note("Nothing is selected: pick an agent on the TV tab or the Phone tab first");
         } catch (Throwable e) { MainActivity.trace("messages: send again failed: " + e); }
     }
     /** A dashboard view is in the glasses: what was written or said goes to the arch agent (its standing conversation, @arch). */

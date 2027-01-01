@@ -6,3 +6,5 @@
 ## 2. Verify
 - [x] 2.1 A message heard and discarded is kept and shown (test hook)
 - [ ] 2.2 A real spoken message sent, and one sent again after a failure
+## 3. Send to the selected agent
+- [x] 3.1 The Messages tab names what is selected now (the pick of the tab with a message bar that was open last: TV, or a chat of the Phone tab) and each entry has "Send to selected"
