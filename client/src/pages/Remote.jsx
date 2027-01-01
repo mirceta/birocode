@@ -81,7 +81,7 @@ export default function Remote({ unlocked, onUnlock }) {
   if (hop?.then) return <div className="remote remote--pair"><p className="remote__lead">{t('remote.hopping')}</p></div>;
   // /remote?chat=<repoId>: only the conversation with that one agent (the Android app's Claude tab)
   const chatRepo = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('chat');
-  if (chatRepo) return <RemoteChat repoId={chatRepo} t={t} />;
+  if (chatRepo) return <RemoteChat repoId={chatRepo} source={new URLSearchParams(window.location.search).get('source') || ''} t={t} />;
   return <RemotePanel t={t} />;
 }
 

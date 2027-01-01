@@ -195,19 +195,22 @@ public class MainActivity extends Activity {
         state = new State(this); stateView = state.build(); tabState = button("State", 0xFF24303D, v -> tab(10));
         surf = new Surf(this); surfView = surf.build(); tabSurf = button("Surfing", 0xFF24303D, v -> tab(12));
         tabDoctor = button("Doctor", 0xFF24303D, v -> tab(prefs.getInt("doctor", 5)));
+        ph = new Ph(this); tabPhone = button("Phone", 0xFF24303D, v -> tab(prefs.getInt("phone", 13))); tabBs = button("Babysitter", 0xFF24303D, v -> tab(13)); tabAg = button("Chat", 0xFF24303D, v -> tab(14));
         ui.postDelayed(() -> { if (tv != null) tv.ensureRows(); ownRestore(); }, 3000);   // the surfing list is made ready at start, whichever tab is open
         // Five tabs, one job each. The checks and repairs are the Doctor's, as sub-tabs in a second row that only shows there.
         // (The Remote and the Mouse tab are gone: the TV tab does both jobs. Their views stay, unshown: signing in still uses the first.)
-        for (Button tb : new Button[] { tabRemote, tabTv, tabState, tabPc, tabMouse, tabChat, tabHarness, tabDisplay, tabOne, tabAway, tabSurf, tabDoctor }) {
+        for (Button tb : new Button[] { tabPhone, tabBs, tabAg, tabRemote, tabTv, tabState, tabPc, tabMouse, tabChat, tabHarness, tabDisplay, tabOne, tabAway, tabSurf, tabDoctor }) {
             tb.setPadding(dp(1), dp(9), dp(1), dp(9)); tb.setMinHeight(0); tb.setMinimumHeight(0); tb.setMinWidth(0); tb.setMinimumWidth(0); tb.setMaxLines(1);
             tb.setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         }
         LinearLayout tabs = new LinearLayout(this); tabs.setOrientation(LinearLayout.HORIZONTAL);
-        for (Button tb : new Button[] { tabTv, tabState, tabPc, tabChat, tabDoctor }) { LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1); tp.setMargins(dp(2), dp(2), dp(2), dp(2)); tabs.addView(tb, tp); }
+        for (Button tb : new Button[] { tabTv, tabPhone, tabState, tabPc, tabDoctor }) { LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1); tp.setMargins(dp(2), dp(2), dp(2), dp(2)); tabs.addView(tb, tp); }
         doctorRow = new LinearLayout(this); doctorRow.setOrientation(LinearLayout.HORIZONTAL); doctorRow.setBackgroundColor(BG); doctorRow.setPadding(dp(8), 0, dp(8), dp(2));
         for (Button tb : new Button[] { tabHarness, tabDisplay, tabOne, tabAway, tabSurf }) { LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1); tp.setMargins(dp(2), dp(2), dp(2), dp(2)); doctorRow.addView(tb, tp); } tabs.setPadding(dp(8), android.os.Build.VERSION.SDK_INT >= 30 ? dp(4) : dp(34), dp(8), dp(2)); tabs.setBackgroundColor(BG);
-        android.widget.FrameLayout body = new android.widget.FrameLayout(this); body.addView(sv); body.addView(oneView); body.addView(mouseView); body.addView(awayView); body.addView(harnessView); body.addView(displayView); body.addView(chat); body.addView(tvView); body.addView(pcView); body.addView(stateView); body.addView(surfView); body.addView(web); deskView = sv; deskLog = log;
-        LinearLayout all = new LinearLayout(this); all.setOrientation(LinearLayout.VERTICAL); all.setBackgroundColor(BG); all.addView(tabs); all.addView(doctorRow);
+        phoneRow = new LinearLayout(this); phoneRow.setOrientation(LinearLayout.HORIZONTAL); phoneRow.setBackgroundColor(BG); phoneRow.setPadding(dp(8), 0, dp(8), dp(2));
+        for (Button tb : new Button[] { tabBs, tabAg, tabChat }) { LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1); tp.setMargins(dp(2), dp(2), dp(2), dp(2)); phoneRow.addView(tb, tp); }
+        android.widget.FrameLayout body = new android.widget.FrameLayout(this); body.addView(sv); body.addView(oneView); body.addView(mouseView); body.addView(awayView); body.addView(harnessView); body.addView(displayView); body.addView(chat); body.addView(tvView); body.addView(pcView); body.addView(stateView); body.addView(surfView); body.addView(ph.bs); body.addView(ph.ag); body.addView(web); deskView = sv; deskLog = log;
+        LinearLayout all = new LinearLayout(this); all.setOrientation(LinearLayout.VERTICAL); all.setBackgroundColor(BG); all.addView(tabs); all.addView(doctorRow); all.addView(phoneRow);
         all.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         // One swiping surface, always in the same place on every tab, big enough to hit without looking:
         // up = Remote <-> Mouse (from One / Two: to the Remote); sideways = the Remote's previous / next slide.
@@ -233,7 +236,7 @@ public class MainActivity extends Activity {
         }
         tab(8);   // the app opens on the TV tab
     }
-    android.webkit.WebView web; View deskView; ScrollView oneView; LinearLayout oneLog, deskLog; Button tabRemote, tabOne, tabGlasses, tabMouse, tabAway, tabHarness; ScrollView harnessView, displayView; LinearLayout harnessLog, displayLog; Button tabDisplay, tabChat, tabTv, tabPc; Tv tv; View tvView; Pc pc; View pcView; State state; View stateView; Button tabState; Surf surf; View surfView; Button tabSurf, tabDoctor; LinearLayout doctorRow; android.webkit.WebView chat; String chatLoaded; ScrollView awayView; LinearLayout awayLog; TextView swipeBar; int cur; String remoteLoaded; Mouse mouse; View mouseView;
+    android.webkit.WebView web; View deskView; ScrollView oneView; LinearLayout oneLog, deskLog; Button tabRemote, tabOne, tabGlasses, tabMouse, tabAway, tabHarness; ScrollView harnessView, displayView; LinearLayout harnessLog, displayLog; Button tabDisplay, tabChat, tabTv, tabPc; Tv tv; View tvView; Pc pc; View pcView; State state; View stateView; Button tabState; Surf surf; View surfView; Button tabSurf, tabDoctor; Ph ph; Button tabPhone, tabBs, tabAg; LinearLayout phoneRow; LinearLayout doctorRow; android.webkit.WebView chat; String chatLoaded; ScrollView awayView; LinearLayout awayLog; TextView swipeBar; int cur; String remoteLoaded; Mouse mouse; View mouseView;
     /** Signing in to the harness (Doctor → Harness): its own page, in this app, where the password is typed once. The page
      *  is left again by itself the moment the sign-in is there. */
     void signIn() { remoteLoaded = null; tab(0); }
@@ -255,6 +258,9 @@ public class MainActivity extends Activity {
         doctorRow.setVisibility(doc ? View.VISIBLE : View.GONE); tabDoctor.setBackground(box(doc ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (doc && which != 0) prefs.edit().putInt("doctor", which).apply();
         surfView.setVisibility(which == 12 ? View.VISIBLE : View.GONE); tabSurf.setBackground(box(which == 12 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 12) surf.show(); else surf.hide();
         ui.removeCallbacks(signedInWatch); if (which == 0) ui.postDelayed(signedInWatch, 1500);
+        final boolean phone = which == 13 || which == 14 || which == 7;   /* the Phone tab: the Babysitter, the picked agent's chat, and this app's own agent (Claude) */
+        phoneRow.setVisibility(phone ? View.VISIBLE : View.GONE); tabPhone.setBackground(box(phone ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (phone) prefs.edit().putInt("phone", which).apply();
+        tabBs.setBackground(box(which == 13 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); tabAg.setBackground(box(which == 14 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); ph.show(which);
         stateView.setVisibility(which == 10 ? View.VISIBLE : View.GONE); tabState.setBackground(box(which == 10 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 10) state.show(); else state.hide();
         pcView.setVisibility(which == 9 ? View.VISIBLE : View.GONE); tabPc.setBackground(box(which == 9 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 9) pc.show();
         if (which == 8) tv.show(); swipeBar.setVisibility(View.GONE);   // the swipe bar led to the Remote tab, which is gone   // the TV tab uses that room for its message box
@@ -272,7 +278,7 @@ public class MainActivity extends Activity {
         if (web.getVisibility() != View.VISIBLE) return; String b = addr();
         if (signedIn(b)) { android.webkit.CookieManager.getInstance().flush(); remoteLoaded = b + "/remote"; web.loadUrl(remoteLoaded); } else ui.postDelayed(this, 1000);
     } };
-    @Override public void onBackPressed() { if (chat.getVisibility() == View.VISIBLE && chat.canGoBack()) chat.goBack(); else if (web.getVisibility() == View.VISIBLE && web.canGoBack()) web.goBack(); else super.onBackPressed(); }
+    @Override public void onBackPressed() { if (cur == 14) tab(13); else if (chat.getVisibility() == View.VISIBLE && chat.canGoBack()) chat.goBack(); else if (web.getVisibility() == View.VISIBLE && web.canGoBack()) web.goBack(); else super.onBackPressed(); }
 
     LinearLayout allView; int topH, navH, imeH;
     void applyInsets() {
@@ -659,6 +665,8 @@ public class MainActivity extends Activity {
         if ("refreshapp".equals(d)) { ownRefreshApp(); return; }
         if ("refreshpage".equals(d)) { ownRefreshPage(); return; }
         if ("nextapp".equals(d)) { ownNextApp(); return; }
+        if (d != null && d.startsWith("tab ")) { tab(Integer.parseInt(d.substring(4).trim())); return; }
+        if (d != null && d.startsWith("phonepick ")) { final String[] q = d.split(" ", 3); ph.pick(q[1], q.length > 2 ? q[2] : ""); return; }
         if (d != null && d.startsWith("air ")) { final String[] q = d.split(" ");   /* air on | air off | air feed <yaw> <pitch> <seconds>: a turn as the gyroscope would report it, thumb on the pad */
             if (q[1].equals("feed") && q.length > 4) { final float yw = Float.parseFloat(q[2]), pt = Float.parseFloat(q[3]); final int nn = Math.round(Float.parseFloat(q[4]) * 50); mouse.padDown = true; mouse.padDownAt = 0;
                 for (int fi = 0; fi < nn; fi++) ui.postDelayed(() -> mouse.airTurn(pt, 0, yw, 0.02f), fi * 20L); ui.postDelayed(() -> { mouse.padDown = false; trace("air mouse: fed turn ended at " + mouse.pos()); }, nn * 20L + 60); }
@@ -1018,7 +1026,7 @@ public class MainActivity extends Activity {
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH); i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         try { startActivityForResult(i, 8); } catch (Exception e) { heard(""); }
     }); } }
-    void heard(String said) { (chat.getVisibility() == View.VISIBLE ? chat : web).evaluateJavascript("window.__remoteDictated && window.__remoteDictated(" + org.json.JSONObject.quote(said) + ")", null); }
+    void heard(String said) { (cur == 14 ? ph.ag : chat.getVisibility() == View.VISIBLE ? chat : web).evaluateJavascript("window.__remoteDictated && window.__remoteDictated(" + org.json.JSONObject.quote(said) + ")", null); }
 
     void tvDictate() { Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH); i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM); try { startActivityForResult(i, 10); } catch (Exception e) { tv.box.setHint("No speech recognition on this phone"); } }
     void speak(boolean enter) {
