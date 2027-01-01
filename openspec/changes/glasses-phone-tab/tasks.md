@@ -10,3 +10,6 @@
 - [x] 3.4 Goal conversations in the phone list (`&goals=1`); a tap shows the goal as the dashboard does
 - [x] 3.5 The TV tab's message bar (text or hold-to-talk) sits under the Chat and Claude sub-tabs; what is about to be sent shows above it
 - [ ] 3.3 A real finger tap on a row; a spoken message on the phone
+## 4. Direct pages (after use on the phone)
+- [x] 4.1 The Chat and Claude sub-tabs load the agent's own page (`/studio?agent=`) from its own machine, not the one-agent chat page: that page lagged and showed nothing happening while the agent worked
+- [x] 4.2 Desk browser settings, 700 wide; the local app the page opens on is closed once so the chat shows

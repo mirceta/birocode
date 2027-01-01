@@ -10,9 +10,9 @@ import android.webkit.WebView;
  */
 final class Ph {
     final MainActivity a; WebView bs, ag; String bsLoaded, agLoaded; volatile String agName = "";
-    Ph(MainActivity a) { this.a = a; bs = page(); ag = page(); bs.addJavascriptInterface(this, "GlassesPhone"); ag.addJavascriptInterface(a.new Bridge(), "GlassesDesk");   /* the chat page's Dictate button */
+    Ph(MainActivity a) { this.a = a; bs = page(); ag = page(); desk(ag); desk(a.chat); bs.addJavascriptInterface(this, "GlassesPhone"); ag.addJavascriptInterface(a.new Bridge(), "GlassesDesk");   /* the chat page's Dictate button */
         bs.setWebViewClient(new android.webkit.WebViewClient() { @Override public void onPageFinished(WebView v, String u) { v.evaluateJavascript(FIT, null); } });
-        ag.setWebViewClient(new android.webkit.WebViewClient() { @Override public void onPageFinished(WebView v, String u) { android.webkit.CookieManager.getInstance().flush(); if (docked) v.evaluateJavascript(NO_COMPOSE, null); } });
+        ag.setWebViewClient(new android.webkit.WebViewClient() { @Override public void onPageFinished(WebView v, String u) { android.webkit.CookieManager.getInstance().flush(); v.evaluateJavascript(CHAT_FIRST, null); } });
     }
     WebView page() { WebView w = new WebView(a); w.getSettings().setUseWideViewPort(true); w.getSettings().setLoadWithOverviewMode(true); w.setBackgroundColor(MainActivity.BG); w.getSettings().setJavaScriptEnabled(true); w.getSettings().setDomStorageEnabled(true); w.setVisibility(View.GONE); return w; }
     /** The Babysitter's rows on a phone: the two widest columns go, the letters are phone-sized, and a tap on a row picks its agent. */
@@ -22,6 +22,14 @@ final class Ph {
         + "try{var h=JSON.parse(window.__bannerKeys()).find(function(x){return x.key===k});if(h)n=h.name+' @ '+h.machine;}catch(x){}GlassesPhone.pick(k,n);},true);})()";
     /** Where the TV tab's message bar sits while a chat of this tab is open, with what is about to be sent shown above it. */
     android.widget.LinearLayout dockBox; android.widget.TextView prev; boolean docked, goalShown;
+    /** The agent's own page on a phone: laid out wider than the phone, so as much fits as in a browser's desktop view, and opened on the chat. */
+    static final String CHAT_FIRST = "(function(){if(location.pathname.indexOf('/studio')!==0)return;var m=document.querySelector('meta[name=viewport]')||document.head.appendChild(document.createElement('meta'));m.name='viewport';m.content='width=700';"
+        /* the page opens on the local app it last showed, which covers the chat on a phone: that app's own button is pressed once, which is how the page closes it */
+        + "if(window.__gdN)return;window.__gdN=1;var n=0,t=setInterval(function(){n++;var on=document.querySelector('.phone__apps [role=tab][aria-selected=true]'),sp=document.querySelector('.phone__split');"
+        + "if(on&&!(sp&&sp.getAttribute('aria-pressed')==='true')){clearInterval(t);on.click();}else if(n>24||(n>6&&document.querySelector('.phone__apps')&&!on))clearInterval(t);},350);})()";
+    /** The settings of our own screen in the glasses: a desk browser, wide layout, pinch to zoom. */
+    static void desk(WebView w) { w.getSettings().setUseWideViewPort(true); w.getSettings().setLoadWithOverviewMode(true); w.getSettings().setSupportZoom(true); w.getSettings().setBuiltInZoomControls(true); w.getSettings().setDisplayZoomControls(false);
+        w.getSettings().setUserAgentString(w.getSettings().getUserAgentString().replace("Mobile ", "").replace("; wv", "")); }
     static final String NO_COMPOSE = "(function(){if(document.getElementById('gd-nc'))return;var s=document.createElement('style');s.id='gd-nc';s.textContent='.rchat__box,.remote__mic,.rchat__send{display:none!important}.rchat__compose{padding:4px 8px!important}';document.head.appendChild(s);})()";
     android.view.View dock() {
         dockBox = new android.widget.LinearLayout(a); dockBox.setOrientation(android.widget.LinearLayout.VERTICAL); dockBox.setBackgroundColor(MainActivity.BG); dockBox.setPadding(a.dp(6), 0, a.dp(6), a.dp(4)); dockBox.setVisibility(View.GONE);
@@ -70,9 +78,14 @@ final class Ph {
         final String src = key.substring(0, bar), repoId = key.substring(bar + 1); agName = name == null ? "" : name; goalShown = false;
         String[] hit = null; for (String[] g : a.tv.allAgents) if (g[0].equals(repoId) && g[3].equals(src)) hit = g;   /* the same record the TV tab writes to: it names the conversation */
         a.tv.phoneAgent = hit != null ? hit : new String[] { repoId, agName.isEmpty() ? "the agent" : agName, "", src, "" };
-        /* always this hub's own chat page: for another machine's agent it reads and writes through the hub, so that machine's harness may be older */
-        final String url = a.addr() + "/remote?chat=" + repoId + ("self".equals(src) ? "" : "&source=" + android.net.Uri.encode(src));
-        MainActivity.trace("phone tab: chat of " + agName + " -> " + ScreenActivity.brief(url));
-        a.ui.post(() -> { agLoaded = url; ag.loadUrl(url); a.tabAg.setText(agName.isEmpty() ? "Chat" : agName); a.tab(14); });
+        /* the agent's own page, the one the harness itself serves and a browser opens: nothing in between */
+        a.ui.post(() -> { a.tabAg.setText(agName.isEmpty() ? "Chat" : agName); a.tab(14); });
+        a.work.execute(() -> {
+            final String base = a.addr(), origin = a.originOf(base, src), path = "/studio?agent=" + repoId;
+            if (origin == null || origin.isEmpty()) { MainActivity.trace("phone tab: the hub does not know the machine of " + agName); return; }
+            final String url = "self".equals(src) ? origin + path : a.handOver(base, src, origin, path);
+            MainActivity.trace("phone tab: page of " + agName + " -> " + ScreenActivity.brief(url));
+            a.ui.post(() -> { agLoaded = url; ag.loadUrl(url); place(a.cur); });
+        });
     }
 }

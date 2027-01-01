@@ -184,9 +184,9 @@ public class MainActivity extends Activity {
         // itself: the harness's one-agent chat page (/remote?chat=) in a second web view, sharing the Remote tab's sign-in
         chat = new android.webkit.WebView(this); chat.setBackgroundColor(BG);
         chat.getSettings().setJavaScriptEnabled(true); chat.getSettings().setDomStorageEnabled(true);
-        chat.setWebViewClient(new android.webkit.WebViewClient() { @Override public void onPageFinished(android.webkit.WebView v, String u) { if (ph != null && ph.docked) v.evaluateJavascript(Ph.NO_COMPOSE, null); } });
+        chat.setWebViewClient(new android.webkit.WebViewClient() { @Override public void onPageFinished(android.webkit.WebView v, String u) { v.evaluateJavascript(Ph.CHAT_FIRST, null); } });
         // loaded in the background as soon as the app starts, so the tab shows the chat the moment it is opened
-        ui.postDelayed(() -> { try { final String cb = addr(); if (chatLoaded == null && signedIn(cb)) { chatLoaded = cb + "/remote?chat=" + REPO; chat.loadUrl(chatLoaded); trace("claude tab: chat page loading in the background"); } } catch (Throwable ignored) { } }, 1500);
+        ui.postDelayed(() -> { try { final String cb = addr(); if (chatLoaded == null && signedIn(cb)) { chatLoaded = cb + "/studio?agent=" + REPO; chat.loadUrl(chatLoaded); trace("claude tab: chat page loading in the background"); } } catch (Throwable ignored) { } }, 1500);
         chat.addJavascriptInterface(new Bridge(), "GlassesDesk");   // its Dictate button
         tabChat = button("Claude", 0xFF24303D, v -> tab(7));
         ui.postDelayed(() -> doExtra(getIntent()), 1500);
@@ -265,7 +265,7 @@ public class MainActivity extends Activity {
         pcView.setVisibility(which == 9 ? View.VISIBLE : View.GONE); tabPc.setBackground(box(which == 9 ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); if (which == 9) pc.show();
         if (which == 8) tv.show(); swipeBar.setVisibility(View.GONE);   // the swipe bar led to the Remote tab, which is gone   // the TV tab uses that room for its message box
         chat.setVisibility(which == 7 ? View.VISIBLE : View.GONE); tabChat.setBackground(box(which == 7 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
-        if (which == 7) { final String cb = addr(); final String want = cb + (signedIn(cb) ? "/remote?chat=" + REPO : "/studio"); if (!want.equals(chatLoaded)) { chatLoaded = want; chat.loadUrl(want); } } tabGlasses.setBackground(box(which == 2 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
+        if (which == 7) { final String cb = addr(); final String want = cb + (signedIn(cb) ? "/studio?agent=" + REPO : "/studio"); if (!want.equals(chatLoaded)) { chatLoaded = want; chat.loadUrl(want); } } tabGlasses.setBackground(box(which == 2 ? 0xFF1F4F7D : 0xFF24303D, 0, 12));
         if (remote) {
             // no PIN: signed out, the harness's ordinary password page comes first (typed once, the cookie keeps), then the remote
             final String b = addr(); String want = b + (signedIn(b) ? "/remote" : "/studio");
@@ -741,6 +741,21 @@ public class MainActivity extends Activity {
         trace("own screen: open " + label + " -> " + ScreenActivity.brief(url));
         ScreenActivity.request(key, url, "window.postMessage({type:'birocode:open-agent',agent:'" + repoId + "'}, window.location.origin)");
         return null;
+    }
+    /** The address that shows <path> on another machine: straight there when this app is signed in on it, else through the
+     *  one-time hand-over code the hub obtains from that machine (nothing is typed). Call from a background thread. */
+    String handOver(String base, String key, String origin, String path) {
+        final String cookie = android.webkit.CookieManager.getInstance().getCookie(origin);
+        if (cookie != null && cookie.contains("claudeweb_session=")) return origin + path;
+        String pin = "";
+        try {
+            HttpURLConnection h = (HttpURLConnection) new URL(base + "/api/remote/relay/" + java.net.URLEncoder.encode(key, "UTF-8") + "/remote/pair/new").openConnection();
+            h.setRequestMethod("POST"); h.setConnectTimeout(6000); h.setReadTimeout(8000); String c = android.webkit.CookieManager.getInstance().getCookie(base); if (c != null) h.setRequestProperty("Cookie", c);
+            h.setDoOutput(true); h.setFixedLengthStreamingMode(0); h.getOutputStream().close();
+            if (h.getResponseCode() == 200) { java.util.Scanner sc = new java.util.Scanner(h.getInputStream(), "UTF-8").useDelimiter("\\A"); java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"pin\":\"(\\d{6})\"").matcher(sc.hasNext() ? sc.next() : ""); if (m.find()) pin = m.group(1); }
+            h.disconnect();
+        } catch (Throwable e) { trace("no hand-over code from that machine: " + e); }
+        return pin.length() == 6 ? origin + "/remote?pin=" + pin + "&then=" + android.net.Uri.encode(path) : origin + path;
     }
     static volatile MainActivity app;
     /**
