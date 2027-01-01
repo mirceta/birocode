@@ -7,4 +7,6 @@
 ## 3. Verify
 - [x] 3.1 List and a chat with an agent on another machine seen on the phone
 - [ ] 3.2 A message sent from the Chat sub-tab to another machine's agent
-- [ ] 3.3 A real finger tap on a row
+- [x] 3.4 Goal conversations in the phone list (`&goals=1`); a tap shows the goal as the dashboard does
+- [x] 3.5 The TV tab's message bar (text or hold-to-talk) sits under the Chat and Claude sub-tabs; what is about to be sent shows above it
+- [ ] 3.3 A real finger tap on a row; a spoken message on the phone

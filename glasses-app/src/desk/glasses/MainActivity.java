@@ -184,7 +184,7 @@ public class MainActivity extends Activity {
         // itself: the harness's one-agent chat page (/remote?chat=) in a second web view, sharing the Remote tab's sign-in
         chat = new android.webkit.WebView(this); chat.setBackgroundColor(BG);
         chat.getSettings().setJavaScriptEnabled(true); chat.getSettings().setDomStorageEnabled(true);
-        chat.setWebViewClient(new android.webkit.WebViewClient());
+        chat.setWebViewClient(new android.webkit.WebViewClient() { @Override public void onPageFinished(android.webkit.WebView v, String u) { if (ph != null && ph.docked) v.evaluateJavascript(Ph.NO_COMPOSE, null); } });
         // loaded in the background as soon as the app starts, so the tab shows the chat the moment it is opened
         ui.postDelayed(() -> { try { final String cb = addr(); if (chatLoaded == null && signedIn(cb)) { chatLoaded = cb + "/remote?chat=" + REPO; chat.loadUrl(chatLoaded); trace("claude tab: chat page loading in the background"); } } catch (Throwable ignored) { } }, 1500);
         chat.addJavascriptInterface(new Bridge(), "GlassesDesk");   // its Dictate button
@@ -209,7 +209,7 @@ public class MainActivity extends Activity {
         for (Button tb : new Button[] { tabHarness, tabDisplay, tabOne, tabAway, tabSurf }) { LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1); tp.setMargins(dp(2), dp(2), dp(2), dp(2)); doctorRow.addView(tb, tp); } tabs.setPadding(dp(8), android.os.Build.VERSION.SDK_INT >= 30 ? dp(4) : dp(34), dp(8), dp(2)); tabs.setBackgroundColor(BG);
         phoneRow = new LinearLayout(this); phoneRow.setOrientation(LinearLayout.HORIZONTAL); phoneRow.setBackgroundColor(BG); phoneRow.setPadding(dp(8), 0, dp(8), dp(2));
         for (Button tb : new Button[] { tabBs, tabAg, tabChat }) { LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1); tp.setMargins(dp(2), dp(2), dp(2), dp(2)); phoneRow.addView(tb, tp); }
-        android.widget.FrameLayout body = new android.widget.FrameLayout(this); body.addView(sv); body.addView(oneView); body.addView(mouseView); body.addView(awayView); body.addView(harnessView); body.addView(displayView); body.addView(chat); body.addView(tvView); body.addView(pcView); body.addView(stateView); body.addView(surfView); body.addView(ph.bs); body.addView(ph.ag); body.addView(web); deskView = sv; deskLog = log;
+        android.widget.FrameLayout body = new android.widget.FrameLayout(this); body.addView(sv); body.addView(oneView); body.addView(mouseView); body.addView(awayView); body.addView(harnessView); body.addView(displayView); body.addView(chat); body.addView(tvView); body.addView(pcView); body.addView(stateView); body.addView(surfView); body.addView(ph.bs); body.addView(ph.ag); body.addView(web); body.addView(ph.dock(), new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)); deskView = sv; deskLog = log;
         LinearLayout all = new LinearLayout(this); all.setOrientation(LinearLayout.VERTICAL); all.setBackgroundColor(BG); all.addView(tabs); all.addView(doctorRow); all.addView(phoneRow);
         all.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         // One swiping surface, always in the same place on every tab, big enough to hit without looking:

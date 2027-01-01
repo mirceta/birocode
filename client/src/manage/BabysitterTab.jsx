@@ -39,7 +39,7 @@ function GoalRow({ c, now }) {
   const last = lastSignOfLife(c);
   const title = subagentTitle(c, 90);
   return (
-    <tr className="bs__row bs__row--goal" data-bs-goal={c.id} title={c.goal.goal || title}>
+    <tr className="bs__row bs__row--goal" data-bs-goal={c.id} data-bs-goal-title={title} title={c.goal.goal || title}>
       <td className="bs__cards"><span className="bs__goaltitle">{title}</span></td>
       <td>
         <button type="button" className="bs__agent bs__agent--goal" title="double-click: open this goal conversation" data-bs-open-goal={c.id}
@@ -292,6 +292,10 @@ export default function BabysitterTab() {
     el?.scrollIntoView({ block: 'center' });
   }, [banner, picked, bannerRows?.length]);
 
+  // `&goals=1` (the Android app's Phone tab): the goal conversations at work, or ended within the day, stand above the agents.
+  const bannerGoals = banner && new URLSearchParams(window.location.search).get('goals')
+    ? goals.filter((c) => goalAtWork(c) || now - lastSignOfLife(c) < 24 * 3600 * 1000).sort((x, y) => (goalAtWork(y) ? 1 : 0) - (goalAtWork(x) ? 1 : 0) || lastSignOfLife(y) - lastSignOfLife(x))
+    : [];
   if (!data && !error) return <div className="bs bs--empty">loading…</div>;
   if (banner) return (
     <div className="bs bs--banner" data-babysitter-banner={banner}>
@@ -299,6 +303,7 @@ export default function BabysitterTab() {
       <table className="bs__table">
         <thead><tr><th>{banner === 'recurring' ? 'Recurring tasks · cards' : 'Kanban cards'}</th><th>Agent · state</th><th>Going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th></tr></thead>
         <tbody>
+          {bannerGoals.map((c) => <GoalRow key={c.id} c={c} now={now} />)}
           {bannerRows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={false} onToggle={() => {}} onOpenAgent={() => {}} cards={cardsOf(cardMap, r)} live={liveByKey[rowKey(r)] || null} color={colorOf(r)} mark={markOf(r)} recurring={recurringOf(recurringMap, r)} history={null} picked={picked === rowKey(r)} listRecurring={banner === 'recurring'} />)}
           {bannerRows.length === 0 && <tr><td colSpan={6} className="bs__dim">No agents in this list right now.</td></tr>}
         </tbody>
