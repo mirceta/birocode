@@ -669,6 +669,10 @@ public class MainActivity extends Activity {
         if ("nextapp".equals(d)) { ownNextApp(); return; }
         if (d != null && d.startsWith("saytest ")) { tv.parts.add(d.substring(8)); tv.settled = true; tv.showDraft(null); return; }   /* a message as if it had just been spoken: it waits for the swipe */
         if ("sayno".equals(d)) { tv.decide(-1); return; }
+        if ("rectest".equals(d)) { work.execute(() -> { try {   /* a two-second recording kept as if the speech service had failed */
+            java.io.File dir = new java.io.File(getExternalFilesDir(null), "recordings"); dir.mkdirs(); final java.io.File f = new java.io.File(dir, "rec-" + System.currentTimeMillis() + ".m4a");
+            android.media.MediaRecorder r = new android.media.MediaRecorder(); r.setAudioSource(android.media.MediaRecorder.AudioSource.MIC); r.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4); r.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC); r.setAudioSamplingRate(16000); r.setAudioEncodingBitRate(48000); r.setOutputFile(f.getAbsolutePath()); r.prepare(); r.start(); Thread.sleep(2000); r.stop(); r.release();
+            hist.recording(f.getPath(), "test: the service was treated as not reachable"); } catch (Throwable e) { trace("rectest: " + e); } }); return; }
         if (d != null && d.startsWith("tab ")) { tab(Integer.parseInt(d.substring(4).trim())); return; }
         if (d != null && d.startsWith("phonepick ")) { final String[] q = d.split(" ", 3); ph.pick(q[1], q.length > 2 ? q[2] : ""); return; }
         if (d != null && d.startsWith("air ")) { final String[] q = d.split(" ");   /* air on | air off | air feed <yaw> <pitch> <seconds>: a turn as the gyroscope would report it, thumb on the pad */

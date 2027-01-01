@@ -206,7 +206,7 @@ final class Tv {
     android.media.MediaRecorder rec; java.io.File clip; long recAt;
     void record() {
         try {
-            clip = new java.io.File(a.getCacheDir(), "talk.m4a");
+            java.io.File dir = new java.io.File(a.getExternalFilesDir(null), "recordings"); dir.mkdirs(); clip = new java.io.File(dir, "rec-" + System.currentTimeMillis() + ".m4a");   /* kept on the phone: a recording that could not be turned into text is not lost */
             android.media.MediaRecorder r = new android.media.MediaRecorder();
             r.setAudioSource(android.media.MediaRecorder.AudioSource.MIC); r.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4); r.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);
             r.setAudioSamplingRate(16000); r.setAudioEncodingBitRate(48000); r.setMaxDuration(240000); r.setOutputFile(clip.getAbsolutePath());
@@ -214,33 +214,41 @@ final class Tv {
             msgBanner("LISTENING  ·  OpenAI", "Speak…", "", "release the button when you are done");
         } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv record", e); rec = null; holding = false; msgBanner("NO MICROPHONE", "Recording did not start", String.valueOf(e.getMessage()), ""); a.ui.postDelayed(hide, 2500); }
     }
+    /** The recordings of the message being spoken (one per hold): they go into its entry on the Messages tab. */
+    final List<String> clips = new ArrayList<>();
+    /** A recording turned into text by OpenAI: { text, error }, one of them empty. Blocking: call from a background thread. */
+    String[] transcribe(java.io.File f) {
+        String text = "", err = ""; final String key = a.prefs.getString("openaiKey", "");
+        if (key.isEmpty()) return new String[] { "", "No OpenAI key is saved in this app (Doctor → Harness → Speech to text)" };
+        try {
+            String bd = "----gd" + System.nanoTime();
+            java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL("https://api.openai.com/v1/audio/transcriptions").openConnection();
+            h.setRequestMethod("POST"); h.setConnectTimeout(8000); h.setReadTimeout(120000); h.setDoOutput(true);
+            h.setRequestProperty("Authorization", "Bearer " + key); h.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + bd);
+            java.io.OutputStream o = h.getOutputStream(); java.nio.charset.Charset u = java.nio.charset.StandardCharsets.UTF_8;
+            o.write(("--" + bd + "\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\ngpt-4o-mini-transcribe\r\n").getBytes(u));
+            o.write(("--" + bd + "\r\nContent-Disposition: form-data; name=\"response_format\"\r\n\r\njson\r\n").getBytes(u));
+            o.write(("--" + bd + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"clip.m4a\"\r\nContent-Type: audio/mp4\r\n\r\n").getBytes(u));
+            try (java.io.InputStream in = new java.io.FileInputStream(f)) { byte[] b = new byte[16384]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n); }
+            o.write(("\r\n--" + bd + "--\r\n").getBytes(u)); o.close();
+            int code = h.getResponseCode();
+            java.io.InputStream rs = code >= 200 && code < 300 ? h.getInputStream() : h.getErrorStream();
+            java.util.Scanner sc = new java.util.Scanner(rs, "UTF-8").useDelimiter("\\A"); String body = sc.hasNext() ? sc.next() : ""; h.disconnect();
+            if (code == 200) { text = new org.json.JSONObject(body).optString("text").trim(); if (text.isEmpty()) err = "OpenAI heard no words in the recording"; }
+            else { org.json.JSONObject eo = null; try { eo = new org.json.JSONObject(body).optJSONObject("error"); } catch (Throwable ignored) { } err = code == 401 ? "OpenAI refused the key (401). Check the key and the billing at platform.openai.com." : "OpenAI answered " + code + (eo == null ? "" : ": " + eo.optString("message")); }
+        } catch (Throwable e) { err = "Could not reach OpenAI: " + e.getMessage(); }
+        return new String[] { text, err };
+    }
     void recordEnd() {
         final android.media.MediaRecorder r = rec; rec = null; final long ms = System.currentTimeMillis() - recAt;
         try { r.stop(); } catch (Throwable ignored) { } try { r.release(); } catch (Throwable ignored) { }
-        if (ms < 500) { settle(); return; }
+        if (ms < 500) { try { clip.delete(); } catch (Throwable ignored) { } settle(); return; }
         msgBanner("ONE MOMENT", "Writing it down…", "", "");
-        final String key = a.prefs.getString("openaiKey", ""); final java.io.File f = clip;
+        final java.io.File f = clip;
         a.work.execute(() -> {
-            String text = "", err = "";
-            try {
-                String bd = "----gd" + System.nanoTime();
-                java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL("https://api.openai.com/v1/audio/transcriptions").openConnection();
-                h.setRequestMethod("POST"); h.setConnectTimeout(8000); h.setReadTimeout(60000); h.setDoOutput(true);
-                h.setRequestProperty("Authorization", "Bearer " + key); h.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + bd);
-                java.io.OutputStream o = h.getOutputStream(); java.nio.charset.Charset u = java.nio.charset.StandardCharsets.UTF_8;
-                o.write(("--" + bd + "\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\ngpt-4o-mini-transcribe\r\n").getBytes(u));
-                o.write(("--" + bd + "\r\nContent-Disposition: form-data; name=\"response_format\"\r\n\r\njson\r\n").getBytes(u));
-                o.write(("--" + bd + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"clip.m4a\"\r\nContent-Type: audio/mp4\r\n\r\n").getBytes(u));
-                try (java.io.InputStream in = new java.io.FileInputStream(f)) { byte[] b = new byte[16384]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n); }
-                o.write(("\r\n--" + bd + "--\r\n").getBytes(u)); o.close();
-                int code = h.getResponseCode();
-                java.io.InputStream rs = code >= 200 && code < 300 ? h.getInputStream() : h.getErrorStream();
-                java.util.Scanner sc = new java.util.Scanner(rs, "UTF-8").useDelimiter("\\A"); String body = sc.hasNext() ? sc.next() : ""; h.disconnect();
-                if (code == 200) text = new org.json.JSONObject(body).optString("text").trim();
-                else err = code == 401 ? "OpenAI refused the key (401). Check the key and the billing at platform.openai.com." : "OpenAI answered " + code + ": " + new org.json.JSONObject(body).optJSONObject("error").optString("message");
-            } catch (Throwable e) { err = "Could not reach OpenAI: " + e.getMessage(); }
+            final String[] got = transcribe(f); final String text = got[0], err = got[1];
             final String t = text, er = err;
-            a.ui.post(() -> { if (!er.isEmpty()) { settled = true; msgBanner("SPEECH FAILED", "Not written down", er, "hold the bar to try again"); a.ui.removeCallbacks(hide); if (parts.isEmpty()) { draft = null; padOff(); a.ui.postDelayed(hide, 5000); } else a.ui.postDelayed(() -> showDraft("That part was not written down: the message is as it was"), 3500); } else { said.setLength(0); said.append(t); settle(); } });
+            a.ui.post(() -> { if (!er.isEmpty()) { settled = true; a.hist.recording(f.getPath(), er); msgBanner("SPEECH FAILED", "The recording is kept", er, "Messages tab → Turn into text, when the service is back"); a.ui.removeCallbacks(hide); if (parts.isEmpty()) { draft = null; padOff(); a.ui.postDelayed(hide, 5000); } else a.ui.postDelayed(() -> showDraft("That part was not written down: the message is as it was"), 3500); } else { clips.add(f.getPath()); said.setLength(0); said.append(t); settle(); } });
         });
     }
     void talkEnd() {
@@ -261,7 +269,8 @@ final class Tv {
     final List<String> parts = new ArrayList<>();
     void showDraft(String note) {
         draft = android.text.TextUtils.join(" ", parts);
-        if (draftHid == 0) draftHid = a.hist.add(draft, "spoken"); else a.hist.text(draftHid, draft);   /* kept on the phone from the moment it was heard */
+        if (draftHid == 0) draftHid = a.hist.add(draft, "spoken"); else a.hist.text(draftHid, draft);
+        if (!clips.isEmpty()) { a.hist.audio(draftHid, new ArrayList<>(clips)); clips.clear(); }   /* kept on the phone from the moment it was heard */
         if (goalNow() != null) a.hist.want(draftHid, "goal", goalNow(), labelOf("goal", goalNow())); else if (!onPhone() && archTarget) a.hist.want(draftHid, "arch", new String[] { "", "the arch agent" }, "the arch agent"); else if (current() != null) a.hist.want(draftHid, "agent", current(), labelOf("agent", current()));
         swipePad.setText("→ send     ↑ keep ⚑     hold: add more\n← delete last part     ↓ discard all"); swipePad.setBackground(a.box(0xFF1F5F3A, 0xFF3FB97A, 12));
         msgBanner("MESSAGE TO " + who().toUpperCase() + (parts.size() > 1 ? "   ·   " + parts.size() + " PARTS" : ""), note != null ? note : "Send?", draft,

@@ -20,7 +20,7 @@ final class Hist {
             for (int i = 0; i < arr.length(); i++) list.add(arr.getJSONObject(i)); } catch (Throwable e) { MainActivity.trace("messages: the saved history could not be read: " + e); }
     }
     synchronized void save() {
-        try { while (list.size() > KEEP) list.remove(0); org.json.JSONArray arr = new org.json.JSONArray(); for (org.json.JSONObject o : list) arr.put(o);
+        try { while (list.size() > KEEP) { org.json.JSONArray old = list.remove(0).optJSONArray("audio"); for (int i = 0; old != null && i < old.length(); i++) new java.io.File(old.optString(i)).delete(); } org.json.JSONArray arr = new org.json.JSONArray(); for (org.json.JSONObject o : list) arr.put(o);
             java.io.File tmp = new java.io.File(file.getPath() + ".tmp"); java.io.FileOutputStream f = new java.io.FileOutputStream(tmp); f.write(arr.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)); f.getFD().sync(); f.close(); tmp.renameTo(file);
         } catch (Throwable e) { MainActivity.trace("messages: the history could not be saved: " + e); }
         a.ui.post(this::draw);
@@ -38,6 +38,32 @@ final class Hist {
         final org.json.JSONObject o = get(id); if (o == null) return;
         try { o.put("kind", kind).put("label", label).put("t", new org.json.JSONArray(java.util.Arrays.asList(t == null ? new String[0] : t))).put("tries", o.optInt("tries") + 1).put("status", "sending…").put("ok", false).put("triedAt", System.currentTimeMillis()); } catch (Throwable ignored) { }
         save();
+    }
+    /** The recordings a spoken message was made from are kept with it. */
+    synchronized void audio(long id, java.util.List<String> paths) { final org.json.JSONObject o = get(id); if (o == null) return; try { org.json.JSONArray arr = o.optJSONArray("audio"); if (arr == null) arr = new org.json.JSONArray(); for (String p : paths) arr.put(p); o.put("audio", arr); } catch (Throwable ignored) { } save(); }
+    /** A recording that could not be turned into text: kept as an entry of its own, to be turned into text later. */
+    synchronized long recording(String path, String why) {
+        final long id = System.currentTimeMillis();
+        try { list.add(new org.json.JSONObject().put("id", id).put("at", id).put("text", "").put("how", "spoken").put("audio", new org.json.JSONArray().put(path)).put("status", "RECORDING KEPT, not turned into text yet: " + why).put("ok", false).put("tries", 0)); } catch (Throwable ignored) { }
+        MainActivity.trace("messages: a recording was kept, not turned into text: " + why); save(); return id;
+    }
+    android.media.MediaPlayer player;
+    void play(org.json.JSONObject o) {
+        try { if (player != null) { player.release(); player = null; } final org.json.JSONArray arr = o.optJSONArray("audio"); if (arr == null || arr.length() == 0) return; playFrom(arr, 0); } catch (Throwable e) { a.tv.note("The recording could not be played: " + e.getMessage()); }
+    }
+    void playFrom(final org.json.JSONArray arr, final int i) throws Exception {
+        if (i >= arr.length()) return; player = new android.media.MediaPlayer(); player.setDataSource(arr.optString(i)); player.setOnCompletionListener(mp -> { mp.release(); player = null; try { playFrom(arr, i + 1); } catch (Throwable ignored) { } }); player.prepare(); player.start();
+    }
+    /** Turns the entry's recordings into text now (the speech service is asked again). */
+    void toText(final org.json.JSONObject o, final android.widget.Button b) {
+        b.setEnabled(false); b.setText("Turning into text…");
+        a.work.execute(() -> {
+            final org.json.JSONArray arr = o.optJSONArray("audio"); final StringBuilder all = new StringBuilder(); String err = "";
+            for (int i = 0; arr != null && i < arr.length() && err.isEmpty(); i++) { final java.io.File f = new java.io.File(arr.optString(i)); if (!f.exists()) { err = "the recording file is gone"; break; } final String[] got = a.tv.transcribe(f); if (!got[1].isEmpty()) err = got[1]; else { if (all.length() > 0) all.append(' '); all.append(got[0]); } }
+            final long id = o.optLong("id");
+            if (err.isEmpty()) { synchronized (this) { try { o.put("text", all.toString()); } catch (Throwable ignored) { } } status(id, "turned into text: not sent yet", false); }
+            else status(id, "RECORDING KEPT, not turned into text yet: " + err, false);
+        });
     }
     /** Where a message was aimed when it was heard, before any send: so a discarded or lost one still names its target. */
     synchronized void want(long id, String kind, String[] t, String label) { final org.json.JSONObject o = get(id); if (o == null) return; try { o.put("kind", kind).put("label", label).put("t", new org.json.JSONArray(java.util.Arrays.asList(t))); } catch (Throwable ignored) { } save(); }
@@ -64,7 +90,15 @@ final class Hist {
             final org.json.JSONObject o = snap.get(i); final boolean ok = o.optBoolean("ok"); final String text = o.optString("text"), label = o.optString("label");
             LinearLayout c = a.card(f.format(new java.util.Date(o.optLong("at"))) + "   ·   " + o.optString("how") + (o.optInt("tries") > 1 ? "   ·   tried " + o.optInt("tries") + " times" : ""));
             TextView st = a.text((ok ? "✓ " : "✗ ") + o.optString("status") + (label.isEmpty() ? "" : "\nto: " + label), 15, ok ? MainActivity.OK : 0xFFFF7B72, true); c.addView(st);
-            TextView tx = a.text(text.isEmpty() ? "(no text)" : text, 15, MainActivity.TX, false); tx.setTextIsSelectable(true); tx.setPadding(0, a.dp(6), 0, a.dp(6)); c.addView(tx);
+            TextView tx = a.text(text.isEmpty() ? (o.optJSONArray("audio") != null ? "(no text yet: the recording is kept)" : "(no text)") : text, 15, MainActivity.TX, false); tx.setTextIsSelectable(true); tx.setPadding(0, a.dp(6), 0, a.dp(6)); c.addView(tx);
+            final org.json.JSONArray au = o.optJSONArray("audio");
+            if (au != null && au.length() > 0) {
+                long bytes = 0; for (int k = 0; k < au.length(); k++) bytes += new java.io.File(au.optString(k)).length();
+                final android.widget.Button pl = a.button("▶  Play the recording" + (bytes > 0 ? "  (" + Math.max(1, bytes / 6000) + " s)" : "  (file gone)"), 0xFF24303D, v -> play(o));
+                final android.widget.Button tt = a.button(text.isEmpty() ? "✎  Turn into text" : "✎  Turn into text again", text.isEmpty() ? 0xFF6D28D9 : 0xFF24303D, null); tt.setOnClickListener(v -> toText(o, tt));
+                for (android.widget.Button b : new android.widget.Button[] { pl, tt }) { b.setTextSize(13); b.setMaxLines(2); b.setPadding(a.dp(4), a.dp(6), a.dp(4), a.dp(6)); }
+                c.addView(a.row(pl, tt));
+            }
             if (!text.isEmpty()) {
                 final boolean same = o.optJSONArray("t") != null && !o.optString("kind").isEmpty();
                 android.widget.Button again = a.button(same ? "Send again\nto " + label : "No target was set", same ? 0xFF238636 : 0xFF24303D, same ? v -> a.tv.resend(o, true) : null);
