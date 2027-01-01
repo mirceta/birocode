@@ -1,6 +1,6 @@
 ## 1. Babysitter tab
-- [x] 1.1 Read `/api/arch/conversations` every 10 s; keep goal conversations that run, poll, or are held
-- [x] 1.2 Draw them above the agent rows, with state, active step, turns and last sign of life
+- [x] 1.1 Read `/api/arch/conversations` every 10 s; keep the goal conversations that are not archived
+- [x] 1.2 Draw them among the agent rows in one order: at work first, a finished one where an agent that stopped then would stand; ended over a day ago = hidden with the idle agents
 - [x] 1.3 Button per goal: double-click opens `?layout=tabs&tab=arch:<id>`
 ## 2. Glasses Desk
 - [x] 2.1 A dashboard address with `tab=arch:<id>` opens in the main pane of the own screen

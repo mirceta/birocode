@@ -51,7 +51,7 @@ function GoalRow({ c, now }) {
       <td className="bs__note" title={dot.label}>{step ? <small>step {step.index}{plan.length ? `/${plan.length}` : ''}: {step.title}</small> : <small>{dot.label}</small>}</td>
       <td className="bs__nowrap" title="turns used of the goal's cap">{iterationsWord(c) || '—'}</td>
       <td className="bs__nowrap" title={last ? `last sign of life: ${exact(last)}` : ''}>{last ? `${dur(now - last)} ago` : '—'}</td>
-      <td className="bs__nowrap">—</td>
+      <td className="bs__nowrap" title={goalAtWork(c) ? 'at work' : `ended ${exact(last)}`}>{goalAtWork(c) || !last ? '—' : <b>{dur(now - last)}</b>}</td>
     </tr>
   );
 }
@@ -143,10 +143,10 @@ export default function BabysitterTab() {
     const t = setInterval(fl, 5000);
     return () => clearInterval(t);
   }, []);
-  // The goal conversations at work (this harness's arch): drawn above the agents, each with its own open button.
+  // The goal conversations of this harness's arch: rows among the agents, in the same order (at work first, then by how long ago they stopped).
   const [goals, setGoals] = useState([]);
   useEffect(() => {
-    const g = () => { if (!document.hidden) apiGet('/arch/conversations').then((d) => setGoals(goalConversationList(d?.conversations).filter(goalAtWork))).catch(() => {}); };
+    const g = () => { if (!document.hidden) apiGet('/arch/conversations').then((d) => setGoals(goalConversationList(d?.conversations).filter((c) => !isArchived(c)))).catch(() => {}); };
     g();
     const t = setInterval(g, 10000);
     return () => clearInterval(t);
@@ -257,7 +257,19 @@ export default function BabysitterTab() {
   // Repo agents only: a machine that did not answer is not a row (it stays a small chip above the table).
   const all = useMemo(() => orderRows(agentRows(report?.rows)), [report]);
   const rows = showIdle ? all : all.filter((r) => r.state !== 'idle' && r.state !== 'unknown');
-  const hidden = all.length - rows.length;
+  // One list, one order: a goal at work stands with the working agents (first); a finished one stands where an agent that
+  // stopped at that moment would. A goal that ended more than a day ago is hidden with the idle agents.
+  const DAY = 24 * 3600 * 1000;
+  const goalGroup = (c) => (goalAtWork(c) ? 0 : now - lastSignOfLife(c) < DAY ? 1 : 2);
+  const agentGroup = (r) => (r.state === 'working' ? 0 : isAsleep(r.state) && r.since ? 1 : 2);
+  const items = [
+    ...goals.filter((c) => showIdle || goalGroup(c) < 2).map((c) => ({ goal: c, g: goalGroup(c), at: lastSignOfLife(c), first: 0 })),
+    ...rows.map((r) => ({ row: r, g: agentGroup(r), at: agentGroup(r) === 1 ? r.since : (r.lastTurnAt || 0), first: 1 })),
+  ];
+  const order = new Map(items.map((it, i) => [it, i]));
+  items.sort((a, b) => a.g - b.g || (a.g === 0 ? a.first - b.first : b.at - a.at) || order.get(a) - order.get(b));
+  const hiddenGoals = goals.filter((c) => goalGroup(c) === 2).length;
+  const hidden = all.length - rows.length + (showIdle ? 0 : hiddenGoals);
   const s = useMemo(() => summary(agentRows(report?.rows), now), [report, now]);
   const offMachines = (report?.machines || []).filter((m) => m.status !== 'ok');
 
@@ -336,11 +348,11 @@ export default function BabysitterTab() {
   <thead><tr><th>Kanban cards</th><th>Agent · state</th><th title="What is going on — hover an icon for the words">Going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th></tr></thead>
         )}
         <tbody>
-          {goals.map((c) => (mode === 'history'
+          {items.map((it) => { if (it.goal) { const c = it.goal; return mode === 'history'
             ? <tr key={c.id} className="bs__row bs__row--goal" data-bs-goal={c.id}><td className="bs__cards"><span className="bs__goaltitle">{subagentTitle(c, 90)}</span></td><td><button type="button" className="bs__agent bs__agent--goal" title="double-click: open this goal conversation" onDoubleClick={() => openGoal(c.id)}>🎯 {c.name || 'goal'}</button></td><td colSpan={4} className="bs__dim">goal conversation · {subagentBadge(c)}</td></tr>
-            : <GoalRow key={c.id} c={c} now={now} />))}
-          {rows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} onOpenAgent={openAgent} cards={cardsOf(cardMap, r)} live={liveByKey[rowKey(r)] || null} color={colorOf(r)} mark={markOf(r)} recurring={recurringOf(recurringMap, r)} history={historyOf(r)} />)}
-          {rows.length === 0 && <tr><td colSpan={6} className="bs__dim">{report ? 'No agents to show.' : 'No pass has run yet. Press "Run now".'}</td></tr>}
+            : <GoalRow key={c.id} c={c} now={now} />; }
+            const r = it.row; return <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} onOpenAgent={openAgent} cards={cardsOf(cardMap, r)} live={liveByKey[rowKey(r)] || null} color={colorOf(r)} mark={markOf(r)} recurring={recurringOf(recurringMap, r)} history={historyOf(r)} />; })}
+          {items.length === 0 && <tr><td colSpan={6} className="bs__dim">{report ? 'No agents to show.' : 'No pass has run yet. Press "Run now".'}</td></tr>}
         </tbody>
       </table>
       <div className="bs__foot">
