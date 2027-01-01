@@ -10,6 +10,7 @@ import BabysitterTab from './BabysitterTab';
 import { attentionCount } from './recurringCards';
 import FileSystem from './FileSystem';
 import AgentRequests from './AgentRequests';
+import UnsentPrompts from './UnsentPrompts';
 import ArchExamples from './ArchExamples';
 import PromptsTab from './PromptsTab';
 import MemoryTab from './MemoryTab';
@@ -45,7 +46,7 @@ import './manage.css';
 // URL-addressable tabs: ?tab=arch|tasks|ideas|elaborate|graph|kanban|visualizations|events|status|topology|files|requests|examples|prompts|memory|settings wins, else
 // the device's last choice, else arch. The harness API root is derived from our own path, the same
 // trick the events page uses, so the app works wherever the proxy mounts it.
-const TABS = ['arch', 'subagents', 'tasks', 'ideas', 'elaborate', 'graph', 'kanban', 'visualizations', 'babysitter', 'events', 'status', 'topology', 'files', 'requests', 'examples', 'prompts', 'memory', 'settings'];
+const TABS = ['arch', 'subagents', 'tasks', 'ideas', 'elaborate', 'kanban', 'visualizations', 'babysitter', 'events', 'status', 'topology', 'files', 'requests', 'examples', 'prompts', 'memory', 'settings'];
 // Exactly TWO arch tabs (openspec arch-subagents-tab, fleet task 592abffb): "Arch agent"
 // and "Subagents", each a vertical selector on the left with the selected conversation on
 // the right (openspec arch-tab-conversation-list): the Arch tab lists the conversations the
@@ -303,7 +304,7 @@ export default function ManageApp() {
     k === 'subagents' ? `${t('manage.subagents')}${subagentCount ? ` ${subagentCount}` : ''}`
     : k === 'arch' ? t('nav.arch')
       : k === 'tasks' ? t('nav.tasks')
-        : k === 'ideas' ? t('nav.ideas')
+        : k === 'ideas' ? t('manage.unsent')
         : k === 'elaborate' ? t('manage.elaborate')
           : k === 'graph' ? t('manage.graph')
             : k === 'kanban' ? t('manage.kanban')
@@ -402,7 +403,7 @@ export default function ManageApp() {
     k === 'arch' ? <ArchConversationsPanel select={archSel} onOpenDock={openHarness} onConversationChanged={onConversationChanged} />
       : k === 'subagents' ? <SubagentsPanel select={subagentSel} onOpenDock={openHarness} onConversationChanged={onConversationChanged} header={<FleetSubagents />} />
       : k === 'tasks' ? <Tasks popup />
-      : k === 'ideas' ? <IdeasPanel view="ideas" />
+      : k === 'ideas' ? <UnsentPrompts />
       : k === 'elaborate' ? <ElaborateTab />
       : k === 'graph' ? <IdeasPanel view="graph" />
       : k === 'kanban' ? <IdeasPanel view="kanban" />

@@ -31,6 +31,7 @@ public class RemoteRelay
         new("POST", new Regex("^remote/pair/new$"), false),
         new("POST", new Regex("^chat$"), true),
         new("POST", new Regex("^chat/stop$"), true),
+        new("POST", new Regex("^dock/[^/]+/stash$"), true),   // a prompt kept in a peer agent's stash (openspec unsent-prompts)
     };
 
     public static Allowed? Match(string method, string path)
