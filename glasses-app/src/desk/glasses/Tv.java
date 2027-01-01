@@ -248,13 +248,15 @@ final class Tv {
         if (settled || holding) return; settled = true;
         final String take = said.toString().trim();
         if (!take.isEmpty()) parts.add(take);                 // each hold ADDS a part to the message; nothing spoken before is overwritten
-        if (parts.isEmpty()) { draft = null; padOff(); msgBanner("NOTHING HEARD", "Hold the bar and speak", "", ""); a.ui.removeCallbacks(hide); a.ui.postDelayed(hide, 2200); return; }
+        if (parts.isEmpty()) { a.hist.status(a.hist.add("", "spoken"), "NOTHING HEARD: the speech service gave back no text", false); draft = null; padOff(); msgBanner("NOTHING HEARD", "Hold the bar and speak", "", ""); a.ui.removeCallbacks(hide); a.ui.postDelayed(hide, 2200); return; }
         showDraft(take.isEmpty() ? "Nothing heard this time: the message is as it was" : null);
     }
     /** The parts spoken so far, in order. A hold adds one; a swipe left takes the last one away again. */
     final List<String> parts = new ArrayList<>();
     void showDraft(String note) {
         draft = android.text.TextUtils.join(" ", parts);
+        if (draftHid == 0) draftHid = a.hist.add(draft, "spoken"); else a.hist.text(draftHid, draft);   /* kept on the phone from the moment it was heard */
+        if (goalNow() != null) a.hist.want(draftHid, "goal", goalNow(), labelOf("goal", goalNow())); else if (!onPhone() && archTarget) a.hist.want(draftHid, "arch", new String[] { "", "the arch agent" }, "the arch agent"); else if (current() != null) a.hist.want(draftHid, "agent", current(), labelOf("agent", current()));
         swipePad.setText("→ send     ↑ keep ⚑     hold: add more\n← delete last part     ↓ discard all"); swipePad.setBackground(a.box(0xFF1F5F3A, 0xFF3FB97A, 12));
         msgBanner("MESSAGE TO " + who().toUpperCase() + (parts.size() > 1 ? "   ·   " + parts.size() + " PARTS" : ""), note != null ? note : "Send?", draft,
             "right: send   ·   up: keep ⚑   ·   hold: add more   ·   left: delete the last part   ·   down: discard all");
@@ -274,9 +276,9 @@ final class Tv {
     }
     /** 1 = send, -1 = cancel, 0 = keep in the agent's stash. */
     void decide(int what) {
-        final String d = draft; draft = null; parts.clear(); padOff(); if (d == null) return;
-        if (what < 0) { msgBanner("DISCARDED", "Not sent", "", ""); }
-        else { box.setText(d); if (what > 0) { send(); msgBanner("SENT", "To " + who(), d, ""); } else { stash(); msgBanner("KEPT ⚑", "In " + who() + "'s stash", d, ""); } }
+        final String d = draft; final long hid = draftHid; draftHid = 0; draft = null; parts.clear(); padOff(); if (d == null) return;
+        if (what < 0) { a.hist.status(hid, "discarded by you (not sent)", false); msgBanner("DISCARDED", "Not sent · kept on the Messages tab", "", ""); }
+        else { box.setText(d); if (what == 0) a.hist.status(hid, "put in the stash ⚑ of " + who() + " (not sent as a message)", false); if (what > 0) { pendingHid = hid; send(); msgBanner("SENT", "To " + who(), d, ""); } else { stash(); msgBanner("KEPT ⚑", "In " + who() + "'s stash", d, ""); } }
         a.ui.removeCallbacks(hide); a.ui.postDelayed(hide, 1800);
     }
     /** The channel banner used as a message board: a heading, one large line, a block of text, a hint. */
@@ -312,37 +314,67 @@ final class Tv {
             a.ui.post(() -> { if (cd >= 200 && cd < 300) { box.setText(""); box.setHint("⚑ Kept for " + ag[1] + " ✓  (in its stash)"); } else box.setHint("Not kept (" + cd + "): Doctor → Harness → Fix"); });
         });
     }
+    /** The entry of the Messages tab the next send belongs to (a spoken message has one from the moment it was heard). */
+    long pendingHid, draftHid;
     void send() {
         final String msg = box.getText().toString().trim(); if (msg.isEmpty()) return;
         if (!onPhone() && a.desktopShowing) { a.typeToPc(msg, false); box.setText(""); return; }
-        if (goalNow() != null) { sendGoal(goalNow(), msg); return; }
-        if (!onPhone() && archTarget) { sendArch(msg); return; }
-        if (current() == null) { box.setHint(onPhone() ? "Pick an agent on the Babysitter sub-tab first" : "Swipe the green area to an agent first"); return; }
-        final String[] ag = current(); final String base = a.addr(); sendBtn.setEnabled(false); sendBtn.setText("…");
+        final long hid = pendingHid != 0 ? pendingHid : a.hist.add(msg, "typed"); pendingHid = 0;
+        final String kind; final String[] t;
+        if (goalNow() != null) { kind = "goal"; t = goalNow(); }
+        else if (!onPhone() && archTarget) { kind = "arch"; t = new String[] { "", "the arch agent" }; }
+        else if (current() == null) { a.hist.status(hid, "NOT SENT: no agent was picked", false); box.setHint((onPhone() ? "Pick an agent on the Babysitter sub-tab first" : "Swipe the green area to an agent first") + " (kept on the Messages tab)"); return; }
+        else { kind = "agent"; t = current(); }
+        deliver(kind, t, msg, hid);
+    }
+    /** Sends one message to one target and writes what became of it into its entry on the Messages tab. kind: "agent" (t = the
+     *  agent's record), "arch" (the arch agent's standing conversation), "goal" (t = { id, title }). */
+    void deliver(final String kind, final String[] t, final String msg, final long hid) {
+        final String base = a.addr(), label = labelOf(kind, t);
+        a.hist.aim(hid, kind, t, label); sendBtn.setEnabled(false); sendBtn.setText("…");
         a.work.execute(() -> {
-            int code = 0;
+            int code = 0; boolean queued = false; String err = "";
             try {
-                java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(base + ("self".equals(ag[3]) ? "/api/chat" : "/api/remote/relay/" + java.net.URLEncoder.encode(ag[3], "UTF-8") + "/chat")).openConnection();   // another machine's agent is written to through the hub
-                h.setRequestMethod("POST"); h.setConnectTimeout(6000); h.setReadTimeout(8000);
-                String c = android.webkit.CookieManager.getInstance().getCookie(base); if (c != null) h.setRequestProperty("Cookie", c);
-                h.setRequestProperty("Content-Type", "application/json"); h.setRequestProperty("X-Repo-Id", ag[0]); h.setDoOutput(true);
-                org.json.JSONObject j = new org.json.JSONObject().put("message", msg).put("echo", true);   // so the chat on the big screen draws the bubble too
-                String sid = ag[2];   // the conversation the dock shows: without it the harness starts a NEW one (seen 2026-12-28)
-                if ("self".equals(ag[3])) try {   // read now, not from the list loaded earlier: the conversation picked on the big screen since then is the one written to
-                    org.json.JSONArray dock = new org.json.JSONArray(a.body(base + "/api/dock", base));
-                    for (int i = 0; i < dock.length(); i++) { org.json.JSONObject o = dock.getJSONObject(i); if (ag[4].equals(o.optString("id")) && !o.optString("sessionId").isEmpty()) sid = o.optString("sessionId"); }
-                } catch (Throwable e) { android.util.Log.w("GlassesDesk", "tv send: dock not read, the listed conversation is used", e); }
-                if (!sid.isEmpty()) j.put("sessionId", sid);
-                h.getOutputStream().write(j.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)); h.getOutputStream().close();
-                code = h.getResponseCode(); h.disconnect();   // the answer is the run's stream; the run goes on at the harness without it
-            } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv send", e); }
-            final int cd = code;
+                if ("arch".equals(kind)) code = a.post(base + "/api/arch/send", base, new org.json.JSONObject().put("text", msg).toString());
+                else if ("goal".equals(kind)) {
+                    final String body = new org.json.JSONObject().put("text", msg).toString(), id = java.net.URLEncoder.encode(t[0], "UTF-8");
+                    code = a.post(base + "/api/arch/send?conv=" + id, base, body);
+                    if (code == 409) { code = a.post(base + "/api/arch/goals/" + id + "/message", base, body); queued = code == 200; }
+                } else {
+                    java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(base + ("self".equals(t[3]) ? "/api/chat" : "/api/remote/relay/" + java.net.URLEncoder.encode(t[3], "UTF-8") + "/chat")).openConnection();   /* another machine's agent is written to through the hub */
+                    h.setRequestMethod("POST"); h.setConnectTimeout(6000); h.setReadTimeout(8000);
+                    String c = android.webkit.CookieManager.getInstance().getCookie(base); if (c != null) h.setRequestProperty("Cookie", c);
+                    h.setRequestProperty("Content-Type", "application/json"); h.setRequestProperty("X-Repo-Id", t[0]); h.setDoOutput(true);
+                    org.json.JSONObject j = new org.json.JSONObject().put("message", msg).put("echo", true);   /* so the chat on the big screen draws the bubble too */
+                    String sid = t[2];   /* the conversation the dock shows: without it the harness starts a NEW one (seen 2026-12-28) */
+                    if ("self".equals(t[3]) && !t[4].isEmpty()) try {   /* read now, not from the list loaded earlier */
+                        org.json.JSONArray dock = new org.json.JSONArray(a.body(base + "/api/dock", base));
+                        for (int i = 0; i < dock.length(); i++) { org.json.JSONObject o = dock.getJSONObject(i); if (t[4].equals(o.optString("id")) && !o.optString("sessionId").isEmpty()) sid = o.optString("sessionId"); }
+                    } catch (Throwable e) { android.util.Log.w("GlassesDesk", "tv send: dock not read, the listed conversation is used", e); }
+                    if (!sid.isEmpty()) j.put("sessionId", sid);
+                    h.getOutputStream().write(j.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)); h.getOutputStream().close();
+                    code = h.getResponseCode(); h.disconnect();   /* the answer is the run's stream; the run goes on at the harness without it */
+                }
+            } catch (Throwable e) { err = e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": " + e.getMessage()); android.util.Log.e("GlassesDesk", "tv send", e); }
+            final int cd = code; final boolean ok = cd == 200, q = queued;
+            final String why = ok ? (q ? "queued: it reads it at its next wake" : "sent") : cd == 0 ? "NOT SENT: the harness was not reached" + (err.isEmpty() ? "" : " (" + err + ")") : cd == 409 ? "NOT SENT: it is busy" : cd == 401 ? "NOT SENT: this app is not signed in" : cd == 403 ? "NOT SENT: refused (HTTP 403)" : "NOT SENT (HTTP " + cd + ")";
+            a.hist.status(hid, why, ok);
             a.ui.post(() -> {
                 sendBtn.setEnabled(true); sendBtn.setText("Send");
-                if (cd == 200) { box.setText(""); box.setHint("Sent to " + ag[1] + " ✓"); }
-                else box.setHint(cd == 409 ? ag[1] + " is busy: not sent" : cd == 401 || cd == 403 ? "Not signed in: Doctor → Harness → Fix" : "Not sent (" + cd + "): Doctor → Harness → Fix");
+                if (ok) { if (box.getText().toString().trim().equals(msg)) box.setText(""); box.setHint((q ? "Queued for " : "Sent to ") + label + " ✓"); }
+                else { if (box.getText().toString().trim().equals(msg)) box.setText(""); box.setHint(why + ". It is kept: Messages tab → Send again"); }
             });
         });
+    }
+    static String labelOf(String kind, String[] t) { return "arch".equals(kind) ? "the arch agent" : "goal".equals(kind) ? "goal conversation: " + t[1] : t[1] + ("self".equals(t[3]) ? "" : "  (another computer)"); }
+    /** From the Messages tab: the entry's text once more, to its own target or to what is picked now. */
+    void resend(org.json.JSONObject o, boolean same) {
+        try {
+            final String msg = o.optString("text"); final long hid = o.optLong("id"); if (msg.isEmpty()) return;
+            if (same) { org.json.JSONArray ja = o.getJSONArray("t"); String[] t = new String[ja.length()]; for (int i = 0; i < t.length; i++) t[i] = ja.optString(i); deliver(o.optString("kind"), t, msg, hid); return; }
+            if (goalNow() != null) deliver("goal", goalNow(), msg, hid); else if (archTarget) deliver("arch", new String[] { "", "the arch agent" }, msg, hid);
+            else if (current() != null) deliver("agent", current(), msg, hid); else note("Nothing is picked: swipe to an agent on the TV tab first");
+        } catch (Throwable e) { MainActivity.trace("messages: send again failed: " + e); }
     }
     /** A dashboard view is in the glasses: what was written or said goes to the arch agent (its standing conversation, @arch). */
     void sendArch(String msg) {
