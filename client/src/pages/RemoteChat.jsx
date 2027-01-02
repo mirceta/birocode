@@ -40,7 +40,10 @@ export function foldLive(live, evt, now) {
 }
 const agoWords = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 3 ? 'just now' : s < 90 ? `${s} s ago` : s < 5400 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`; };
 
-export default function RemoteChat({ repoId, t }) {
+// `source` names another machine of the fleet: the same page, through this harness's relay to that machine (its dock, its
+// conversation, a send, a stop). The relay carries no live stream, so the latest messages are read again every few seconds.
+export default function RemoteChat({ repoId, source, t }) {
+  const rel = source ? `/remote/relay/${encodeURIComponent(source)}` : '';
   const [tab, setTab] = useState(null);
   const [name, setName] = useState('');
   const [messages, setMessages] = useState([]);   // the earlier conversation: only after "Load earlier messages"
@@ -56,13 +59,13 @@ export default function RemoteChat({ repoId, t }) {
   const stick = useRef(true); // follow the newest message unless the reader scrolled up
   const tabRef = useRef(null); tabRef.current = tab;
 
-  useEffect(() => { apiGet('/repos').then((r) => setName((Array.isArray(r) ? r : []).find((x) => x.id === repoId)?.name || '')).catch(() => {}); }, [repoId]);
+  useEffect(() => { if (source) return; apiGet('/repos').then((r) => setName((Array.isArray(r) ? r : []).find((x) => x.id === repoId)?.name || '')).catch(() => {}); }, [repoId, source]);
   // light and often: is the agent running, and which conversation is its main one
   const poll = useCallback(async () => {
-    try { setTab(dockTabFor(await apiGet('/dock'), repoId)); okAt.current = Date.now(); }
+    try { const tb = dockTabFor(await apiGet(`${rel}/dock`), repoId); setTab(tb); if (source && tb) setName(tb.repoName || tb.name || ''); okAt.current = Date.now(); }
     catch (e) { if (e?.status === 401) setNotice(t('remote.sessionLost')); }
-  }, [repoId, t]);
-  useEffect(() => { poll(); const id = setInterval(poll, 2500); return () => clearInterval(id); }, [poll]);
+  }, [repoId, t, rel, source]);
+  useEffect(() => { poll(); const id = setInterval(poll, source ? 4000 : 2500); return () => clearInterval(id); }, [poll]);
   // The page sits loaded behind the app's other tabs, where the phone may pause it: the moment it is looked at again it
   // asks at once, so what it shows is not minutes old (seen 2026-12-30: "running" shown while the agent was idle).
   useEffect(() => { const on = () => { if (document.visibilityState === 'visible') poll(); }; document.addEventListener('visibilitychange', on); window.addEventListener('focus', on); return () => { document.removeEventListener('visibilitychange', on); window.removeEventListener('focus', on); }; }, [poll]);
@@ -74,13 +77,30 @@ export default function RemoteChat({ repoId, t }) {
     const sid = tabRef.current?.sessionId; if (!sid) return;
     setEarlier('loading');
     try {
-      const list = await apiGet(`/sessions/${encodeURIComponent(sid)}/messages`, { repoId });
+      const list = await apiGet(`${rel}/sessions/${encodeURIComponent(sid)}/messages`, { repoId });
       setMessages((Array.isArray(list) ? list : []).filter((m) => (m.text || '').trim()).slice(-SHOWN)); setEarlier('loaded');
     } catch { setEarlier('failed'); }
-  }, [repoId]);
+  }, [repoId, rel]);
+  // another machine's agent: no stream through the relay, so its latest messages are read again while the page is looked at
+  // (every 4 s while it runs, every 20 s when it does not)
+  const sid = tab?.sessionId || ''; const peerRunning = tab?.status === 'running';
+  useEffect(() => {
+    if (!source || !sid) return undefined;
+    let dead = false;
+    const read = async () => {
+      if (document.hidden) return;
+      try {
+        const list = await apiGet(`${rel}/sessions/${encodeURIComponent(sid)}/messages`, { repoId });
+        if (!dead) { setMessages((Array.isArray(list) ? list : []).filter((m) => (m.text || '').trim()).slice(-SHOWN)); setEarlier('loaded'); }
+      } catch { /* the next reading tries again */ }
+    };
+    read(); const id = setInterval(read, peerRunning ? 4000 : 20000);
+    return () => { dead = true; clearInterval(id); };
+  }, [source, sid, peerRunning, rel, repoId]);
   // the turn itself, live: the run's stream is replayed from its start and then followed; when it ends the page
   // looks again every few seconds, so the next turn (started here, by a loop, or from another screen) appears by itself
   useEffect(() => {
+    if (source) return undefined;
     let stop = false; const ctl = new AbortController();
     const apply = (evt) => {
       if (evt.seq != null) { if (evt.seq <= seqRef.current) return; seqRef.current = evt.seq; }
@@ -104,7 +124,7 @@ export default function RemoteChat({ repoId, t }) {
     };
     (async () => { while (!stop) { try { await attach(); } catch { /* offline for a moment */ } if (stop) break; await new Promise((r) => setTimeout(r, 2500)); } })();
     return () => { stop = true; ctl.abort(); };
-  }, [repoId, t]);
+  }, [repoId, t, source]);
   // a new run numbers its events from 1 again: when the agent starts running after a finished turn, read from the start
   const runningNow = tab?.status === 'running';
   useEffect(() => { if (runningNow && liveRef.current.done) { resetRef.current = true; liveRef.current = EMPTY_LIVE; setLive(EMPTY_LIVE); } }, [runningNow]);
@@ -132,7 +152,7 @@ export default function RemoteChat({ repoId, t }) {
     if (!body || sending) return;
     setSending(true); setNotice('');
     try {
-      const res = await fetch('/api/chat', {
+      const res = await fetch(`/api${rel}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Repo-Id': repoId },
         body: JSON.stringify(chatBody(body, { lane: 'builder', sessionId: tabRef.current?.sessionId })),
@@ -140,19 +160,20 @@ export default function RemoteChat({ repoId, t }) {
       if (!res.ok) { const err = new Error(`HTTP ${res.status}`); err.status = res.status; throw err; }
       try { await res.body?.cancel(); } catch { /* already closed */ }
       setText(''); stick.current = true;
-      resetRef.current = true; liveRef.current = { ...EMPTY_LIVE, prompt: body, lastAt: Date.now() }; setLive(liveRef.current);   // the new turn: shown at once, then filled by its stream
+      if (source) setMessages((m) => [...m, { role: 'user', text: body }]);
+      else { resetRef.current = true; liveRef.current = { ...EMPTY_LIVE, prompt: body, lastAt: Date.now() }; setLive(liveRef.current); }   // the new turn: shown at once, then filled by its stream
       setTimeout(poll, 600);
     } catch (e) {
       setNotice(e?.status === 409 ? t('remote.busy') : e?.status === 401 ? t('remote.sessionLost') : t('remote.sendFailed'));
     } finally { setSending(false); }
   };
-  const stop = async () => { try { await apiPost('/chat/stop?lane=builder', undefined, { repoId }); setNotice(t('remote.stopped')); } catch { setNotice(t('remote.cmdFailed')); } };
+  const stop = async () => { try { await apiPost(`${rel}/chat/stop?lane=builder`, undefined, { repoId }); setNotice(t('remote.stopped')); } catch { setNotice(t('remote.cmdFailed')); } };
 
   // Three things are told apart, never guessed: the harness says it runs and the turn's own stream has not ended (working);
   // the harness has not answered this page for a while (no connection: whatever was shown may be old); otherwise idle.
   const offline = okAt.current > 0 && Date.now() - okAt.current > 9000;
-  const running = !offline && tab?.status === 'running' && !(live.done && Date.now() - live.lastAt > 5000);
-  const silentMs = running && live.lastAt ? Date.now() - live.lastAt : 0;
+  const running = !offline && tab?.status === 'running' && (!!source || !(live.done && Date.now() - live.lastAt > 5000));
+  const silentMs = !source && running && live.lastAt ? Date.now() - live.lastAt : 0;
   const heard = live.lastAt ? agoWords(Date.now() - live.lastAt) : '';
   const hasTurn = !!(live.prompt || live.text || live.step);
   return (
@@ -167,16 +188,16 @@ export default function RemoteChat({ repoId, t }) {
           : running && silentMs > 120000
           ? <><b>{t('remote.chat.silent').replace('{ago}', agoWords(silentMs))}</b><small>{live.step || t('remote.chat.silentHint')}</small></>
           : running
-          ? <><b>{live.step || t('remote.chat.writing')}</b><small>{live.steps > 0 ? `${t('remote.chat.steps').replace('{n}', live.steps)} · ` : ''}{heard ? t('remote.chat.heard').replace('{ago}', heard) : t('remote.chat.connecting')}</small></>
+          ? (source ? <b>{t('remote.chat.working')}</b> : <><b>{live.step || t('remote.chat.writing')}</b><small>{live.steps > 0 ? `${t('remote.chat.steps').replace('{n}', live.steps)} · ` : ''}{heard ? t('remote.chat.heard').replace('{ago}', heard) : t('remote.chat.connecting')}</small></>)
           : <><b>{t('remote.chat.notWorking')}</b><small>{heard ? t('remote.chat.heard').replace('{ago}', heard) : ''}</small></>}
       </div>
       <div className="rchat__list" ref={boxRef} onScroll={onScroll}>
         {!tab && <div className="remote__empty remote__empty--big">{t('remote.chat.noAgent')}</div>}
-        {tab && earlier !== 'loaded' && <button type="button" className="rchat__earlier" onClick={loadEarlier} disabled={earlier === 'loading'}>{earlier === 'loading' ? t('remote.chat.loadingEarlier') : earlier === 'failed' ? t('remote.chat.earlierFailed') : t('remote.chat.loadEarlier')}</button>}
+        {tab && !source && earlier !== 'loaded' && <button type="button" className="rchat__earlier" onClick={loadEarlier} disabled={earlier === 'loading'}>{earlier === 'loading' ? t('remote.chat.loadingEarlier') : earlier === 'failed' ? t('remote.chat.earlierFailed') : t('remote.chat.loadEarlier')}</button>}
         {earlier === 'loaded' && messages.map((m, i) => (
           <MessageBubble key={`${i}-${(m.text || '').length}`} role={(m.role || '').toLowerCase() === 'user' ? 'user' : 'assistant'} text={(m.role || '').toLowerCase() === 'user' ? typed(m.text) : m.text} actor={m.actor} />
         ))}
-        {earlier === 'loaded' && hasTurn && <div className="rchat__sep">{t('remote.chat.thisTurn')}</div>}
+        {!source && earlier === 'loaded' && hasTurn && <div className="rchat__sep">{t('remote.chat.thisTurn')}</div>}
         {tab && !hasTurn && earlier !== 'loaded' && <div className="remote__empty remote__empty--big">{t('remote.chat.noTurn')}</div>}
         {live.prompt && <MessageBubble role="user" text={typed(live.prompt)} actor={live.actor} />}
         {live.text && <MessageBubble role="assistant" text={live.text} />}

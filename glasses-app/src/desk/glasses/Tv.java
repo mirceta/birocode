@@ -106,7 +106,7 @@ final class Tv {
         LinearLayout.LayoutParams pl2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1); pl2.setMargins(a.dp(6), 0, 0, 0); comp.addView(swipePad, pl2);
         talkMode(a.prefs.getBoolean("tvTalk", false), false);
         bar = comp;
-        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(124)); cl.setMargins(0, a.dp(6), 0, 0); root.addView(comp, cl);
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(124)); cl.setMargins(0, a.dp(6), 0, 0); barHome = root; barLp = cl; root.addView(comp, cl);
         return root;
     }
     android.widget.EditText box; android.widget.Button sendBtn, flag, mic; TextView swipePad; boolean talkMode;
@@ -123,11 +123,38 @@ final class Tv {
 
     // ---- hold to talk: the phone's own recogniser, no dialog. (The engine is one method, listen(): another one can take its place.) ----
     android.speech.SpeechRecognizer sr; boolean holding, settled; final StringBuilder said = new StringBuilder(); String draft;
-    String who() { return archTarget ? "the arch agent" : current() != null ? current()[1] : "the agent"; }
+    String who() { return goalNow() != null ? "the goal conversation" : onPhone() ? (current() != null ? current()[1] : "the agent") : archTarget ? "the arch agent" : current() != null ? current()[1] : "the agent"; }
     /** An agent opened from somewhere else than the green side (a double click on the dashboard): it is the one written to, until the green side picks again. */
     volatile String[] opened;
     /** The agent a message goes to: the one opened from the dashboard, else the one the green side stands on. */
-    String[] current() { final String[] o = opened; return o != null ? o : ai >= 0 && ai < agents.size() ? agents.get(ai) : null; }
+    /** The Phone tab's chats use this same message bar (it is moved under them): the agent written to is then the one whose chat is open there. */
+    volatile String[] phoneAgent;
+    boolean onPhone() { return a.cur == 14 || a.cur == 7; }
+    /** A goal conversation is what is looked at (opened from the Babysitter, in the glasses or on the phone): { id, title }. It is the
+     *  one written to until an agent or a dashboard view is picked. */
+    volatile String[] goalTarget;
+    String[] goalNow() { final String[] g = goalTarget; return g == null || a.cur == 7 || (a.cur == 14 && !a.ph.goalShown) ? null : g; }
+    void goalOpened(String id, String title) { goalTarget = new String[] { id, title == null || title.isEmpty() ? "the goal conversation" : title }; opened = null; a.ui.post(() -> { if (box != null) box.setHint("Message the goal conversation…"); }); MainActivity.trace("tv: now writing to the goal conversation " + id); }
+    /** To a goal conversation: straight into it when it is between turns, else queued for its next wake (it reads the message then). */
+    void sendGoal(final String[] g, final String msg) {
+        final String base = a.addr(); sendBtn.setEnabled(false); sendBtn.setText("…");
+        a.work.execute(() -> {
+            int code = 0; boolean queued = false;
+            try {
+                final String body = new org.json.JSONObject().put("text", msg).toString(), id = java.net.URLEncoder.encode(g[0], "UTF-8");
+                code = a.post(base + "/api/arch/send?conv=" + id, base, body);
+                if (code == 409) { code = a.post(base + "/api/arch/goals/" + id + "/message", base, body); queued = code == 200; }
+            } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv send goal", e); }
+            final int cd = code; final boolean q = queued; MainActivity.trace("tv: to the goal conversation " + g[0] + " -> HTTP " + cd + (q ? " (queued for its next wake)" : ""));
+            a.ui.post(() -> {
+                sendBtn.setEnabled(true); sendBtn.setText("Send");
+                if (cd == 200) { box.setText(""); box.setHint(q ? "Queued for the goal conversation ✓ (it reads it at its next wake)" : "Sent to the goal conversation ✓"); }
+                else box.setHint(cd == 401 ? "Not signed in: Doctor → Harness → Fix" : cd == 403 ? "The arch agent is switched off at the PC (autopilot): not sent" : "Not sent to the goal conversation (" + cd + ")");
+            });
+        });
+    }
+    String[] claude() { for (String[] g : allAgents) if (g[0].equals(MainActivity.REPO) && "self".equals(g[3])) return g; return new String[] { MainActivity.REPO, "Claude Web (this app)", "", "self", "" }; }
+    String[] current() { if (a.cur == 7) return claude(); if (a.cur == 14) return phoneAgent; final String[] o = opened; return o != null ? o : ai >= 0 && ai < agents.size() ? agents.get(ai) : null; }
     /** The left pane was given an agent from outside this tab: the label, the hint and the target follow. */
     void showing(String src, String repoId) {
         a.ui.post(() -> {
@@ -137,7 +164,7 @@ final class Tv {
             if (hit == null) for (String[] g : allAgents) if (g[0].equals(repoId) && g[3].equals(src)) hit = g;
             if (hit == null) hit = new String[] { repoId, "the agent opened from the dashboard", "", src, "" };
             if (at >= 0) { ai = at; opened = null; } else opened = hit;        // in the list being surfed: the green side simply stands on it now
-            archTarget = false; agentLbl.setText("⌃\n" + hit[1] + "\n⌄"); box.setHint("Message " + hit[1] + "…");
+            archTarget = false; goalTarget = null; agentLbl.setText("⌃\n" + hit[1] + "\n⌄"); box.setHint("Message " + hit[1] + "…");
             MainActivity.trace("tv: now writing to " + hit[1] + " (opened from the dashboard)");
         });
     }
@@ -254,19 +281,21 @@ final class Tv {
     }
     /** The channel banner used as a message board: a heading, one large line, a block of text, a hint. */
     void msgBanner(String kind, String name, String info, String pos) {
+        if (onPhone()) { a.ph.preview(kind, name, info, pos); a.ui.removeCallbacks(hide); return; }   /* no glasses here: what was said stands above the message bar */
         List<String[]> one = new ArrayList<>(); one.add(new String[] { "", name }); banner(one, 0, true, false);
         if (bn == null) return;
         bnKind.setText(kind); bnPrev.setText(""); bnNext.setText(""); bnInfo.setText(info); bnInfo.setVisibility(info.isEmpty() ? View.GONE : View.VISIBLE); bnPos.setText(pos);
         a.ui.removeCallbacks(hide);
     }
-    LinearLayout bar;
+    LinearLayout bar, barHome; LinearLayout.LayoutParams barLp;
     /** The message bar rides on top of the keyboard while it is up; nothing else on the tab moves. */
     void lift(int px) { if (bar != null) { bar.setTranslationY(-px); bar.setElevation(px > 0 ? a.dp(10) : 0); } }
     /** What was dictated is added to the box, to be read (and corrected) before it is sent. */
     void heard(String said) { if (said == null || said.isEmpty()) return; String cur = box.getText().toString(); box.setText(cur.isEmpty() ? said : cur.replaceAll("\\s+$", "") + " " + said); box.setSelection(box.getText().length()); }
     void stash() {
         final String msg = box.getText().toString().trim(); if (msg.isEmpty()) { box.setHint("Nothing to keep: dictate or type first"); return; }
-        if (archTarget) { box.setHint("⚑ keeps a message for an agent, not for the arch: swipe the green area first"); return; }
+        if (goalNow() != null) { box.setHint("⚑ keeps a message for an agent, not for a goal conversation"); return; }
+        if (!onPhone() && archTarget) { box.setHint("⚑ keeps a message for an agent, not for the arch: swipe the green area first"); return; }
         if (current() == null) { box.setHint("Swipe the green area to an agent first"); return; }
         final String[] ag = current(); final String base = a.addr();
         if (!"self".equals(ag[3]) || ag[4].isEmpty()) { box.setHint("⚑ works for this PC's agents only (not " + ag[1] + ")"); return; }
@@ -285,9 +314,10 @@ final class Tv {
     }
     void send() {
         final String msg = box.getText().toString().trim(); if (msg.isEmpty()) return;
-        if (a.desktopShowing) { a.typeToPc(msg, false); box.setText(""); return; }
-        if (archTarget) { sendArch(msg); return; }
-        if (current() == null) { box.setHint("Swipe the green area to an agent first"); return; }
+        if (!onPhone() && a.desktopShowing) { a.typeToPc(msg, false); box.setText(""); return; }
+        if (goalNow() != null) { sendGoal(goalNow(), msg); return; }
+        if (!onPhone() && archTarget) { sendArch(msg); return; }
+        if (current() == null) { box.setHint(onPhone() ? "Pick an agent on the Babysitter sub-tab first" : "Swipe the green area to an agent first"); return; }
         final String[] ag = current(); final String base = a.addr(); sendBtn.setEnabled(false); sendBtn.setText("…");
         a.work.execute(() -> {
             int code = 0;
@@ -357,7 +387,7 @@ final class Tv {
         a.ui.removeCallbacks(hide); a.ui.postDelayed(hide, 2500);
         final android.webkit.WebView keep = bw; if (keep != null) keep.setAlpha(0f); ensureRows();   // the rows page for the new mode loads behind the announcement
     }
-    final Runnable hide = () -> { if (!this.pending) hideBanner(); };
+    final Runnable hide = () -> { final MainActivity m = MainActivity.app; if (m != null && m.ph != null) m.ph.preview(null, null, null, null); if (!this.pending) hideBanner(); };
     void goHome() {
         int k = -1; for (int i = 0; i < agents.size(); i++) if (MainActivity.REPO.equals(agents.get(i)[0]) && "self".equals(agents.get(i)[3])) k = i;
         if (k < 0) { agentLbl.setText("⌃\nClaude Web\n⌄"); a.work.execute(() -> { load(); a.command(a.addr(), "open-agent", "{\"repoId\":\"" + MainActivity.REPO + "\"}"); }); return; }
@@ -521,6 +551,7 @@ final class Tv {
         if (i == pendFrom && archTarget == !isAgents) { MainActivity.trace("tv tap: already showing " + list.get(i)[1]); return; }                    // already showing exactly this
         // with the split on, a view goes beside the agent, which stays on screen: what is written still goes to that agent
         final boolean besideAgent = !isAgents && a.ownScreen() && a.ownSplit();
+        if (isAgents || !besideAgent) goalTarget = null;
         if (!besideAgent) { archTarget = !isAgents; box.setHint(isAgents ? "Message " + list.get(i)[1] + "…" : ARCH_HINT); }
         if (isAgents) opened = null;                                             // the green side picked: it decides again who is written to
         final String[] it = list.get(i); final String base = a.addr();
