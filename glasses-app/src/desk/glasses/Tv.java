@@ -531,7 +531,7 @@ final class Tv {
     /** The saved dashboard layouts (several panels each: made for the whole screen). */
     final List<String[]> presets = new ArrayList<>();
     /** The Management page's own tabs, one at a time. */
-    static final String[][] DASH_TABS = { { "babysitter", "Babysitter" }, { "requests", "Agent requests" }, { "subagents", "Goal conversations" }, { "status", "Fleet status" }, { "kanban", "Kanban" }, { "tasks", "Tasks" }, { "arch", "Arch agent" }, { "events", "Events" }, { "ideas", "Ideas" }, { "graph", "Task graph" }, { "topology", "Topology" }, { "visualizations", "Visualizations" } };
+    static final String[][] DASH_TABS = { { "babysitter", "Babysitter" }, { "requests", "Agent requests" }, { "subagents", "Goal conversations" }, { "status", "Fleet status" }, { "kanban", "Kanban" }, { "tasks", "Tasks" }, { "arch", "Arch agent" }, { "events", "Events" }, { "ideas", "Unsent prompts" }, { "topology", "Topology" }, { "visualizations", "Visualizations" } };
     /**
      * What the purple side surfs. Beside the agent (the split) there is room for ONE tab, so only the single tabs are
      * offered there; on the whole screen it is the saved layouts, and on the app's own screen the single tabs after them.

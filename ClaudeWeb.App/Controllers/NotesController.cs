@@ -50,7 +50,8 @@ public class NotesController : ControllerBase
         _logger = logger;
     }
 
-    public record NoteRequest(string? Text, string? Project, int Priority, bool Active);
+    public record NoteRequest(string? Text, string? Project, int Priority, bool Active, string? Needs = null);
+    public record SentRequest(string? Target, string? SourceId, string? RepoId, string? Mode, string? Wrap);
     public record SyncConfigRequest(bool Enabled, string? SyncUrl, int PollSeconds);
     public record HubInfoRequest(bool Enabled);
     public record HubPostRequest(long BaseRev, IdeasSyncClient.SharedStore? Store);
@@ -70,7 +71,7 @@ public class NotesController : ControllerBase
     public IActionResult Create([FromBody] NoteRequest? request)
     {
         _logger.CountRequest();
-        var note = _notes.Add(request?.Text, request?.Project, request?.Priority ?? 0, request?.Active ?? false, Now());
+        var note = _notes.Add(request?.Text, request?.Project, request?.Priority ?? 0, request?.Active ?? false, Now(), request?.Needs);
         if (note is null) return BadRequest(new { error = "Note text is required." });
         return Ok(note);
     }
@@ -79,8 +80,29 @@ public class NotesController : ControllerBase
     public IActionResult Update(string id, [FromBody] NoteRequest? request)
     {
         _logger.CountRequest();
-        var note = _notes.Update(id, request?.Text, request?.Project, request?.Priority ?? 0, request?.Active ?? false, Now());
+        var note = _notes.Update(id, request?.Text, request?.Project, request?.Priority ?? 0, request?.Active ?? false, Now(), request?.Needs);
         if (note is null) return NotFound(new { error = "Unknown note id or empty text." });
+        return Ok(note);
+    }
+
+    /// <summary>The prompt was handed to an agent (openspec unsent-prompts): the page that sent it records
+    /// where it went, and the prompt moves to the history.</summary>
+    [HttpPost("{id}/sent")]
+    public IActionResult Sent(string id, [FromBody] SentRequest? request)
+    {
+        _logger.CountRequest();
+        var note = _notes.RecordSend(id, request?.Target, request?.SourceId, request?.RepoId, request?.Mode, request?.Wrap, Now());
+        if (note is null) return NotFound(new { error = "Unknown note id." });
+        return Ok(note);
+    }
+
+    /// <summary>Back to unsent: the prompt's send records are dropped.</summary>
+    [HttpDelete("{id}/sent")]
+    public IActionResult Unsent(string id)
+    {
+        _logger.CountRequest();
+        var note = _notes.ClearSends(id, Now());
+        if (note is null) return NotFound(new { error = "Unknown note id." });
         return Ok(note);
     }
 

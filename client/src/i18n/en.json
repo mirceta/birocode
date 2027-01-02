@@ -85,6 +85,7 @@
   "manage.hidePane": "Hide this pane",
   "manage.showPane": "Show this pane",
   "manage.resize": "Drag to resize",
+  "manage.unsent": "Unsent prompts",
   "manage.graph": "Task graph",
   "manage.kanban": "Kanban",
   "manage.recurring": "Recurring",

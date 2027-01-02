@@ -57,7 +57,16 @@ public class NotesService
     // promoted into that task graph node and is CONSUMED — hidden from the default Ideas
     // list (all views and list_ideas) but kept on the board so it can be restored. Null
     // on ideas that were never promoted, and on stores/sync peers that predate the field.
-    public sealed record Note(string Id, string Text, string? Project, long CreatedAt, long UpdatedAt, int Priority, bool Active, int Number = 0, string? ConsumedByTaskId = null);
+    public sealed record Note(string Id, string Text, string? Project, long CreatedAt, long UpdatedAt, int Priority, bool Active, int Number = 0, string? ConsumedByTaskId = null,
+        string? Needs = null, List<NoteSend>? Sends = null);
+
+    /// <summary>One time an unsent prompt was handed to an agent (openspec unsent-prompts): when, to whom
+    /// (a label for people plus the machine and repo ids), how ("send" = as a prompt, "stash" = into the
+    /// agent's stash), and the name of the wrapper it was sent in, if any.</summary>
+    public sealed record NoteSend(long At, string Target, string? SourceId, string? RepoId, string Mode, string? Wrap);
+
+    public const int MaxNeedsLength = 4_000;
+    public const int MaxSendsKept = 50;
 
     /// <summary>A recorded deletion, kept so a delete on one harness doesn't
     /// resurrect from another during sync (openspec ideas-drive-sync). Pruned
@@ -92,7 +101,7 @@ public class NotesService
     }
 
     /// <summary>Adds an idea. Text is trimmed and length-capped; empty text is rejected (null return). Project is optional; priority is clamped to 0–5; active defaults to false.</summary>
-    public Note? Add(string? text, string? project, int priority, bool active, long now)
+    public Note? Add(string? text, string? project, int priority, bool active, long now, string? needs = null)
     {
         var clean = Clean(text);
         if (clean is null) return null;
@@ -100,7 +109,7 @@ public class NotesService
         lock (_gate)
         {
             // The next running number, for life (openspec stable-handles).
-            note = new Note(Guid.NewGuid().ToString("N"), clean, CleanProject(project), now, now, ClampPriority(priority), active, NextNumber());
+            note = new Note(Guid.NewGuid().ToString("N"), clean, CleanProject(project), now, now, ClampPriority(priority), active, NextNumber(), Needs: CleanNeeds(needs));
             _ideas.Add(note);
             Save();
         }
@@ -110,7 +119,55 @@ public class NotesService
     }
 
     /// <summary>Edits an idea's text, project, priority and active flag. Null return if the id is unknown or the text is empty.</summary>
-    public Note? Update(string id, string? text, string? project, int priority, bool active, long now)
+    private static string? CleanNeeds(string? needs)
+    {
+        var t = needs?.Trim();
+        if (string.IsNullOrEmpty(t)) return null;
+        return t.Length > MaxNeedsLength ? t[..MaxNeedsLength] : t;
+    }
+
+    /// <summary>Records that the prompt was handed to an agent (openspec unsent-prompts). The prompt is
+    /// kept: it moves to the history, from where it can be sent again. Null if the id is unknown.</summary>
+    public Note? RecordSend(string id, string? target, string? sourceId, string? repoId, string? mode, string? wrap, long now)
+    {
+        Note updated;
+        lock (_gate)
+        {
+            var i = _ideas.FindIndex(n => n.Id == id);
+            if (i < 0) return null;
+            var sends = new List<NoteSend>(_ideas[i].Sends ?? new List<NoteSend>())
+            {
+                new(now, string.IsNullOrWhiteSpace(target) ? "an agent" : target.Trim(), string.IsNullOrWhiteSpace(sourceId) ? null : sourceId, string.IsNullOrWhiteSpace(repoId) ? null : repoId,
+                    mode == "stash" ? "stash" : "send", string.IsNullOrWhiteSpace(wrap) ? null : wrap.Trim()),
+            };
+            if (sends.Count > MaxSendsKept) sends.RemoveRange(0, sends.Count - MaxSendsKept);
+            updated = _ideas[i] with { Sends = sends, UpdatedAt = now };
+            _ideas[i] = updated;
+            Save();
+        }
+        _logger.Info($"[NOTES] Idea {id} handed to an agent ({mode})");
+        RaiseChanged();
+        return updated;
+    }
+
+    /// <summary>Takes the prompt back out of the history (its send records are dropped). Null if unknown.</summary>
+    public Note? ClearSends(string id, long now)
+    {
+        Note updated;
+        lock (_gate)
+        {
+            var i = _ideas.FindIndex(n => n.Id == id);
+            if (i < 0) return null;
+            updated = _ideas[i] with { Sends = null, UpdatedAt = now };
+            _ideas[i] = updated;
+            Save();
+        }
+        RaiseChanged();
+        return updated;
+    }
+
+    /// <summary><paramref name="needs"/>: null leaves what the prompt needs as it is (callers that do not know the field); "" clears it.</summary>
+    public Note? Update(string id, string? text, string? project, int priority, bool active, long now, string? needs = null)
     {
         var clean = Clean(text);
         if (clean is null) return null;
@@ -119,7 +176,7 @@ public class NotesService
         {
             var i = _ideas.FindIndex(n => n.Id == id);
             if (i < 0) return null;
-            updated = _ideas[i] with { Text = clean, Project = CleanProject(project), UpdatedAt = now, Priority = ClampPriority(priority), Active = active };
+            updated = _ideas[i] with { Text = clean, Project = CleanProject(project), UpdatedAt = now, Priority = ClampPriority(priority), Active = active, Needs = needs is null ? _ideas[i].Needs : CleanNeeds(needs) };
             _ideas[i] = updated;
             Save();
         }
