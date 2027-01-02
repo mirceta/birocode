@@ -35,29 +35,37 @@ final class Tv {
         pads.addView(pad, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 5));
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1); sl.setMargins(a.dp(6), 0, 0, 0); pads.addView(scroll, sl);
         root.addView(pads, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        root.addView(a.mouse.controls());
+        // the glasses come and go (they switch their screen off when taken off): the list for the banner is built again the
+        // moment their screen is back, not at the first swipe, where it would still be loading and the big letters would show
+        a.getSystemService(android.hardware.display.DisplayManager.class).registerDisplayListener(new android.hardware.display.DisplayManager.DisplayListener() {
+            // not at once: for a moment after it appears the glasses' screen still changes its size (seen 2026-12-30: a list
+            // laid over it in that moment was never drawn, although the app believed it was showing)
+            public void onDisplayAdded(int id) { MainActivity.trace("screen " + id + " appeared (the glasses are back)"); a.ui.postDelayed(() -> { dropRows(); ensureRows(); a.ownRestore(); }, 4000); }
+            public void onDisplayRemoved(int id) { MainActivity.trace("screen " + id + " went away (glasses off or unplugged)"); hideText(); bn = null; a.ui.post(Tv.this::ensureRows); }
+            public void onDisplayChanged(int id) { }
+        }, a.ui);
         // the two swipe areas side by side under the pad: purple left (dashboard views), green right (agents). Swipe UP = the next one.
         LinearLayout pair = new LinearLayout(a); pair.setOrientation(LinearLayout.HORIZONTAL);
-        viewLbl = strip(pair, VIEWS, "dashboard\nviews", d -> step(views, false, d), null);
+        // a long press on the purple side: the split (agent 80 %, one dashboard view 20 %) on and off, on the app's own screen
+        viewLbl = strip(pair, VIEWS, "dashboard\nviews", d -> step(views, false, d), () -> { if (!a.ownScreen()) { note("The split needs our own screen: State tab"); return; } a.setOwnSplit(!a.ownSplit()); note(a.ownSplit() ? "Split on: the purple side picks what is shown beside the agent" : "Split off: the agent has the whole screen"); });
         agentLbl = strip(pair, AGENTS, "agents", d -> step(agents, true, d), this::nextMode);   // a long press changes which agents are surfed
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(210)); pl.setMargins(0, a.dp(6), 0, 0); root.addView(pair, pl);
         // one press straight to this repo's own agent (Claude Web, the one that builds the harness and this app), wherever the channels stand
         android.widget.Button home = a.button("★  Claude Web", 0xFFC96442, v -> goHome()); home.setTextSize(16);
-        // and the way out when the page in the glasses is broken (a switch that went wrong, an error page): Chrome there is
-        // closed and the harness opened again, signed in. No one has to be asked.
-        android.widget.Button reset = a.button("⟲ Reset screen", 0xFF8B3A3A, v -> a.resetScreen()); reset.setTextSize(14);
+        // Only surfing lives on this tab. The reset, the PC's desktop and the office call are on the State tab.
         LinearLayout two = new LinearLayout(a); two.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams h1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3); h1.setMargins(0, 0, a.dp(6), 0); two.addView(home, h1);
-        // the other thing the glasses can show: the PC's own desktop (remote desktop). One press there, one press back.
-        pcBtn = a.button("🖥 PC", 0xFF1F4F7D, v -> { note(a.desktopShowing ? "Back to the harness…" : "Opening the PC's desktop…"); boolean to = !a.desktopShowing; a.showDesktop(to); if (to) a.tab(9); }); pcBtn.setTextSize(14);
-        LinearLayout.LayoutParams pb = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2); pb.setMargins(0, 0, a.dp(6), 0); two.addView(pcBtn, pb);
-        // one tap: a call to the office PC, which answers by itself (Linphone on this phone, straight to the PC over Tailscale).
-        // It is ended in Linphone (its notification, or its red button).
-        android.widget.Button office = a.button("📞 Office", 0xFF6E40C9, v -> {
-            try { a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("sip:office@100.121.47.16")).setPackage("org.linphone").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); note("Calling the office PC… (end it in Linphone)"); }
-            catch (Throwable e) { note("Linphone is not on this phone, or it refused the call"); }
-        }); office.setTextSize(14);
-        LinearLayout.LayoutParams ob = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2); ob.setMargins(0, 0, a.dp(6), 0); two.addView(office, ob);
-        two.addView(reset, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2));
+        LinearLayout.LayoutParams hm = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3); hm.setMargins(0, 0, a.dp(6), 0); two.addView(home, hm);
+        // the local app the agent's page renders (its Understanding app, a preview): on the whole screen of the glasses, and back
+        appFullBtn = a.button("⛶ App full screen", 0xFF1F4F7D, v -> a.ownToggleApp());
+        // and beside it: the agent's Understanding app, and the local app loaded again (after the agent rewrote it)
+        final android.widget.Button und = a.button("💡 Under-\nstanding", 0xFF6E40C9, v -> a.ownUnderstanding()), again = a.button("⟳ App", 0xFF24303D, v -> a.ownRefreshApp()), page = a.button("⟳ Page", 0xFF7D3A1F, v -> a.ownRefreshPage()), nextApp = a.button("⇄ Next app", 0xFF24303D, v -> a.ownNextApp());
+        for (android.widget.Button b : new android.widget.Button[] { home, appFullBtn, und, again, nextApp, page }) { b.setPadding(a.dp(3), a.dp(2), a.dp(3), a.dp(2)); b.setMaxLines(2); b.setAutoSizeTextTypeUniformWithConfiguration(9, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP); }
+        LinearLayout.LayoutParams f1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3); f1.setMargins(0, 0, a.dp(6), 0); two.addView(appFullBtn, f1);
+        LinearLayout.LayoutParams f2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3); f2.setMargins(0, 0, a.dp(6), 0); two.addView(und, f2);
+        LinearLayout.LayoutParams f3 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2); f3.setMargins(0, 0, a.dp(6), 0); two.addView(nextApp, f3);
+        LinearLayout.LayoutParams f4 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2); f4.setMargins(0, 0, a.dp(6), 0); two.addView(again, f4);
+        two.addView(page, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2));
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(52)); hl.setMargins(a.dp(3), a.dp(6), a.dp(3), 0); root.addView(two, hl);
         // where the app's swipe bar sits on the other tabs: on this one, write to the agent that is showing. Dictate or type, then Send.
         LinearLayout comp = new LinearLayout(a); comp.setOrientation(LinearLayout.HORIZONTAL); comp.setGravity(Gravity.CENTER_VERTICAL); comp.setBackground(a.box(MainActivity.PANEL, MainActivity.LINE, 14)); comp.setPadding(a.dp(6), a.dp(4), a.dp(6), a.dp(4));
@@ -115,7 +123,24 @@ final class Tv {
 
     // ---- hold to talk: the phone's own recogniser, no dialog. (The engine is one method, listen(): another one can take its place.) ----
     android.speech.SpeechRecognizer sr; boolean holding, settled; final StringBuilder said = new StringBuilder(); String draft;
-    String who() { return archTarget ? "the arch agent" : ai >= 0 && ai < agents.size() ? agents.get(ai)[1] : "the agent"; }
+    String who() { return archTarget ? "the arch agent" : current() != null ? current()[1] : "the agent"; }
+    /** An agent opened from somewhere else than the green side (a double click on the dashboard): it is the one written to, until the green side picks again. */
+    volatile String[] opened;
+    /** The agent a message goes to: the one opened from the dashboard, else the one the green side stands on. */
+    String[] current() { final String[] o = opened; return o != null ? o : ai >= 0 && ai < agents.size() ? agents.get(ai) : null; }
+    /** The left pane was given an agent from outside this tab: the label, the hint and the target follow. */
+    void showing(String src, String repoId) {
+        a.ui.post(() -> {
+            if (pending) cancel();
+            String[] hit = null; int at = -1;
+            for (int i = 0; i < agents.size(); i++) if (agents.get(i)[0].equals(repoId) && agents.get(i)[3].equals(src)) { hit = agents.get(i); at = i; }
+            if (hit == null) for (String[] g : allAgents) if (g[0].equals(repoId) && g[3].equals(src)) hit = g;
+            if (hit == null) hit = new String[] { repoId, "the agent opened from the dashboard", "", src, "" };
+            if (at >= 0) { ai = at; opened = null; } else opened = hit;        // in the list being surfed: the green side simply stands on it now
+            archTarget = false; agentLbl.setText("⌃\n" + hit[1] + "\n⌄"); box.setHint("Message " + hit[1] + "…");
+            MainActivity.trace("tv: now writing to " + hit[1] + " (opened from the dashboard)");
+        });
+    }
     void talkStart() {
         if (a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) { a.requestPermissions(new String[] { android.Manifest.permission.RECORD_AUDIO }, 11); note("Allow the microphone, then hold the button again"); return; }
         holding = true; settled = false; said.setLength(0);   // the message so far (parts) stays: this hold adds to it
@@ -242,8 +267,8 @@ final class Tv {
     void stash() {
         final String msg = box.getText().toString().trim(); if (msg.isEmpty()) { box.setHint("Nothing to keep: dictate or type first"); return; }
         if (archTarget) { box.setHint("⚑ keeps a message for an agent, not for the arch: swipe the green area first"); return; }
-        if (ai < 0 || ai >= agents.size()) { box.setHint("Swipe the green area to an agent first"); return; }
-        final String[] ag = agents.get(ai); final String base = a.addr();
+        if (current() == null) { box.setHint("Swipe the green area to an agent first"); return; }
+        final String[] ag = current(); final String base = a.addr();
         if (!"self".equals(ag[3]) || ag[4].isEmpty()) { box.setHint("⚑ works for this PC's agents only (not " + ag[1] + ")"); return; }
         a.work.execute(() -> {
             int code = 0;
@@ -255,15 +280,15 @@ final class Tv {
                 code = h.getResponseCode(); h.disconnect();
             } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv stash", e); }
             final int cd = code;
-            a.ui.post(() -> { if (cd >= 200 && cd < 300) { box.setText(""); box.setHint("⚑ Kept for " + ag[1] + " ✓  (in its stash)"); } else box.setHint("Not kept (" + cd + "): Harness → Fix"); });
+            a.ui.post(() -> { if (cd >= 200 && cd < 300) { box.setText(""); box.setHint("⚑ Kept for " + ag[1] + " ✓  (in its stash)"); } else box.setHint("Not kept (" + cd + "): Doctor → Harness → Fix"); });
         });
     }
     void send() {
         final String msg = box.getText().toString().trim(); if (msg.isEmpty()) return;
         if (a.desktopShowing) { a.typeToPc(msg, false); box.setText(""); return; }
         if (archTarget) { sendArch(msg); return; }
-        if (ai < 0 || ai >= agents.size()) { box.setHint("Swipe the green area to an agent first"); return; }
-        final String[] ag = agents.get(ai); final String base = a.addr(); sendBtn.setEnabled(false); sendBtn.setText("…");
+        if (current() == null) { box.setHint("Swipe the green area to an agent first"); return; }
+        final String[] ag = current(); final String base = a.addr(); sendBtn.setEnabled(false); sendBtn.setText("…");
         a.work.execute(() -> {
             int code = 0;
             try {
@@ -285,7 +310,7 @@ final class Tv {
             a.ui.post(() -> {
                 sendBtn.setEnabled(true); sendBtn.setText("Send");
                 if (cd == 200) { box.setText(""); box.setHint("Sent to " + ag[1] + " ✓"); }
-                else box.setHint(cd == 409 ? ag[1] + " is busy: not sent" : cd == 401 || cd == 403 ? "Not signed in: Harness → Fix" : "Not sent (" + cd + "): Harness → Fix");
+                else box.setHint(cd == 409 ? ag[1] + " is busy: not sent" : cd == 401 || cd == 403 ? "Not signed in: Doctor → Harness → Fix" : "Not sent (" + cd + "): Doctor → Harness → Fix");
             });
         });
     }
@@ -299,7 +324,7 @@ final class Tv {
             a.ui.post(() -> {
                 sendBtn.setEnabled(true); sendBtn.setText("Send");
                 if (cd == 200) { box.setText(""); box.setHint("Sent to the arch agent ✓"); }
-                else box.setHint(cd == 409 ? "The arch agent is busy: not sent" : cd == 401 ? "Not signed in: Harness → Fix" : cd == 403 ? "The arch agent is switched off at the PC (autopilot): not sent" : "Not sent to the arch agent (" + cd + ")");
+                else box.setHint(cd == 409 ? "The arch agent is busy: not sent" : cd == 401 ? "Not signed in: Doctor → Harness → Fix" : cd == 403 ? "The arch agent is switched off at the PC (autopilot): not sent" : "Not sent to the arch agent (" + cd + ")");
             });
         });
     }
@@ -381,6 +406,7 @@ final class Tv {
             List<String[]> vw = new ArrayList<>();
             org.json.JSONArray ps = new org.json.JSONObject(a.body(base + "/api/settings/view-presets", base)).optJSONArray("presets");
             for (int i = 0; ps != null && i < ps.length(); i++) vw.add(new String[] { ps.getJSONObject(i).optString("id"), ps.getJSONObject(i).optString("name") });
+            // (the Management page's own tabs are added by applyViews, depending on what the purple side is surfing for)
             // which agents the Babysitter shows with work on the board, and which carry a recurring task (the same sources its tab reads)
             final java.util.Set<String> wk = new java.util.HashSet<>(), rc = new java.util.HashSet<>();
             final java.util.Map<String, List<String>> cd = new java.util.HashMap<>(), rt = new java.util.HashMap<>(); final java.util.Map<String, String> st8 = new java.util.HashMap<>();
@@ -415,21 +441,47 @@ final class Tv {
             final int c = cur; screenOn = locate(base); android.util.Log.i("GlassesDesk", "tv: the screen is on " + screenOn);
             a.ui.post(() -> {
                 final String[] was = c >= 0 ? ag.get(c) : ai >= 0 && ai < agents.size() ? agents.get(ai) : null;
-                allAgents.clear(); allAgents.addAll(ag); working.clear(); working.addAll(wk); recurring.clear(); recurring.addAll(rc); cards.clear(); cards.putAll(cd); recurTitles.clear(); recurTitles.putAll(rt); rowState.clear(); rowState.putAll(st8); views.clear(); views.addAll(vw); loadedAt = System.currentTimeMillis();
+                allAgents.clear(); allAgents.addAll(ag); working.clear(); working.addAll(wk); recurring.clear(); recurring.addAll(rc); cards.clear(); cards.putAll(cd); recurTitles.clear(); recurTitles.putAll(rt); rowState.clear(); rowState.putAll(st8); presets.clear(); presets.addAll(vw); applyViews(); loadedAt = System.currentTimeMillis();
                 applyMode(was); ensureRows();   // the mode is known only now (after an app start it was not when the tab was shown): the rows page is built here
-                if (allAgents.isEmpty()) agentLbl.setText("no agents (is the app signed in? Harness → Fix)");
+                if (allAgents.isEmpty()) agentLbl.setText("no agents (is the app signed in? Doctor → Harness → Fix)");
                 viewLbl.setText(views.isEmpty() ? "no saved dashboard views" : vi >= 0 ? "⌃\n" + views.get(vi)[1] + "\n⌄" : "⌃\ndashboard views (" + views.size() + ")\n⌄");
             });
-        } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv load", e); a.ui.post(() -> agentLbl.setText("could not read the harness: Harness → Fix")); }
+        } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv load", e); a.ui.post(() -> agentLbl.setText("could not read the harness: Doctor → Harness → Fix")); }
     }
     // ---- swipe first, open later: a swipe only moves the choice and names it in the middle of the glasses; after two
     // quiet seconds that one is opened. Seven swipes and a pause land on the seventh; the six in between are never loaded.
     static final int IDLE_MS = 30000;   // left alone this long, the list closes and nothing is opened (there is no timer that opens)
+    /** The saved dashboard layouts (several panels each: made for the whole screen). */
+    final List<String[]> presets = new ArrayList<>();
+    /** The Management page's own tabs, one at a time. */
+    static final String[][] DASH_TABS = { { "babysitter", "Babysitter" }, { "requests", "Agent requests" }, { "subagents", "Goal conversations" }, { "status", "Fleet status" }, { "kanban", "Kanban" }, { "tasks", "Tasks" }, { "arch", "Arch agent" }, { "events", "Events" }, { "ideas", "Ideas" }, { "graph", "Task graph" }, { "topology", "Topology" }, { "visualizations", "Visualizations" } };
+    /**
+     * What the purple side surfs. Beside the agent (the split) there is room for ONE tab, so only the single tabs are
+     * offered there; on the whole screen it is the saved layouts, and on the app's own screen the single tabs after them.
+     */
+    void applyViews() {
+        final String[] was = vi >= 0 && vi < views.size() ? views.get(vi) : null;
+        views.clear();
+        final boolean own = a.ownScreen(), beside = own && a.ownSplit();
+        if (!beside) views.addAll(presets);
+        if (own) for (String[] t : DASH_TABS) views.add(new String[] { "tab:" + t[0], beside ? t[1] : "▸ " + t[1] });
+        vi = -1; if (was != null) for (int i = 0; i < views.size(); i++) if (views.get(i)[0].equals(was[0])) vi = i;
+        if (viewLbl != null) viewLbl.setText(views.isEmpty() ? "no saved dashboard views" : vi >= 0 ? "⌃\n" + views.get(vi)[1] + "\n⌄" : "⌃\n" + (beside ? "beside the agent" : "dashboard views") + " (" + views.size() + ")\n⌄");
+    }
     boolean pending, pendAgents; int pendFrom;
     /** What the glasses show was picked on the purple side (a dashboard view): the message box and the talk button then write to the arch agent. */
     volatile boolean archTarget;
     static final String ARCH_HINT = "Message the arch agent…";
     final Runnable commit = this::commitNow;
+    /** Why the big letters are shown where the Babysitter rows were expected; "" when the rows can be shown. */
+    String noRows(String[] it) {
+        if (mode <= 0) return "";
+        if (bw == null) return "there is no list page (" + rowsWhy + ")";
+        if (pageMode != mode) return "the list page is still the other mode's";
+        if (pageRows.isEmpty()) return "the list page has not delivered its rows yet (" + rowsWhy + ")";
+        if (it.length <= 5) return "this entry is not one of the list's rows";
+        return "";
+    }
     void step(List<String[]> list, boolean isAgents, int dir) {
         if (list.isEmpty()) { a.work.execute(this::load); return; }
         if (isAgents) ensureRows();                                              // no page yet for this mode (app restarted, glasses plugged in again): build it now
@@ -439,8 +491,14 @@ final class Tv {
         int i = cur < 0 ? (dir >= 0 ? 0 : list.size() - 1) : ((cur + dir) % list.size() + list.size()) % list.size();
         if (isAgents) ai = i; else vi = i;
         final String[] it = list.get(i);
-        (isAgents ? agentLbl : viewLbl).setText("⌃\n" + it[1] + "\n⌄"); box.setHint(isAgents ? "Message " + it[1] + "…" : ARCH_HINT);
-        if (isAgents && mode > 0 && pageMode == mode && bw != null && !pageRows.isEmpty() && it.length > 5) showRows(it[5]); else banner(list, i, isAgents, i == pendFrom);
+        (isAgents ? agentLbl : viewLbl).setText("⌃\n" + it[1] + "\n⌄"); box.setHint(isAgents ? "Message " + it[1] + "…" : a.ownScreen() && a.ownSplit() ? "Message " + who() + "…" : ARCH_HINT);
+        final String why = isAgents ? noRows(it) : "";
+        if (isAgents && mode > 0 && why.isEmpty()) { showRows(it[5]); rowsPicked = it[1]; if (!"rows".equals(lastBanner)) MainActivity.trace("tv banner: the Babysitter rows (" + pageRows.size() + ")"); lastBanner = "rows"; }
+        else {
+            banner(list, i, isAgents, i == pendFrom);
+            if (isAgents && mode > 0) { final String k = "letters: " + why; if (!k.equals(lastBanner)) MainActivity.trace("tv banner: BIG LETTERS instead of the rows, because " + why); lastBanner = k; }
+            else if (isAgents) lastBanner = "big name (All agents mode)";
+        }
         a.ui.removeCallbacks(giveUp); a.ui.postDelayed(giveUp, IDLE_MS);
     }
     /** Opens what the choice stands on, now. Back where it started: nothing is opened. */
@@ -461,10 +519,35 @@ final class Tv {
         final boolean isAgents = pendAgents; final List<String[]> list = isAgents ? agents : views; final int i = isAgents ? ai : vi;
         if (i < 0 || i >= list.size()) { MainActivity.trace("tv tap: nothing picked (" + (isAgents ? "agents" : "views") + ", index " + i + " of " + list.size() + ")"); return; }
         if (i == pendFrom && archTarget == !isAgents) { MainActivity.trace("tv tap: already showing " + list.get(i)[1]); return; }                    // already showing exactly this
-        archTarget = !isAgents; box.setHint(isAgents ? "Message " + list.get(i)[1] + "…" : ARCH_HINT);
+        // with the split on, a view goes beside the agent, which stays on screen: what is written still goes to that agent
+        final boolean besideAgent = !isAgents && a.ownScreen() && a.ownSplit();
+        if (!besideAgent) { archTarget = !isAgents; box.setHint(isAgents ? "Message " + list.get(i)[1] + "…" : ARCH_HINT); }
+        if (isAgents) opened = null;                                             // the green side picked: it decides again who is written to
         final String[] it = list.get(i); final String base = a.addr();
+        if (a.ownScreen()) {
+            // The app's own screen: no orders, no queue, no guessing where the screen is. The address is loaded.
+            a.work.execute(() -> {
+                if (isAgents) {
+                    a.desktopShowing = false; desktopBtn();
+                    final String err = a.ownOpenAgent(it[3], it[0], it[1]); a.ui.postDelayed(this::appBtn, 400);
+                    if (err != null) a.ui.post(() -> agentLbl.setText(it[1] + "\n(" + err + ")"));
+                } else a.ownOpenView(it[0], it[1]);
+            });
+            return;
+        }
         a.work.execute(() -> {
+            // the glasses show the PC's desktop: that page listens to nothing, so the harness page is brought back first
+            if (a.desktopShowing) {
+                MainActivity.trace("tv: the PC's desktop was showing, bringing the harness back first");
+                a.post(base + MainActivity.MIRROR + "leave", base, "{}");
+                boolean back = a.listening(base, 8); a.desktopShowing = !back; desktopBtn(); if (back) { moved("self"); Phone.pause(1500); }
+            }
             boolean ok; screenOn = locate(base);
+            if (!lastFound) {
+                MainActivity.trace("tv open: NOT sent, no page is listening in the glasses (" + it[1] + ")");
+                a.ui.post(() -> (isAgents ? agentLbl : viewLbl).setText(it[1] + "\n(nothing is listening in the glasses: State tab → Complete reset)"));
+                return;
+            }
             if (isAgents) {
                 final boolean peer = !"self".equals(it[3]);
                 // one of this harness's own agents while the screen is on another machine: the screen comes home first, then is told the agent
@@ -480,7 +563,7 @@ final class Tv {
             }
             final boolean sent = ok;
             MainActivity.trace("tv open: " + (isAgents ? "agent" : "view") + " \"" + it[1] + "\" id " + it[0] + (isAgents ? " on " + it[3] : "") + ", screen was on " + screenOn + " -> " + (sent ? "sent" : "NOT sent"));
-            if (!sent) a.ui.post(() -> (isAgents ? agentLbl : viewLbl).setText(it[1] + "\n(not sent: Harness → Fix)"));
+            if (!sent) a.ui.post(() -> (isAgents ? agentLbl : viewLbl).setText(it[1] + "\n(not sent: Doctor → Harness → Fix)"));
         });
     }
     /** Where the screen in the glasses is listening: "self" (this harness) or the machine it was sent to. Never assumed:
@@ -490,14 +573,17 @@ final class Tv {
     volatile String screenOn = "self"; volatile long movedAt; final List<String> sources = new ArrayList<>();
     boolean listens(String json) { return json.contains("\"name\":\"glasses\""); }
     String locate(String base) {
+        lastFound = true;
         if (System.currentTimeMillis() - movedAt < 30000) return screenOn;       // the old harness still lists a screen for 20 s after it left
         try {
             if (listens(a.body(base + "/api/remote/screens", base))) return "self";
             List<String> order = new ArrayList<>(); if (!"self".equals(screenOn)) order.add(screenOn); synchronized (sources) { for (String x : sources) if (!order.contains(x)) order.add(x); }
             for (String src : order) if (listens(a.body(base + "/api/remote/relay/" + java.net.URLEncoder.encode(src, "UTF-8") + "/remote/screens", base))) return src;
         } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv locate", e); }
+        lastFound = false;   // no page is listening anywhere: a command sent now would only wait in a queue and run later, out of the blue
         return screenOn;
     }
+    volatile boolean lastFound = true;
     /** The newest sign of life of a screen named "glasses" on this harness (its own clock), 0 when none is listed. */
     long homeSeen(String base) {
         long best = 0;
@@ -515,8 +601,9 @@ final class Tv {
         for (int i = 0; i < 20; i++) { Phone.pause(1000); if (homeSeen(base) > before) { Phone.pause(1500); MainActivity.trace("tv: the screen is home after " + (i + 1) + " s"); return; } }
         MainActivity.trace("tv: the screen did not come home within 20 s");
     }
-    android.widget.Button pcBtn;
-    void desktopBtn() { if (a.pc != null) a.pc.button(); a.ui.post(() -> { if (pcBtn != null) { pcBtn.setText(a.desktopShowing ? "⬅ Harness" : "🖥 PC"); pcBtn.setBackground(a.box(a.desktopShowing ? 0xFF238636 : 0xFF1F4F7D, 0, 12)); } }); }
+    android.widget.Button pcBtn, appFullBtn;
+    void appBtn() { a.ui.post(() -> { if (appFullBtn != null) { final ScreenActivity sc = ScreenActivity.on; final int m = sc == null ? 0 : sc.modeNow(); appFullBtn.setText(m == 0 ? "⛶ App full screen" : m == 1 ? "◫ Chat 25 | App 75" : m == 2 ? "💬 Chat only" : "⤺ Normal view"); appFullBtn.setBackground(a.box(m == 0 ? 0xFF1F4F7D : 0xFF238636, 0, 12)); } }); }
+    void desktopBtn() { if (a.pc != null) a.pc.button(); if (a.state != null) a.state.button(); a.ui.post(() -> { if (pcBtn != null) { pcBtn.setText(a.desktopShowing ? "⬅ Harness" : "🖥 PC"); pcBtn.setBackground(a.box(a.desktopShowing ? 0xFF238636 : 0xFF1F4F7D, 0, 12)); } }); }
     /** A short word to the user, where the eye already is on this tab: the message box's hint. */
     void note(String s) { a.ui.post(() -> { if (box != null) box.setHint(s); }); }
     void moved(String to) { screenOn = to; movedAt = System.currentTimeMillis(); }
@@ -529,7 +616,7 @@ final class Tv {
             if (bn != null && id != bnDisplay) hideText();
             if (bn == null) {
                 android.view.Display d = a.getSystemService(android.hardware.display.DisplayManager.class).getDisplay(id); if (d == null) return;
-                final boolean acc = Touch.on != null; final int type = acc ? android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY : android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+                final boolean acc = Touch.on != null && !android.provider.Settings.canDrawOverlays(a); /* the touch service only when Android gives no other way: its windows are refused on a screen that appeared after the service started (seen 2026-12-30) */ final int type = acc ? android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY : android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
                 android.content.Context c = (acc ? (android.content.Context) Touch.on : a).createDisplayContext(d); if (android.os.Build.VERSION.SDK_INT >= 30) c = c.createWindowContext(type, null);
                 final float H = d.getMode().getPhysicalHeight();
                 bn = new LinearLayout(c); bn.setOrientation(LinearLayout.VERTICAL); bn.setGravity(Gravity.CENTER_HORIZONTAL); int pad = Math.round(H / 28); bn.setPadding(pad * 2, pad, pad * 2, pad);
@@ -561,33 +648,38 @@ final class Tv {
             }
             bnInfo.setText(info); bnInfo.setVisibility(info.isEmpty() ? View.GONE : View.VISIBLE);
             bnPos.setText((i + 1) + " of " + n + (back ? "   ·   where you are now" : "") + "   ·   tap: open   ·   swipe sideways: close");
-        } catch (Throwable e) { android.util.Log.e("GlassesDesk", "banner", e); }
+        } catch (Throwable e) { MainActivity.trace("tv banner: the big name could not be put over the glasses: " + e.getClass().getSimpleName() + " " + e.getMessage()); bn = null; }
     }
     TextView line(android.content.Context c, float px, int color, boolean bold) { TextView t = new TextView(c); t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px); t.setTextColor(color); t.setGravity(Gravity.CENTER); t.setMaxLines(1); if (bold) t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); t.setPadding(0, Math.round(px / 6), 0, Math.round(px / 6)); return t; }
     // ---- the channel banner in the two Babysitter modes: the dashboard's own rows (its ?banner= page), laid over the glasses.
     // Loaded once per mode and kept hidden; a swipe only tells it which row is picked, so it is instant.
     android.webkit.WebView bw; android.view.WindowManager bww; int bwDisplay = -1, pageMode = 0, misses = 0; final List<String[]> pageRows = new ArrayList<>();
+    // the health of that list, for the State tab and the Surfing doctor
+    volatile long rowsReadAt, rowsBuiltAt; volatile String rowsWhy = "not built yet", rowsPicked = "", lastBanner = "nothing shown yet"; volatile boolean rowsOnScreen;
     void ensureRows() {
         try {
+            if (mode < 0) mode = a.prefs.getInt("tvMode", 0);
             final int id = a.glassesDisplay();
-            if (mode <= 0 || id < 0) { dropRows(); return; }
+            if (mode <= 0 || id < 0) { rowsWhy = mode <= 0 ? "All agents mode needs none" : "the glasses' screen is off or unplugged"; dropRows(); return; }
             if (bw != null && id == bwDisplay && pageMode == mode) return;
             dropRows();
             android.view.Display d = a.getSystemService(android.hardware.display.DisplayManager.class).getDisplay(id); if (d == null) return;
-            final boolean acc = Touch.on != null; final int type = acc ? android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY : android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+            final boolean acc = Touch.on != null && !android.provider.Settings.canDrawOverlays(a); /* the touch service only when Android gives no other way: its windows are refused on a screen that appeared after the service started (seen 2026-12-30) */ final int type = acc ? android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY : android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
             android.content.Context c = (acc ? (android.content.Context) Touch.on : a).createDisplayContext(d); if (android.os.Build.VERSION.SDK_INT >= 30) c = c.createWindowContext(type, null);
             bw = new android.webkit.WebView(c); bw.setBackgroundColor(0); bw.getSettings().setJavaScriptEnabled(true); bw.getSettings().setDomStorageEnabled(true); bw.setAlpha(0f);
             bw.setWebViewClient(new android.webkit.WebViewClient());
             android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(Math.round(d.getMode().getPhysicalWidth() * 0.9f), Math.round(d.getMode().getPhysicalHeight() * 0.74f), type,
                 android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | android.view.WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, android.graphics.PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.CENTER;
-            bww = (android.view.WindowManager) c.getSystemService(android.content.Context.WINDOW_SERVICE); bww.addView(bw, lp); bwDisplay = id; pageMode = mode; pageRows.clear();
+            bww = (android.view.WindowManager) c.getSystemService(android.content.Context.WINDOW_SERVICE); bww.addView(bw, lp); bwDisplay = id; pageMode = mode; pageRows.clear(); lastRowCount = -1;
+            rowsBuiltAt = System.currentTimeMillis(); rowsReadAt = 0; rowsWhy = "loading"; MainActivity.trace("tv rows: list page being loaded for " + MODES[mode] + " on display " + id);
             bw.loadUrl(a.addr() + "/api/localview/" + MainActivity.REPO + "/app/events-feed/manage/index.html?tab=babysitter&banner=" + (mode == 1 ? "working" : "recurring"));
             a.ui.removeCallbacks(readRows); a.ui.postDelayed(readRows, 2500);
-        } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv rows", e); dropRows(); }
+        } catch (Throwable e) { rowsWhy = "could not be put over the glasses: " + e.getClass().getSimpleName() + " " + e.getMessage(); MainActivity.trace("tv rows: " + rowsWhy); dropRows(); }
     }
     void dropRows() { final android.webkit.WebView v = bw; final android.view.WindowManager w = bww; bw = null; pageRows.clear(); a.ui.removeCallbacks(readRows); if (v != null && w != null) try { w.removeView(v); v.destroy(); } catch (Exception ignored) { } }
     /** Asks the page which rows it shows (and again from time to time: the Babysitter's list moves). */
+    int lastRowCount = -1; boolean soon;
     final Runnable readRows = new Runnable() { public void run() {
         final android.webkit.WebView v = bw; if (v == null) return; final int forMode = pageMode;
         v.evaluateJavascript("window.__bannerKeys ? window.__bannerKeys() : ''", r -> {
@@ -601,21 +693,41 @@ final class Tv {
                         rows.add(new String[] { repo, known != null ? known[1] : x.optString("name", repo) + ("self".equals(src) ? "" : "  @ " + x.optString("machine", src)), known != null ? known[2] : "", src, known != null ? known[4] : "", x.optString("key") });
                     }
                     boolean changed = rows.size() != pageRows.size(); for (int i = 0; !changed && i < rows.size(); i++) changed = !rows.get(i)[5].equals(pageRows.get(i)[5]);
-                    if (changed && !(pending && !pendAgents)) {
+                    // The page fills up in steps (this harness's rows first, the other machines' a moment later): a list is taken
+                    // only when two readings in a row agree (seen 2026-12-30: 7 rows, then 24 twenty seconds later).
+                    final boolean settled = rows.size() == lastRowCount; lastRowCount = rows.size(); soon = !settled;
+                    // And never under an open choice: the entry under the finger does not move. One exception: the choice was opened
+                    // on the plain list (the rows were not there yet) and the picked agent is one of the rows: the rows take over.
+                    final String[] pick = ai >= 0 && ai < agents.size() ? agents.get(ai) : null; boolean pickIn = false;
+                    if (pick != null) for (String[] x : rows) if (x[0].equals(pick[0]) && x[3].equals(pick[3])) pickIn = true;
+                    final boolean plain = agents.isEmpty() || agents.get(0).length <= 5, hold = pending && !(pendAgents && plain && pickIn);
+                    if (changed && settled && hold) { soon = true; rowsWhy = "a new list is ready; it waits until the open choice is closed"; }
+                    if (changed && settled && !hold) {
                         final String[] was = ai >= 0 && ai < agents.size() ? agents.get(ai) : null, from = pending && pendFrom >= 0 && pendFrom < agents.size() ? agents.get(pendFrom) : null;
                         pageRows.clear(); pageRows.addAll(rows); applyMode(was); MainActivity.trace("tv rows: " + rows.size() + " for mode " + forMode);
                         if (pending) {   // a choice is waiting (it no longer ends by itself): the list under it becomes the page's rows now, and the page takes over from the large letters
                             pendFrom = -1; if (from != null) for (int i = 0; i < agents.size(); i++) if (agents.get(i)[0].equals(from[0]) && agents.get(i)[3].equals(from[3])) pendFrom = i;
-                            if (ai >= 0 && agents.get(ai).length > 5) showRows(agents.get(ai)[5]); else cancel();
+                            if (ai >= 0 && agents.get(ai).length > 5) { showRows(agents.get(ai)[5]); rowsPicked = agents.get(ai)[1]; lastBanner = "rows"; MainActivity.trace("tv banner: the rows arrived and took over from the big letters"); }
                         }
                     }
-                    misses = 0;
-                } else if (js.isEmpty() && forMode == pageMode && bw == v && ++misses >= 6) { misses = 0; android.util.Log.w("GlassesDesk", "tv rows: the page did not come up, loading it again"); v.reload(); }   // 15 s without the page: it failed to load
+                    misses = 0; rowsReadAt = System.currentTimeMillis(); if (!soon) rowsWhy = "ok"; else if (!settled) rowsWhy = "the list is still filling up (" + rows.size() + " rows so far)";
+                } else if (js.isEmpty() && forMode == pageMode && bw == v) rowsWhy = "loading: the page has not answered yet, " + (System.currentTimeMillis() - rowsBuiltAt) / 1000 + " s after it was opened";
+                if (js.isEmpty() && forMode == pageMode && bw == v && ++misses >= 6) { misses = 0; android.util.Log.w("GlassesDesk", "tv rows: the page did not come up, loading it again"); v.reload(); }   // 15 s without the page: it failed to load
             } catch (Throwable e) { android.util.Log.e("GlassesDesk", "tv rows read", e); }
-            a.ui.postDelayed(this, pageRows.isEmpty() ? 2500 : 20000);
+            a.ui.postDelayed(this, pageRows.isEmpty() || soon ? 2500 : 20000);
         });
     } };
-    void showRows(String key) { final android.webkit.WebView v = bw; if (v == null) return; hideText(); v.evaluateJavascript("window.__bannerSelect && window.__bannerSelect(" + org.json.JSONObject.quote(key) + ")", null); v.setAlpha(1f); }
-    void hideBanner() { hideText(); final android.webkit.WebView v = bw; if (v != null) v.setAlpha(0f); }
+    void showRows(String key) { final android.webkit.WebView v = bw; if (v == null) return; rowsOnScreen = true; hideText();
+        // the window is fitted to the glasses' screen as it is NOW (it may have changed since the list was loaded), and drawn again
+        try {
+            android.view.Display d = a.getSystemService(android.hardware.display.DisplayManager.class).getDisplay(bwDisplay);
+            if (d != null && bww != null && v.getLayoutParams() instanceof android.view.WindowManager.LayoutParams) {
+                android.view.WindowManager.LayoutParams lp = (android.view.WindowManager.LayoutParams) v.getLayoutParams();
+                int w = Math.round(d.getMode().getPhysicalWidth() * 0.9f), h = Math.round(d.getMode().getPhysicalHeight() * 0.74f);
+                if (lp.width != w || lp.height != h) { MainActivity.trace("tv rows: window refitted " + lp.width + "x" + lp.height + " -> " + w + "x" + h); lp.width = w; lp.height = h; bww.updateViewLayout(v, lp); }
+            }
+            v.invalidate();
+        } catch (Throwable e) { MainActivity.trace("tv rows: refit failed " + e); } v.evaluateJavascript("window.__bannerSelect && window.__bannerSelect(" + org.json.JSONObject.quote(key) + ")", null); v.setAlpha(1f); }
+    void hideBanner() { rowsOnScreen = false; hideText(); final android.webkit.WebView v = bw; if (v != null) v.setAlpha(0f); }
     void hideText() { final View v = bn; final android.view.WindowManager w = bwm; bn = null; if (v != null && w != null) try { w.removeView(v); } catch (Exception ignored) { } }
 }

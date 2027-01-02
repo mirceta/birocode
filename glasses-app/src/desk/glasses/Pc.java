@@ -81,7 +81,7 @@ final class Pc {
             final org.json.JSONObject info = a.signedIn(base) ? a.mirrorInfo(base, true) : null;
             a.ui.post(() -> {
                 screens.removeAllViews();
-                if (info == null) { say(a.signedIn(base) ? "The PC does not answer: Screens tab → Check" : "Not signed in to the harness: Harness tab → Fix"); return; }
+                if (info == null) { say(a.signedIn(base) ? "The PC does not answer: Doctor → Screens → Check" : "Not signed in to the harness: Doctor → Harness → Fix"); return; }
                 org.json.JSONArray m = info.optJSONArray("monitors"); int view = info.optInt("view", -1);
                 for (int i = 0; m != null && m.length() > 1 && i < m.length(); i++) {
                     final int n = i; boolean on = view == i || (view < 0 && m.optJSONObject(i).optBoolean("primary"));
@@ -126,7 +126,7 @@ final class Pc {
                 } catch (Throwable e) { android.util.Log.w("GlassesDesk", "pc input: " + e); }
                 lastMs = System.currentTimeMillis() - t0;
                 if (code == 200) sent++; else failed++;
-                if (code != lastCode || code != 200) { lastCode = code; android.util.Log.i("GlassesDesk", "pc input: HTTP " + code + " in " + lastMs + " ms"); say(code == 200 ? "Connected to the PC" : code == 401 ? "Not signed in to the harness: Harness tab → Fix" : code == 0 ? "The PC does not answer (no connection)" : "The PC refused it (HTTP " + code + "): Screens tab → Check"); if (code != 200) Phone.pause(700); }
+                if (code != lastCode || code != 200) { lastCode = code; android.util.Log.i("GlassesDesk", "pc input: HTTP " + code + " in " + lastMs + " ms"); say(code == 200 ? "Connected to the PC" : code == 401 ? "Not signed in to the harness: Doctor → Harness → Fix" : code == 0 ? "The PC does not answer (no connection)" : "The PC refused it (HTTP " + code + "): Doctor → Screens → Check"); if (code != 200) Phone.pause(700); }
                 else if (sent % 25 == 0) say("Connected to the PC · " + lastMs + " ms");
             }
         }, "pc-input").start();

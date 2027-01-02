@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiPost } from '../../api/client';
 import { harnessRootFromLocation } from '../../manage/harnessLink.js';
 import {
-  BIG_SCREEN_KEY, SCREEN_ID_KEY, SEQ_KEY, createDispatcher, detectBundle, readBigScreen, restoreZoom, reconcileSeq,
+  BIG_SCREEN_KEY, SCREEN_ID_KEY, SEQ_KEY, createDispatcher, detectBundle, staleCommand, readBigScreen, restoreZoom, reconcileSeq,
 } from './remoteDispatch.js';
 
 const POLL_MS = 1000;
@@ -79,12 +79,16 @@ export function useBigScreen({ activeAgent = null, activeRepoId = null, view = n
     let seq = -1;
     try { const s = Number(sessionStorage.getItem(SEQ_KEY)); if (Number.isFinite(s) && s >= 0) seq = s; } catch { /* private mode */ }
     const id = screenId();
-    const beat = () => apiPost('/remote/screens', {
+    // A page nobody can see is not the screen (seen 2026-12-29: a harness tab left open behind the visible one in the
+    // glasses' Chrome kept announcing itself as "glasses" and ran the phone's commands where nobody saw them, while
+    // the visible page, on another machine, never heard them). Hidden: no heartbeat, no commands; it resumes when shown.
+    const hidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    const beat = () => hidden() ? Promise.resolve() : apiPost('/remote/screens', {
       id, name: name || 'big screen', url: withViewport(window.location.href),
       activeAgent: live.current.activeAgent, view: live.current.view, layout: live.current.layout,
     }).catch(() => {});
     const poll = async () => {
-      if (stopped) return;
+      if (stopped || hidden()) return;
       try {
         const r = await apiGet(`/remote/commands?after=${seq}`);
         if (stopped) return;
@@ -93,6 +97,7 @@ export function useBigScreen({ activeAgent = null, activeRepoId = null, view = n
         for (const c of cmds) {
           seq = c.seq;
           try { sessionStorage.setItem(SEQ_KEY, String(seq)); } catch { /* private mode */ }
+          if (staleCommand(c, Date.now())) { setLastOutcome(`${c.type}: skipped, it waited too long (nobody was listening when it was sent)`); continue; }
           const out = await dispatchRef.current?.(c);
           if (out) setLastOutcome(out);
         }

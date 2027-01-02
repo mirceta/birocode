@@ -115,6 +115,15 @@ public class RemoteController : ControllerBase
         return Ok(new { seq, commands = commands.Select(ToDto) });
     }
 
+    /// <summary>The complete reset: empties this harness's list of waiting commands (openspec screen-state).</summary>
+    [HttpPost("reset")]
+    public IActionResult Reset()
+    {
+        _logger.CountRequest();
+        var dropped = _store.Clear("remote");
+        return Ok(new { ok = true, dropped, seq = _store.Seq });
+    }
+
     public sealed record ScreenBody(string? Id, string? Name, string? Url, string? ActiveAgent, string? View, string? Layout = null);
 
     [HttpPost("screens")]

@@ -18,6 +18,15 @@ export async function reachableFrom(win, url, ms = 3500) {
   } catch { return false; }
 }
 
+/** A command that has waited too long is not run (pure). Seen 2026-12-29: commands sent while no page was listening
+ * (the glasses showed the PC's desktop) piled up in the queue; the next page that came back to this harness with an
+ * older watermark ran all of them in a row: one agent after another, then a navigate away again. A command is an
+ * order for NOW; one that is older than `maxAgeMs` when a page first sees it is skipped (its seq still advances). */
+export function staleCommand(cmd, now, maxAgeMs = 45000) {
+  const t = typeof cmd?.at === 'number' ? cmd.at : Date.parse(cmd?.at);
+  return Number.isFinite(t) && Number.isFinite(now) && now - t > maxAgeMs;
+}
+
 /** Fired on the Management App's window to apply a saved view preset by id (detail: { id }). */
 export const PRESET_EVENT = 'claudeweb:apply-preset';
 export const REMOTE_TYPES = ['open-agent', 'open-view', 'scroll', 'zoom', 'lane', 'stop', 'layout', 'push-app', 'pair', 'navigate'];

@@ -38,6 +38,49 @@ final class Mouse {
 
     Mouse(MainActivity a) { this.a = a; }
 
+    /** For the TV tab's mouse area (the Mouse tab is gone): hold for a drag, right click, and the touch-mode switch. */
+    View controls() {
+        final android.widget.Button hold = a.button("Hold (drag)", 0xFF24303D, null), right = a.button("Right click", 0xFF24303D, v -> send("r " + pos())), tm = a.button("Touch: off", 0xFF24303D, null);
+        hold.setOnClickListener(v -> { held = !held; send((held ? "d " : "u ") + pos()); hold.setText(held ? "Release" : "Hold (drag)"); hold.setBackground(a.box(held ? 0xFF8B3A3A : 0xFF24303D, 0, 12)); });
+        // touch mode: taps instead of a pointer, the way that needs no hold on the phone (it is also what the app falls back to by itself)
+        tm.setOnClickListener(v -> { forceTouch = !forceTouch; touch = false; tm.setText(forceTouch ? "Touch: on" : "Touch: off"); tm.setBackground(a.box(forceTouch ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); io.execute(() -> { try { if (sock != null) sock.close(); } catch (Exception ignored) { } out = null; ensure(); }); });
+        airSpeed = a.prefs.getInt("airSpeed", 2);
+        airBtn = a.button("Air: off", 0xFF24303D, v -> setAir(!air));
+        airBtn.setOnLongClickListener(v -> { airSpeed = airSpeed % 3 + 1; a.prefs.edit().putInt("airSpeed", airSpeed).apply(); airLabel(); return true; });   /* long press: slow, middle, fast */
+        for (android.widget.Button b : new android.widget.Button[] { hold, right, tm, airBtn }) { b.setTextSize(12); b.setPadding(a.dp(4), a.dp(7), a.dp(4), a.dp(7)); b.setMinHeight(0); b.setMinimumHeight(0); b.setMaxLines(1); }
+        return a.row(hold, right, tm, airBtn);
+    }
+    /** Air mouse: the pointer follows the turning of the phone (its gyroscope) while a finger rests on the pad. A short touch is a click. */
+    volatile boolean air; boolean padDown; long padDownAt, lastGyro; float airTravel, airX0, airY0; int airSpeed = 2; android.widget.Button airBtn; final float[] grav = { 0, 0, 9.8f };
+    static final String[] AIR_SPEED = { "", "slow", "middle", "fast" };
+    final android.hardware.SensorEventListener airL = new android.hardware.SensorEventListener() {
+        public void onAccuracyChanged(android.hardware.Sensor sn, int i) { }
+        public void onSensorChanged(android.hardware.SensorEvent e) {
+            if (e.sensor.getType() == android.hardware.Sensor.TYPE_ACCELEROMETER) { for (int i = 0; i < 3; i++) grav[i] = grav[i] * 0.9f + e.values[i] * 0.1f; return; }
+            final float dt = lastGyro == 0 ? 0 : Math.min(0.05f, (e.timestamp - lastGyro) / 1e9f); lastGyro = e.timestamp;
+            airTurn(e.values[0], e.values[1], e.values[2], dt);
+        } };
+    /** One reading of the turning (radians a second around the phone's own axes). Left and right is the turn around the line of gravity,
+     *  so it is the same with the phone held upright or lying flat in the hand; up and down is the tilt of the phone's top edge. */
+    void airTurn(float wx, float wy, float wz, float dt) {
+        if (!air || !padDown || dt <= 0 || System.currentTimeMillis() - padDownAt < 120) return;
+        final float n = (float) Math.sqrt(grav[0] * grav[0] + grav[1] * grav[1] + grav[2] * grav[2]); if (n < 1) return;
+        float yaw = (wx * grav[0] + wy * grav[1] + wz * grav[2]) / n, pitch = wx;
+        if (Math.abs(yaw) < 0.015f) yaw = 0; if (Math.abs(pitch) < 0.015f) pitch = 0; if (yaw == 0 && pitch == 0) return;
+        final float k = W * (airSpeed == 1 ? 1.1f : airSpeed == 2 ? 1.8f : 2.8f);   /* pixels for one radian of turning */
+        final float dx = -yaw * k * dt, dy = -pitch * k * dt; airTravel += Math.abs(dx) + Math.abs(dy); moveBy(dx, dy);
+    }
+    void airLabel() { if (airBtn != null) { airBtn.setText(air ? "Air: " + AIR_SPEED[airSpeed] : "Air: off"); airBtn.setBackground(a.box(air ? 0xFF1F4F7D : 0xFF24303D, 0, 12)); } }
+    void setAir(boolean on) {
+        final android.hardware.SensorManager sm = (android.hardware.SensorManager) a.getSystemService(Context.SENSOR_SERVICE);
+        final android.hardware.Sensor g = sm.getDefaultSensor(android.hardware.Sensor.TYPE_GYROSCOPE), ac = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER);
+        sm.unregisterListener(airL); lastGyro = 0; padDown = false;
+        if (on && g == null) { air = false; airLabel(); if (a.tv != null) a.tv.note("This phone gives the app no gyroscope"); MainActivity.trace("air mouse: no gyroscope on this phone"); return; }
+        air = on;
+        if (on) { sm.registerListener(airL, g, android.hardware.SensorManager.SENSOR_DELAY_GAME, a.ui); if (ac != null) sm.registerListener(airL, ac, android.hardware.SensorManager.SENSOR_DELAY_UI, a.ui); }
+        airLabel(); MainActivity.trace("air mouse: " + (on ? "on (" + AIR_SPEED[airSpeed] + ")" : "off"));
+        if (a.tv != null) a.tv.note(on ? "Air mouse on: rest a thumb on the pad and turn the phone. Short touch = click. Long press the button = speed." : "Air mouse off: the pad moves the pointer again");
+    }
     View build() {
         LinearLayout root = new LinearLayout(a); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(a.dp(12), a.dp(4), a.dp(12), a.dp(14)); root.setBackgroundColor(MainActivity.BG);
 
@@ -97,7 +140,7 @@ final class Mouse {
     }
     void reset() {
         try { if (sock != null) sock.close(); } catch (Exception ignored) { }
-        sock = null; out = null; touch = false;
+        sock = null; out = null; touch = false; direct = false;
         final View old = cursor; final WindowManager w = wm; cursor = null;
         if (old != null && w != null) a.ui.post(() -> { try { w.removeView(old); } catch (Exception ignored) { } });
         if (display >= 0) say("The glasses were plugged again: reconnecting the pointer…");
@@ -106,8 +149,22 @@ final class Mouse {
     /** Touch mode: no hold on the phone (after a restart), the gestures go through the accessibility service. */
     volatile boolean touch, forceTouch; float dragX, dragY; float wheelPx; final Runnable flushWheel = () -> { final float d = Math.max(-600, Math.min(600, wheelPx)); wheelPx = 0; final Touch t = Touch.on; if (t != null && d != 0) t.stroke(display, x, y, x, Math.max(0, Math.min(H - 1, y + d)), 160); };
     static final String TOUCH_ID = "desk.glasses/desk.glasses.Touch";
+    /** Direct mode: the glasses show the app's own screen, so the mouse goes straight into it. No hold on the phone, no touch service. */
+    volatile boolean direct;
     void ensure() {
         try {
+            final ScreenActivity own = a.ownScreen() ? ScreenActivity.on : null;
+            if (own != null) {
+                if (direct && display == own.displayId()) return;
+                try { if (sock != null) sock.close(); } catch (Exception ignored) { } sock = null; out = null; touch = false;
+                display = own.displayId(); Display d0 = a.getSystemService(DisplayManager.class).getDisplay(display);
+                if (d0 != null) { W = d0.getMode().getPhysicalWidth(); H = d0.getMode().getPhysicalHeight(); android.graphics.Point sz = new android.graphics.Point(); d0.getRealSize(sz); if (sz.x > 0) { W = sz.x; H = sz.y; } }
+                x = Math.min(x, W - 1); y = Math.min(y, H - 1); direct = true;
+                a.ui.post(this::overlay);
+                say("Pointer on our own screen (" + W + "×" + H + "), no hold needed.");
+                return;
+            }
+            if (direct) { direct = false; display = -1; }
             if (out != null || touch) return;
             final boolean hold = !forceTouch && (a.adb.connected() || a.adb.connect() == null);
             if (!hold) {
@@ -144,7 +201,8 @@ final class Mouse {
     }
     void send(String line) {
         io.execute(() -> {
-            if (out == null && !touch) ensure();
+            if (a.ownScreen() != direct || (out == null && !touch && !direct)) ensure();
+            if (direct) { ScreenActivity.mouse(line); return; }
             if (touch) { gesture(line); return; }
             try { if (out == null) ensure(); if (out == null) return; out.write((line + "\n").getBytes(StandardCharsets.US_ASCII)); out.flush(); }
             catch (Exception e) { out = null; try { sock.close(); } catch (Exception ignored) { } }
@@ -218,13 +276,14 @@ final class Mouse {
         Pad(Context c) { super(c); }
         @Override public boolean onTouchEvent(MotionEvent e) {
             switch (e.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN: lx = e.getX(); ly = e.getY(); travelled = 0; t0 = e.getEventTime(); two = false; return true;
-                case MotionEvent.ACTION_POINTER_DOWN: two = true; ly = avgY(e); wheel = 0; return true;
+                case MotionEvent.ACTION_DOWN: lx = e.getX(); ly = e.getY(); travelled = 0; t0 = e.getEventTime(); two = false; padDown = true; padDownAt = System.currentTimeMillis(); airTravel = 0; airX0 = x; airY0 = y; return true;
+                case MotionEvent.ACTION_POINTER_DOWN: two = true; padDown = false; ly = avgY(e); wheel = 0; return true;
+                case MotionEvent.ACTION_CANCEL: padDown = false; return true;
                 case MotionEvent.ACTION_MOVE:
                     if (e.getPointerCount() >= 2) {
                         float yy = avgY(e); wheel += yy - ly; ly = yy;
                         while (Math.abs(wheel) >= 28) { send("s " + pos() + (wheel > 0 ? " 1" : " -1")); wheel -= Math.signum(wheel) * 28; }
-                    } else if (!two) {
+                    } else if (!two && !air) {
                         float dx = e.getX() - lx, dy = e.getY() - ly; lx = e.getX(); ly = e.getY(); travelled += Math.abs(dx) + Math.abs(dy);
                         float speed = (float) Math.hypot(dx, dy), k = 1.4f + Math.min(2.2f, speed / 14f);   // slow = precise, fast = across the screen
                         moveBy(dx * k, dy * k);
@@ -232,6 +291,8 @@ final class Mouse {
                     return true;
                 case MotionEvent.ACTION_POINTER_UP: return true;
                 case MotionEvent.ACTION_UP:
+                    padDown = false;
+                    if (air) { if (!two && e.getEventTime() - t0 < 300 && airTravel < 60) { moveBy(airX0 - x, airY0 - y); send("c " + pos()); } return true; }   /* a short touch clicks where the pointer stood when the thumb came down */
                     if (!two && travelled < 14 && e.getEventTime() - t0 < 260) send("c " + pos());
                     return true;
             }

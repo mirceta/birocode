@@ -38,3 +38,6 @@ client/dist-preview/
 # the harness's own repo, unlike understanding-app/ — never committed here. Anchored
 # to the root: openspec/changes/goal-app/ must stay tracked.
 /goal-app/
+
+# Pictures taken from the Operator's phone and glasses for the Understanding report: private, never committed (this repo is public).
+understanding-app/report-img/

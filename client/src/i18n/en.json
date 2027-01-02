@@ -1673,5 +1673,20 @@
   "presets.offerAdded": "Added {added} preset(s) to the hub ({skipped} already there or over the limit)",
   "presets.setDefault": "Make the default",
   "presets.unsetDefault": "No longer the default",
-  "presets.isDefault": "default — a browser that never picked a preset opens on it"
+  "presets.isDefault": "default — a browser that never picked a preset opens on it",
+  "remote.chat.writing": "writing",
+  "remote.chat.steps": "{n} steps so far",
+  "remote.chat.heard": "heard from {ago}",
+  "remote.chat.connecting": "connecting…",
+  "remote.chat.notWorking": "Not working right now",
+  "remote.chat.loadEarlier": "Load earlier messages",
+  "remote.chat.loadingEarlier": "Loading earlier messages… (a long conversation takes a while)",
+  "remote.chat.earlierFailed": "Could not load them. Tap to try again.",
+  "remote.chat.thisTurn": "This turn",
+  "remote.chat.noTurn": "Nothing has run here since the harness started. Write below, or load the earlier messages.",
+  "remote.chat.offline": "no connection",
+  "remote.chat.offlineLong": "No connection to the harness: what is below may be old",
+  "remote.chat.offlineSince": "last answer {ago}",
+  "remote.chat.silent": "Marked as working, but no sign of life since {ago}",
+  "remote.chat.silentHint": "a long step, or stuck"
 }
