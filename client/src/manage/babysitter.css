@@ -115,3 +115,9 @@ html:has(.bs--banner), body:has(.bs--banner) { background: transparent !importan
 .bs__row--picked > td:first-child { box-shadow: inset 0 3px 0 #c96442, inset 0 -3px 0 #c96442, inset 5px 0 0 #c96442; }
 .bs--banner .bs__row--nocards { opacity: 1; }
 .bs__rec { display: inline-block; margin: 1px 4px 1px 0; padding: 1px 7px; border-radius: 999px; background: #fdf1dc; border: 1px solid #e9c46a; color: #6b4a00; font-size: 11px; white-space: nowrap; }
+
+/* goal conversations at work: above the agents, set apart by a coloured edge */
+.bs__row--goal > td { background: color-mix(in srgb, #7c5cff 9%, transparent); border-bottom: 1px solid color-mix(in srgb, #7c5cff 30%, transparent); }
+.bs__row--goal > td:first-child { box-shadow: inset 3px 0 0 #7c5cff; }
+.bs__agent--goal { border-color: #7c5cff; }
+.bs__goaltitle { font-weight: 600; }

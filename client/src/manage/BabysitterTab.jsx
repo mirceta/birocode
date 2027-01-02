@@ -6,6 +6,9 @@ import AgentStatusDot, { agentDotState } from '../components/shared/AgentStatusD
 import { useTaskColors, repoKey } from '../components/taskgraph/useTaskColors';
 import AgentMark from '../components/taskgraph/AgentMark';
 import RecurringSection from './RecurringSection';
+import { goalConversationList } from '../components/arch/archConversations';
+import { needsHuman, stepBlocked, subagentDot, subagentBadge, subagentTitle, iterationsWord, lastSignOfLife, isArchived } from '../components/arch/subagents';
+import { activeStep } from '../components/arch/goalPlan.js';
 import './recurring.css';
 import './babysitter.css';
 
@@ -20,6 +23,38 @@ const SPLIT_DEFAULT = 420;
 const REC_MIN = 140;        // the recurring section never shrinks below this (the page then scrolls)
 const REC_BOTTOM_GAP = 12;
 const clampSplit = (n) => Math.max(100, Math.min(3000, Math.round(n || SPLIT_DEFAULT)));
+
+// A goal conversation that is at work right now: a turn running, polling its agents, or held on the Operator / a blocked step.
+const goalAtWork = (c) => !!c?.goal && !isArchived(c) && (c.running || c.busy || needsHuman(c) || stepBlocked(c) || c.goal.state === 'running' || c.goal.held);
+// Where a goal conversation opens: the dashboard's Subagents tab with it selected (the "arch:<id>" deep link).
+const goalUrl = (id) => { const u = new URL(window.location.href); u.search = ''; u.hash = ''; u.searchParams.set('layout', 'tabs'); u.searchParams.set('tab', `arch:${id}`); return u.toString(); };
+const openGoal = (id) => { try { window.open(goalUrl(id), `goal-${id}`); } catch { /* a blocked pop-up: nothing to open */ } };
+
+function GoalRow({ c, now }) {
+  const dot = subagentDot(c);
+  const word = subagentBadge(c);
+  const tone = word === 'needs you' || word === 'blocked' ? 'bad' : word === 'busy' ? 'ok' : 'dim';
+  const step = activeStep(c.goal);
+  const plan = c.goal.plan || [];
+  const last = lastSignOfLife(c);
+  const title = subagentTitle(c, 90);
+  return (
+    <tr className="bs__row bs__row--goal" data-bs-goal={c.id} title={c.goal.goal || title}>
+      <td className="bs__cards"><span className="bs__goaltitle">{title}</span></td>
+      <td>
+        <button type="button" className="bs__agent bs__agent--goal" title="double-click: open this goal conversation" data-bs-open-goal={c.id}
+          onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => { e.stopPropagation(); openGoal(c.id); }}>
+          <AgentStatusDot state={dot.state} /> 🎯 {c.name || 'goal'}
+        </button>
+        <div className="bs__under"><span className={`bs__badge bs__badge--${tone}`} title={dot.label}>{word}</span><small>goal conversation</small></div>
+      </td>
+      <td className="bs__note" title={dot.label}>{step ? <small>step {step.index}{plan.length ? `/${plan.length}` : ''}: {step.title}</small> : <small>{dot.label}</small>}</td>
+      <td className="bs__nowrap" title="turns used of the goal's cap">{iterationsWord(c) || '—'}</td>
+      <td className="bs__nowrap" title={last ? `last sign of life: ${exact(last)}` : ''}>{last ? `${dur(now - last)} ago` : '—'}</td>
+      <td className="bs__nowrap" title={goalAtWork(c) ? 'at work' : `ended ${exact(last)}`}>{goalAtWork(c) || !last ? '—' : <b>{dur(now - last)}</b>}</td>
+    </tr>
+  );
+}
 
 function Row({ r, now, open, onToggle, onOpenAgent, cards, live, color, mark, recurring, history, picked = false, listRecurring = false }) {
   const guard = recurring.length > 0;
@@ -106,6 +141,14 @@ export default function BabysitterTab() {
     const fl = () => { if (!document.hidden) apiGet('/arch/fleet/status').then((d) => { rememberFleet(d); setFleet(d); }).catch(() => {}); };
     fl();
     const t = setInterval(fl, 5000);
+    return () => clearInterval(t);
+  }, []);
+  // The goal conversations of this harness's arch: rows among the agents, in the same order (at work first, then by how long ago they stopped).
+  const [goals, setGoals] = useState([]);
+  useEffect(() => {
+    const g = () => { if (!document.hidden) apiGet('/arch/conversations').then((d) => setGoals(goalConversationList(d?.conversations).filter((c) => !isArchived(c)))).catch(() => {}); };
+    g();
+    const t = setInterval(g, 10000);
     return () => clearInterval(t);
   }, []);
   // The agent's open Kanban cards, from the board the dashboard already serves (a 304 when unchanged).
@@ -214,7 +257,19 @@ export default function BabysitterTab() {
   // Repo agents only: a machine that did not answer is not a row (it stays a small chip above the table).
   const all = useMemo(() => orderRows(agentRows(report?.rows)), [report]);
   const rows = showIdle ? all : all.filter((r) => r.state !== 'idle' && r.state !== 'unknown');
-  const hidden = all.length - rows.length;
+  // One list, one order: a goal at work stands with the working agents (first); a finished one stands where an agent that
+  // stopped at that moment would. A goal that ended more than a day ago is hidden with the idle agents.
+  const DAY = 24 * 3600 * 1000;
+  const goalGroup = (c) => (goalAtWork(c) ? 0 : now - lastSignOfLife(c) < DAY ? 1 : 2);
+  const agentGroup = (r) => (r.state === 'working' ? 0 : isAsleep(r.state) && r.since ? 1 : 2);
+  const items = [
+    ...goals.filter((c) => showIdle || goalGroup(c) < 2).map((c) => ({ goal: c, g: goalGroup(c), at: lastSignOfLife(c), first: 0 })),
+    ...rows.map((r) => ({ row: r, g: agentGroup(r), at: agentGroup(r) === 1 ? r.since : (r.lastTurnAt || 0), first: 1 })),
+  ];
+  const order = new Map(items.map((it, i) => [it, i]));
+  items.sort((a, b) => a.g - b.g || (a.g === 0 ? a.first - b.first : b.at - a.at) || order.get(a) - order.get(b));
+  const hiddenGoals = goals.filter((c) => goalGroup(c) === 2).length;
+  const hidden = all.length - rows.length + (showIdle ? 0 : hiddenGoals);
   const s = useMemo(() => summary(agentRows(report?.rows), now), [report, now]);
   const offMachines = (report?.machines || []).filter((m) => m.status !== 'ok');
 
@@ -293,8 +348,11 @@ export default function BabysitterTab() {
   <thead><tr><th>Kanban cards</th><th>Agent · state</th><th title="What is going on — hover an icon for the words">Going on</th><th>Loop</th><th>Last turn</th><th>Asleep for</th></tr></thead>
         )}
         <tbody>
-          {rows.map((r) => <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} onOpenAgent={openAgent} cards={cardsOf(cardMap, r)} live={liveByKey[rowKey(r)] || null} color={colorOf(r)} mark={markOf(r)} recurring={recurringOf(recurringMap, r)} history={historyOf(r)} />)}
-          {rows.length === 0 && <tr><td colSpan={6} className="bs__dim">{report ? 'No agents to show.' : 'No pass has run yet. Press "Run now".'}</td></tr>}
+          {items.map((it) => { if (it.goal) { const c = it.goal; return mode === 'history'
+            ? <tr key={c.id} className="bs__row bs__row--goal" data-bs-goal={c.id}><td className="bs__cards"><span className="bs__goaltitle">{subagentTitle(c, 90)}</span></td><td><button type="button" className="bs__agent bs__agent--goal" title="double-click: open this goal conversation" onDoubleClick={() => openGoal(c.id)}>🎯 {c.name || 'goal'}</button></td><td colSpan={4} className="bs__dim">goal conversation · {subagentBadge(c)}</td></tr>
+            : <GoalRow key={c.id} c={c} now={now} />; }
+            const r = it.row; return <Row key={rowKey(r)} r={r} now={now} open={open === rowKey(r)} onToggle={() => setOpen(open === rowKey(r) ? null : rowKey(r))} onOpenAgent={openAgent} cards={cardsOf(cardMap, r)} live={liveByKey[rowKey(r)] || null} color={colorOf(r)} mark={markOf(r)} recurring={recurringOf(recurringMap, r)} history={historyOf(r)} />; })}
+          {items.length === 0 && <tr><td colSpan={6} className="bs__dim">{report ? 'No agents to show.' : 'No pass has run yet. Press "Run now".'}</td></tr>}
         </tbody>
       </table>
       <div className="bs__foot">

@@ -750,6 +750,11 @@ public class MainActivity extends Activity {
                 if (!inner.isEmpty()) { ownOpenUrl(new java.net.URL(new java.net.URL(url), inner).toString()); return; }
             }
             final android.net.Uri u = android.net.Uri.parse(url); final String agent = u.getQueryParameter("agent");
+            final String dtab = u.getQueryParameter("tab");
+            if (dtab != null && dtab.startsWith("arch:") && u.getHost() != null && ownScreen()) {   /* a goal conversation picked on the dashboard: it goes where the agents go */
+                trace("own screen: goal conversation picked on the dashboard -> " + ScreenActivity.brief(url)); desktopShowing = false;
+                if (!ownStart()) return; ScreenActivity.request("self-dash", url, null); return;
+            }
             if (agent == null || agent.isEmpty() || u.getHost() == null) { trace("own screen: not an agent's address, left alone: " + ScreenActivity.brief(url)); return; }
             final String base = addr(), origin = u.getScheme() + "://" + u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : "");
             String key = null;
